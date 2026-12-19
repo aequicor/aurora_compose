@@ -75,8 +75,7 @@ object GalleryCatalog {
         ComponentSpec(
             id = "dropdown-menu",
             title = "Dropdown Menu",
-            description = "A menu that scales out of its trigger with a gliding hover highlight, " +
-                "submenus, checkbox and radio rows and full keyboard support.",
+            description = "Menus with a gliding highlight, submenus and full keyboard control.",
             section = GallerySection.Components,
             content = { DropdownMenuDemo() },
             snippet = ComponentSnippets.dropdownMenu,

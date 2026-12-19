@@ -31,8 +31,8 @@ fun AuroraTabs(
     Row(
         modifier = modifier
             .background(colors.surfaceInset, shapes.pill)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         tabs.forEachIndexed { index, title ->
             val isSelected = index == selectedTabIndex
@@ -54,7 +54,7 @@ fun AuroraTabs(
                     ) {
                         onTabSelected(index)
                     }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
     }

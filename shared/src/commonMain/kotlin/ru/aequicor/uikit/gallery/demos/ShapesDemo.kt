@@ -21,10 +21,10 @@ fun ShapesDemo(modifier: Modifier = Modifier) {
     val colors = Aurora.colors
     val entries = listOf(
         "6" to shapes.extraSmall,
-        "10" to shapes.small,
-        "14" to shapes.medium,
-        "20" to shapes.large,
-        "28" to shapes.extraLarge,
+        "8" to shapes.small,
+        "12" to shapes.medium,
+        "16" to shapes.large,
+        "24" to shapes.extraLarge,
     )
     Row(
         modifier = modifier,

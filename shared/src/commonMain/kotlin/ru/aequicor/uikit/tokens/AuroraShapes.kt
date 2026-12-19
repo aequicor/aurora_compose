@@ -9,10 +9,10 @@ import androidx.compose.ui.unit.dp
 @Immutable
 data class AuroraShapes(
     val extraSmall: Shape = RoundedCornerShape(6.dp),
-    val small: Shape = RoundedCornerShape(10.dp),
-    val medium: Shape = RoundedCornerShape(14.dp),
-    val large: Shape = RoundedCornerShape(20.dp),
-    val extraLarge: Shape = RoundedCornerShape(28.dp),
+    val small: Shape = RoundedCornerShape(8.dp),
+    val medium: Shape = RoundedCornerShape(12.dp),
+    val large: Shape = RoundedCornerShape(16.dp),
+    val extraLarge: Shape = RoundedCornerShape(24.dp),
 ) {
     val pill: Shape = RoundedCornerShape(percent = 50)
 

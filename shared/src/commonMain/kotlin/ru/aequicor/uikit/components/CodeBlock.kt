@@ -1,12 +1,10 @@
 package ru.aequicor.uikit.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,11 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
@@ -41,6 +37,9 @@ fun CodeBlock(
     val shapes = Aurora.shapes
     val clipboard = LocalClipboardManager.current
     var isCopied by remember { mutableStateOf(false) }
+    val frameShape = shapes.rounded(24.dp)
+    val contentShape = shapes.rounded(16.dp)
+    val frameColor = if (colors.isDark) colors.surfaceContainer else colors.surfaceInset
     LaunchedEffect(isCopied) {
         if (isCopied) {
             delay(1500)
@@ -49,47 +48,52 @@ fun CodeBlock(
     }
     Column(
         modifier = modifier
-            .background(colors.surfaceContainer, shapes.medium)
-            .border(1.dp, colors.border, shapes.medium)
-            .clip(shapes.medium),
+            .fillMaxWidth()
+            .background(frameColor, frameShape)
+            .padding(8.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(colors.background, contentShape)
+                .clip(contentShape),
         ) {
-            Text(
-                text = language,
-                style = Aurora.typography.caption,
-                color = colors.textTertiary,
-                modifier = Modifier.weight(1f),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = language,
+                    style = Aurora.typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                AuroraIconButton(
+                    icon = if (isCopied) AuroraIcons.Check else AuroraIcons.Copy,
+                    contentDescription = AuroraStrings.copy,
+                    onClick = {
+                        clipboard.setText(AnnotatedString(code))
+                        isCopied = true
+                    },
+                    shape = shapes.pill,
+                )
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.border),
             )
-            AuroraIconButton(
-                icon = if (isCopied) AuroraIcons.Check else AuroraIcons.Copy,
-                contentDescription = AuroraStrings.copy,
-                onClick = {
-                    clipboard.setText(AnnotatedString(code))
-                    isCopied = true
-                },
+            Text(
+                text = code.trimIndent(),
+                style = Aurora.typography.code,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.border),
-        )
-        Text(
-            text = code.trimIndent(),
-            style = Aurora.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 18.sp,
-            ),
-            color = colors.textPrimary,
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(12.dp),
-        )
     }
 }

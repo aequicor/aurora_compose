@@ -1,7 +1,6 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,7 @@ fun WorkbenchScreen(
     component: ComponentSpec,
     onOpenComponent: (ComponentId) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     var selectedTab by remember(component.id) { mutableIntStateOf(0) }
     DetailTemplate(
@@ -46,6 +46,7 @@ fun WorkbenchScreen(
         selectedTabIndex = selectedTab,
         onTabSelected = { selectedTab = it },
         modifier = modifier,
+        compact = compact,
         footer = {
             Spacer(Modifier.height(Aurora.spacing.extraExtraLarge))
             WorkbenchNeighbours(component = component, onOpenComponent = onOpenComponent)
@@ -64,16 +65,25 @@ fun WorkbenchScreen(
 @Composable
 private fun PreviewPanel(content: @Composable () -> Unit) {
     val colors = Aurora.colors
+    val frameShape = Aurora.shapes.rounded(24.dp)
+    val stageShape = Aurora.shapes.rounded(16.dp)
+    val frameColor = if (colors.isDark) colors.surfaceContainer else colors.surfaceInset
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 360.dp)
-            .background(colors.surfaceInset, Aurora.shapes.large)
-            .border(1.dp, colors.border, Aurora.shapes.large)
-            .padding(Aurora.spacing.extraExtraLarge),
-        contentAlignment = Alignment.Center,
+            .background(frameColor, frameShape)
+            .padding(8.dp),
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.background, stageShape)
+                .padding(horizontal = 16.dp, vertical = 48.dp)
+                .heightIn(min = 360.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }
 

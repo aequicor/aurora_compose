@@ -6,21 +6,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,15 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ru.aequicor.uikit.components.AuroraBadge
-import ru.aequicor.uikit.components.AuroraIconButton
-import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.toMillisInt
 
@@ -57,8 +49,6 @@ private val catalogSections = listOf(
 fun GallerySidebar(
     selectedRoute: GalleryRoute,
     onNavigate: (GalleryRoute) -> Unit,
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Aurora.colors
@@ -67,14 +57,15 @@ fun GallerySidebar(
         modifier = modifier
             .fillMaxHeight()
             .width(spacing.sidebarWidth)
-            .background(colors.surface)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.large, vertical = spacing.medium),
+            .padding(
+                start = spacing.screenPadding,
+                end = spacing.large,
+                top = spacing.large,
+                bottom = spacing.extraLarge,
+            ),
     ) {
-        BrandRow()
-        Spacer(Modifier.height(spacing.medium))
-        ThemeRow(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
-        Spacer(Modifier.height(spacing.extraLarge))
         SidebarSection(
             title = GallerySection.Intro.title,
             items = listOf(
@@ -100,61 +91,6 @@ fun GallerySidebar(
 }
 
 @Composable
-private fun BrandRow() {
-    val colors = Aurora.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .background(colors.primaryContainer, Aurora.shapes.small),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AuroraIcons.Sparkles,
-                contentDescription = null,
-                tint = colors.onPrimaryContainer,
-                modifier = Modifier.size(15.dp),
-            )
-        }
-        Spacer(Modifier.width(Aurora.spacing.small))
-        Text(
-            text = AuroraStrings.appName,
-            style = Aurora.typography.titleSmall,
-            color = colors.textPrimary,
-        )
-    }
-}
-
-@Composable
-private fun ThemeRow(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.extraSmall)) {
-        ThemeMode.entries.forEach { mode ->
-            AuroraIconButton(
-                icon = mode.icon(),
-                contentDescription = mode.label(),
-                onClick = { onThemeModeChange(mode) },
-                selected = mode == themeMode,
-            )
-        }
-    }
-}
-
-private fun ThemeMode.icon(): ImageVector = when (this) {
-    ThemeMode.Light -> AuroraIcons.Sun
-    ThemeMode.Dark -> AuroraIcons.Moon
-    ThemeMode.Aurora -> AuroraIcons.Aurora
-}
-
-private fun ThemeMode.label(): String = when (this) {
-    ThemeMode.Light -> AuroraStrings.themeLight
-    ThemeMode.Dark -> AuroraStrings.themeDark
-    ThemeMode.Aurora -> AuroraStrings.themeAurora
-}
-
-@Composable
 private fun SidebarSection(
     title: String,
     items: List<SidebarItem>,
@@ -163,22 +99,29 @@ private fun SidebarSection(
     count: Int? = null,
 ) {
     val colors = Aurora.colors
+    val spacing = Aurora.spacing
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 10.dp)
+                .height(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = title.uppercase(),
                 style = Aurora.typography.caption.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.55.sp,
+                    lineHeight = 16.sp,
                 ),
-                color = colors.textTertiary,
+                color = colors.textSecondary,
             )
             if (count != null) {
-                Spacer(Modifier.width(6.dp))
-                AuroraBadge(text = count.toString())
+                Spacer(Modifier.width(spacing.small))
+                SidebarCountBadge(count = count)
             }
         }
-        Spacer(Modifier.height(Aurora.spacing.small))
+        Spacer(Modifier.height(6.dp))
         items.forEach { item ->
             SidebarRow(
                 item = item,
@@ -186,7 +129,30 @@ private fun SidebarSection(
                 onClick = { onNavigate(item.route) },
             )
         }
-        Spacer(Modifier.height(Aurora.spacing.large))
+        Spacer(Modifier.height(spacing.extraLarge))
+    }
+}
+
+@Composable
+private fun SidebarCountBadge(count: Int) {
+    val colors = Aurora.colors
+    Box(
+        modifier = Modifier
+            .height(16.dp)
+            .defaultMinSize(minWidth = 16.dp)
+            .background(colors.surfaceInset, Aurora.shapes.pill)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = count.toString(),
+            style = Aurora.typography.caption.copy(
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+                lineHeight = 11.sp,
+            ),
+            color = colors.textSecondary,
+        )
     }
 }
 
@@ -201,31 +167,34 @@ private fun SidebarRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val background by animateColorAsState(
-        targetValue = when {
-            selected -> colors.surfaceContainer
-            isHovered -> colors.surfaceInset
-            else -> colors.surface.copy(alpha = 0f)
-        },
+        targetValue = if (selected) colors.surfaceContainer else colors.background.copy(alpha = 0f),
         animationSpec = tween(motion.fast.toMillisInt()),
         label = "sidebarRowBackground",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected || isHovered) colors.textPrimary else colors.textSecondary,
+        animationSpec = tween(motion.fast.toMillisInt()),
+        label = "sidebarRowText",
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(Aurora.shapes.small)
+            .clip(Aurora.shapes.pill)
             .background(background)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = item.label,
-            style = Aurora.typography.bodySmall,
-            color = if (selected) colors.textPrimary else colors.textSecondary,
+            style = Aurora.typography.body.copy(
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            ),
+            color = textColor,
             maxLines = 1,
         )
     }

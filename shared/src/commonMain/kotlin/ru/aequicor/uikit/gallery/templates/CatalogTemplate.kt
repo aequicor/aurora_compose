@@ -26,6 +26,7 @@ fun CatalogTemplate(
     description: String,
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
+    compact: Boolean = false,
     content: LazyGridScope.() -> Unit,
 ) {
     val colors = Aurora.colors
@@ -34,7 +35,12 @@ fun CatalogTemplate(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 300.dp),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(spacing.screenPadding),
+        contentPadding = PaddingValues(
+            start = if (compact) spacing.large else spacing.screenPadding,
+            end = if (compact) spacing.large else spacing.screenPadding,
+            top = spacing.large,
+            bottom = spacing.extraExtraLarge,
+        ),
         horizontalArrangement = Arrangement.spacedBy(spacing.large),
         verticalArrangement = Arrangement.spacedBy(spacing.large),
     ) {
@@ -48,19 +54,19 @@ fun CatalogTemplate(
                 Spacer(Modifier.height(spacing.small))
                 Text(
                     text = description,
-                    style = typography.body,
+                    style = typography.bodyLarge,
                     color = colors.textSecondary,
-                    modifier = Modifier.widthIn(max = 560.dp),
+                    modifier = Modifier.widthIn(max = 576.dp),
                 )
                 if (eyebrow != null) {
                     Spacer(Modifier.height(spacing.extraLarge))
                     Text(
                         text = eyebrow.uppercase(),
                         style = typography.caption.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.55.sp,
                         ),
-                        color = colors.textTertiary,
+                        color = colors.textSecondary,
                     )
                 }
             }

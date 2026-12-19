@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -30,10 +31,12 @@ fun AuroraIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    shape: Shape? = null,
 ) {
     val colors = Aurora.colors
     val shapes = Aurora.shapes
     val motion = Aurora.motion
+    val buttonShape = shape ?: shapes.small
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -58,7 +61,7 @@ fun AuroraIconButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shapes.small)
+            .clip(buttonShape)
             .background(containerColor)
             .clickable(
                 interactionSource = interactionSource,

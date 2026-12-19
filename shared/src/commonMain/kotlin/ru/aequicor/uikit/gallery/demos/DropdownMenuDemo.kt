@@ -37,8 +37,8 @@ fun DropdownMenuDemo(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 296.dp)
-            .padding(top = 32.dp),
+            .heightIn(min = 360.dp)
+            .padding(top = 64.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         AuroraDropdownMenu {

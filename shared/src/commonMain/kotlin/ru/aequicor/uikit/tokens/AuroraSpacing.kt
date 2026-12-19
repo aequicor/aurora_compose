@@ -14,5 +14,6 @@ data class AuroraSpacing(
     val extraLarge: Dp = 24.dp,
     val extraExtraLarge: Dp = 32.dp,
     val screenPadding: Dp = 32.dp,
-    val sidebarWidth: Dp = 248.dp,
+    val sidebarWidth: Dp = 272.dp,
+    val headerHeight: Dp = 56.dp,
 )

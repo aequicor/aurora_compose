@@ -177,7 +177,11 @@ fun AuroraDropdownMenuTrigger(
     val focusManager = LocalFocusManager.current
 
     val containerColor by animateColorAsState(
-        targetValue = if (isHovered && !disabled) colors.surfaceInset else colors.surfaceContainer,
+        targetValue = if (isHovered && !disabled) {
+            colors.surfaceContainer.copy(alpha = 0.6f)
+        } else {
+            colors.surfaceContainer
+        },
         animationSpec = tween(durationMillis = 150, easing = TailwindEase),
         label = "dropdownTriggerBackground",
     )
@@ -211,7 +215,7 @@ fun AuroraDropdownMenuTrigger(
             .drawBehind {
                 if (focusVisible) {
                     drawRoundRect(
-                        color = colors.primary,
+                        color = colors.borderStrong,
                         topLeft = Offset(-ringInset, -ringInset),
                         size = Size(size.width + ringInset * 2, size.height + ringInset * 2),
                         cornerRadius = CornerRadius(size.height / 2f + ringInset),

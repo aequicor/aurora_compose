@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -97,13 +98,64 @@ class DropdownMenuGalleryTest {
         onAllNodesWithText("Dropdown Menu").onFirst().performClick()
         waitForIdle()
         onNodeWithText("Options").assertExists()
-        onNodeWithText("A menu that scales out of its trigger with a gliding hover highlight, " +
-            "submenus, checkbox and radio rows and full keyboard support.").assertExists()
+        onNodeWithText("Menus with a gliding highlight, submenus and full keyboard control.").assertExists()
         save(captureToImage(), "gallery-app-dropdown-closed.png")
 
         onNodeWithText("Options").performClick()
         waitForIdle()
         onNodeWithText("My account").assertExists()
         save(captureToImage(), "gallery-app-dropdown-open.png")
+    }
+
+    @Test
+    fun wideGalleryAndCodeTab() = runDesktopComposeUiTest(width = 1800, height = 1000) {
+        setContent {
+            UIKitRoot()
+        }
+        waitForIdle()
+        onAllNodesWithText("Dropdown Menu").onFirst().performClick()
+        waitForIdle()
+        onNodeWithText("Options").assertExists()
+        save(captureToImage(), "gallery-wide-dropdown-closed.png")
+        onNodeWithText("Code").performClick()
+        waitForIdle()
+        save(captureToImage(), "gallery-wide-code.png")
+        onNodeWithText("Preview").performClick()
+        waitForIdle()
+        onNodeWithText("Options").performClick()
+        waitForIdle()
+        onNodeWithText("My account").assertExists()
+        save(captureToImage(), "gallery-wide-dropdown-open.png")
+    }
+
+    @Test
+    fun compactGalleryDrawer() = runDesktopComposeUiTest(width = 420, height = 900) {
+        setContent {
+            UIKitRoot()
+        }
+        waitForIdle()
+        save(captureToImage(), "gallery-compact-closed.png")
+        onNodeWithContentDescription("Open menu").performClick()
+        waitForIdle()
+        save(captureToImage(), "gallery-compact-drawer.png")
+    }
+
+    @Test
+    fun galleryThemesAndCatalog() = runDesktopComposeUiTest(width = 1280, height = 900) {
+        setContent {
+            UIKitRoot()
+        }
+        waitForIdle()
+        onNodeWithContentDescription("Light theme").performClick()
+        waitForIdle()
+        save(captureToImage(), "gallery-app-light.png")
+        onNodeWithContentDescription("Aurora theme").performClick()
+        waitForIdle()
+        save(captureToImage(), "gallery-app-aurora.png")
+        onNodeWithContentDescription("Dark theme").performClick()
+        waitForIdle()
+        onNodeWithText("Home").performClick()
+        waitForIdle()
+        save(captureToImage(), "gallery-app-catalog.png")
     }
 }

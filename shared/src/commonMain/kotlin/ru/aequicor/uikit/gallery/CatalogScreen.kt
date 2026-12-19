@@ -10,12 +10,14 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 fun CatalogScreen(
     onOpenComponent: (ComponentId) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     CatalogTemplate(
         title = AuroraStrings.catalogTitle,
         description = AuroraStrings.catalogDescription,
         eyebrow = AuroraStrings.allComponents,
         modifier = modifier,
+        compact = compact,
     ) {
         items(GalleryCatalog.components, key = { it.id }) { component ->
             ComponentCard(

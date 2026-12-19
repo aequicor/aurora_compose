@@ -1,6 +1,5 @@
 package ru.aequicor.uikit.gallery.templates
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,67 +28,78 @@ fun NavigationShellTemplate(
     isDrawerOpen: Boolean,
     onDrawerOpenChange: (Boolean) -> Unit,
     sidebar: @Composable () -> Unit,
-    topBar: @Composable () -> Unit,
+    topBar: @Composable (compact: Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable (compact: Boolean) -> Unit,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
     val motion = Aurora.motion
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isCompact = maxWidth < 760.dp
+        val isCompact = maxWidth < 768.dp
         if (isCompact) {
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
-                    topBar()
-                    Box(Modifier.weight(1f)) {
-                        content()
-                    }
-                }
-                AnimatedVisibility(
-                    visible = isDrawerOpen,
-                    enter = fadeIn(tween(motion.fast.toMillisInt())),
-                    exit = fadeOut(tween(motion.fast.toMillisInt())),
-                ) {
+                    topBar(true)
                     Box(
                         Modifier
-                            .fillMaxSize()
-                            .background(colors.background.copy(alpha = 0.6f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                onDrawerOpenChange(false)
-                            },
-                    )
-                }
-                AnimatedVisibility(
-                    visible = isDrawerOpen,
-                    enter = slideInHorizontally(
-                        animationSpec = tween(motion.normal.toMillisInt(), easing = motion.enterEasing),
-                    ) { -it } + fadeIn(tween(motion.normal.toMillisInt())),
-                    exit = slideOutHorizontally(
-                        animationSpec = tween(motion.normal.toMillisInt(), easing = motion.exitEasing),
-                    ) { -it } + fadeOut(tween(motion.fast.toMillisInt())),
-                ) {
-                    sidebar()
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        content(true)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isDrawerOpen,
+                            enter = fadeIn(tween(motion.fast.toMillisInt())),
+                            exit = fadeOut(tween(motion.fast.toMillisInt())),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(colors.background.copy(alpha = 0.6f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        onDrawerOpenChange(false)
+                                    },
+                            )
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isDrawerOpen,
+                            enter = slideInHorizontally(
+                                animationSpec = tween(motion.normal.toMillisInt(), easing = motion.enterEasing),
+                            ) { -it } + fadeIn(tween(motion.normal.toMillisInt())),
+                            exit = slideOutHorizontally(
+                                animationSpec = tween(motion.normal.toMillisInt(), easing = motion.exitEasing),
+                            ) { -it } + fadeOut(tween(motion.fast.toMillisInt())),
+                        ) {
+                            sidebar()
+                        }
+                    }
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize()) {
-                Box(
+            Column(Modifier.fillMaxSize()) {
+                topBar(false)
+                Row(
                     Modifier
-                        .width(spacing.sidebarWidth)
-                        .fillMaxHeight(),
+                        .fillMaxWidth()
+                        .weight(1f),
                 ) {
-                    sidebar()
-                }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                ) {
-                    content()
+                    Box(
+                        Modifier
+                            .width(spacing.sidebarWidth)
+                            .fillMaxHeight(),
+                    ) {
+                        sidebar()
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        content(false)
+                    }
                 }
             }
         }

@@ -39,15 +39,18 @@ fun GalleryApp(
                     route = nextRoute
                     isDrawerOpen = false
                 },
+            )
+        },
+        topBar = { compact ->
+            GalleryTopBar(
+                compact = compact,
+                onMenuClick = { isDrawerOpen = !isDrawerOpen },
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
             )
         },
-        topBar = {
-            CompactTopBar(onMenuClick = { isDrawerOpen = true })
-        },
         modifier = modifier.fillMaxSize(),
-    ) {
+    ) { compact ->
         AnimatedContent(
             targetState = route,
             transitionSpec = {
@@ -61,12 +64,14 @@ fun GalleryApp(
         ) { currentRoute ->
             when (currentRoute) {
                 GalleryRoute.Catalog -> CatalogScreen(
+                    compact = compact,
                     onOpenComponent = { componentId ->
                         route = GalleryRoute.Component(componentId)
                     },
                 )
                 is GalleryRoute.Component -> WorkbenchScreen(
                     component = GalleryCatalog.requireById(currentRoute.id),
+                    compact = compact,
                     onOpenComponent = { componentId ->
                         route = GalleryRoute.Component(componentId)
                     },
