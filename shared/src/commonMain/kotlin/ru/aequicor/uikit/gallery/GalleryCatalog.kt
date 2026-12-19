@@ -5,6 +5,7 @@ import ru.aequicor.uikit.gallery.demos.BadgeDemo
 import ru.aequicor.uikit.gallery.demos.ButtonDemo
 import ru.aequicor.uikit.gallery.demos.CardDemo
 import ru.aequicor.uikit.gallery.demos.ColorsDemo
+import ru.aequicor.uikit.gallery.demos.DropdownMenuDemo
 import ru.aequicor.uikit.gallery.demos.IconsDemo
 import ru.aequicor.uikit.gallery.demos.IllustrationsDemo
 import ru.aequicor.uikit.gallery.demos.MotionDemo
@@ -70,6 +71,15 @@ object GalleryCatalog {
             section = GallerySection.Components,
             content = { BadgeDemo() },
             snippet = ComponentSnippets.badge,
+        ),
+        ComponentSpec(
+            id = "dropdown-menu",
+            title = "Dropdown Menu",
+            description = "A menu that scales out of its trigger with a gliding hover highlight, " +
+                "submenus, checkbox and radio rows and full keyboard support.",
+            section = GallerySection.Components,
+            content = { DropdownMenuDemo() },
+            snippet = ComponentSnippets.dropdownMenu,
         ),
         ComponentSpec(
             id = "colors",

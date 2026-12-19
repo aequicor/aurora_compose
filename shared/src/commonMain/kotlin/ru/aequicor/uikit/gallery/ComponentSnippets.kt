@@ -56,6 +56,56 @@ object ComponentSnippets {
         )
     """.trimIndent()
 
+    val dropdownMenu: String = """
+        var statusBar by remember { mutableStateOf(true) }
+        var panel by remember { mutableStateOf("bottom") }
+
+        AuroraDropdownMenu {
+            AuroraDropdownMenuTrigger(text = "Options")
+            AuroraDropdownMenuContent(modifier = Modifier.width(224.dp)) {
+                AuroraDropdownMenuLabel(text = "My account")
+                AuroraDropdownMenuItem(
+                    text = "Profile",
+                    onClick = { },
+                    leadingIcon = AuroraIcons.User,
+                    shortcut = "⇧⌘P",
+                )
+                AuroraDropdownMenuSub {
+                    AuroraDropdownMenuSubTrigger(
+                        text = "Share",
+                        leadingIcon = AuroraIcons.Share,
+                    )
+                    AuroraDropdownMenuSubContent(modifier = Modifier.width(176.dp)) {
+                        AuroraDropdownMenuItem(text = "Email", onClick = { })
+                        AuroraDropdownMenuItem(text = "Copy link", onClick = { })
+                    }
+                }
+                AuroraDropdownMenuSeparator()
+                AuroraDropdownMenuLabel(text = "View")
+                AuroraDropdownMenuCheckboxItem(
+                    text = "Status bar",
+                    checked = statusBar,
+                    onCheckedChange = { statusBar = it },
+                )
+                AuroraDropdownMenuSeparator()
+                AuroraDropdownMenuRadioGroup(
+                    value = panel,
+                    onValueChange = { panel = it },
+                ) {
+                    AuroraDropdownMenuRadioItem(text = "Bottom", value = "bottom")
+                    AuroraDropdownMenuRadioItem(text = "Right", value = "right")
+                }
+                AuroraDropdownMenuSeparator()
+                AuroraDropdownMenuItem(
+                    text = "Log out",
+                    onClick = { },
+                    leadingIcon = AuroraIcons.LogOut,
+                    tone = AuroraDropdownMenuTone.Destructive,
+                )
+            }
+        }
+    """.trimIndent()
+
     val colors: String = """
         val colors = Aurora.colors
 

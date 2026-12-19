@@ -10,7 +10,12 @@ import androidx.compose.ui.unit.dp
 
 object AuroraIcons {
 
-    private fun vector(name: String, pathData: String, stroke: Boolean = false): ImageVector {
+    private fun vector(
+        name: String,
+        pathData: String,
+        stroke: Boolean = false,
+        strokeWidth: Float = 1.8f,
+    ): ImageVector {
         val nodes = PathParser().parsePathString(pathData).toNodes()
         return ImageVector.Builder(
             name = name,
@@ -22,7 +27,7 @@ object AuroraIcons {
             pathData = nodes,
             fill = if (stroke) null else SolidColor(Color.Black),
             stroke = if (stroke) SolidColor(Color.Black) else null,
-            strokeLineWidth = if (stroke) 1.8f else 0f,
+            strokeLineWidth = if (stroke) strokeWidth else 0f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ).build()
@@ -157,6 +162,97 @@ object AuroraIcons {
             "Tasks",
             "M4.5,4.5L19.5,4.5L19.5,19.5L4.5,19.5ZM8,9.5L16,9.5M8,14.5L11,14.5M12.8,15.2L14.5,16.9L18,13.4",
             stroke = true,
+        )
+    }
+
+    val User: ImageVector by lazy {
+        vector(
+            "User",
+            "M19,21v-2a4,4 0 0 0 -4,-4H9a4,4 0 0 0 -4,4v2" +
+                "M12,3a4,4 0 1 0 0,8a4,4 0 1 0 0,-8z",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val CreditCard: ImageVector by lazy {
+        vector(
+            "CreditCard",
+            "M4,5H20A2,2 0 0 1 22,7V17A2,2 0 0 1 20,19H4A2,2 0 0 1 2,17V7A2,2 0 0 1 4,5Z" +
+                "M2,10H22",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val Settings: ImageVector by lazy {
+        vector(
+            "Settings",
+            "M12.22,2h-0.44a2,2 0 0 0 -2,2v0.18a2,2 0 0 1 -1,1.73l-0.43,0.25a2,2 0 0 1 -2,0" +
+                "l-0.15,-0.08a2,2 0 0 0 -2.73,0.73l-0.22,0.38a2,2 0 0 0 0.73,2.73l0.15,0.1" +
+                "a2,2 0 0 1 1,1.72v0.51a2,2 0 0 1 -1,1.74l-0.15,0.09a2,2 0 0 0 -0.73,2.73l0.22,0.38" +
+                "a2,2 0 0 0 2.73,0.73l0.15,-0.08a2,2 0 0 1 2,0l0.43,0.25a2,2 0 0 1 1,1.73V20" +
+                "a2,2 0 0 0 2,2h0.44a2,2 0 0 0 2,-2v-0.18a2,2 0 0 1 1,-1.73l0.43,-0.25a2,2 0 0 1 2,0" +
+                "l0.15,0.08a2,2 0 0 0 2.73,-0.73l0.22,-0.39a2,2 0 0 0 -0.73,-2.73l-0.15,-0.08" +
+                "a2,2 0 0 1 -1,-1.74v-0.5a2,2 0 0 1 1,-1.74l0.15,-0.09a2,2 0 0 0 0.73,-2.73l-0.22,-0.38" +
+                "a2,2 0 0 0 -2.73,-0.73l-0.15,0.08a2,2 0 0 1 -2,0l-0.43,-0.25a2,2 0 0 1 -1,-1.73V4" +
+                "a2,2 0 0 0 -2,-2z" +
+                "M12,9a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val Share: ImageVector by lazy {
+        vector(
+            "Share",
+            "M18,2a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
+                "M6,9a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
+                "M18,16a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
+                "M8.59,13.51L15.42,17.49M15.41,6.51L8.59,10.49",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val Mail: ImageVector by lazy {
+        vector(
+            "Mail",
+            "M4,4H20A2,2 0 0 1 22,6V18A2,2 0 0 1 20,20H4A2,2 0 0 1 2,18V6A2,2 0 0 1 4,4Z" +
+                "M22,6L12,13L2,6",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val MessageSquare: ImageVector by lazy {
+        vector(
+            "MessageSquare",
+            "M21,15a2,2 0 0 1 -2,2H7l-4,4V5a2,2 0 0 1 2,-2h14a2,2 0 0 1 2,2z",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val Link: ImageVector by lazy {
+        vector(
+            "Link",
+            "M9,17H7A5,5 0 0 1 7,7h2" +
+                "M15,7h2a5,5 0 1 1 0,10h-2" +
+                "M8,12H16",
+            stroke = true,
+            strokeWidth = 2f,
+        )
+    }
+
+    val LogOut: ImageVector by lazy {
+        vector(
+            "LogOut",
+            "M9,21H5a2,2 0 0 1 -2,-2V5a2,2 0 0 1 2,-2h4" +
+                "M16,17l5,-5 -5,-5" +
+                "M21,12H9",
+            stroke = true,
+            strokeWidth = 2f,
         )
     }
 }
