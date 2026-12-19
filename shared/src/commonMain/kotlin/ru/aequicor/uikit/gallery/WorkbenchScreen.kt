@@ -1,0 +1,148 @@
+package ru.aequicor.uikit.gallery
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.components.CodeBlock
+import ru.aequicor.uikit.gallery.templates.DetailTemplate
+import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
+
+@Composable
+fun WorkbenchScreen(
+    component: ComponentSpec,
+    onOpenComponent: (ComponentId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var selectedTab by remember(component.id) { mutableIntStateOf(0) }
+    DetailTemplate(
+        title = component.title,
+        description = component.description,
+        tabs = listOf(AuroraStrings.previewTab, AuroraStrings.codeTab),
+        selectedTabIndex = selectedTab,
+        onTabSelected = { selectedTab = it },
+        modifier = modifier,
+        footer = {
+            Spacer(Modifier.height(Aurora.spacing.extraExtraLarge))
+            WorkbenchNeighbours(component = component, onOpenComponent = onOpenComponent)
+        },
+    ) {
+        if (selectedTab == 0) {
+            PreviewPanel {
+                component.content()
+            }
+        } else {
+            CodeBlock(code = component.snippet)
+        }
+    }
+}
+
+@Composable
+private fun PreviewPanel(content: @Composable () -> Unit) {
+    val colors = Aurora.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 360.dp)
+            .background(colors.surfaceInset, Aurora.shapes.large)
+            .border(1.dp, colors.border, Aurora.shapes.large)
+            .padding(Aurora.spacing.extraExtraLarge),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun WorkbenchNeighbours(
+    component: ComponentSpec,
+    onOpenComponent: (ComponentId) -> Unit,
+) {
+    val index = GalleryCatalog.indexOf(component.id)
+    val previous = GalleryCatalog.components.getOrNull(index - 1)
+    val next = GalleryCatalog.components.getOrNull(index + 1)
+    Row(modifier = Modifier.fillMaxWidth()) {
+        previous?.let { target ->
+            NeighbourLink(
+                direction = AuroraStrings.previous,
+                target = target,
+                icon = AuroraIcons.ChevronLeft,
+                onOpenComponent = onOpenComponent,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        next?.let { target ->
+            NeighbourLink(
+                direction = AuroraStrings.next,
+                target = target,
+                icon = AuroraIcons.ChevronRight,
+                onOpenComponent = onOpenComponent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NeighbourLink(
+    direction: String,
+    target: ComponentSpec,
+    icon: ImageVector,
+    onOpenComponent: (ComponentId) -> Unit,
+) {
+    val colors = Aurora.colors
+    Column(
+        modifier = Modifier
+            .clip(Aurora.shapes.medium)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                onOpenComponent(target.id)
+            }
+            .padding(Aurora.spacing.medium),
+    ) {
+        Text(
+            text = direction,
+            style = Aurora.typography.caption,
+            color = colors.textTertiary,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = target.title,
+                style = Aurora.typography.titleSmall,
+                color = colors.textPrimary,
+            )
+        }
+    }
+}

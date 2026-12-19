@@ -1,0 +1,27 @@
+package ru.aequicor.uikit.gallery
+
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import ru.aequicor.uikit.gallery.templates.CatalogTemplate
+import ru.aequicor.uikit.tokens.AuroraStrings
+
+@Composable
+fun CatalogScreen(
+    onOpenComponent: (ComponentId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CatalogTemplate(
+        title = AuroraStrings.catalogTitle,
+        description = AuroraStrings.catalogDescription,
+        eyebrow = AuroraStrings.allComponents,
+        modifier = modifier,
+    ) {
+        items(GalleryCatalog.components, key = { it.id }) { component ->
+            ComponentCard(
+                component = component,
+                onClick = { onOpenComponent(component.id) },
+            )
+        }
+    }
+}

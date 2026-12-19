@@ -1,0 +1,28 @@
+package ru.aequicor.uikit.tokens
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+@Immutable
+data class AuroraColors(
+    val background: Color,
+    val surface: Color,
+    val surfaceContainer: Color,
+    val surfaceInset: Color,
+    val border: Color,
+    val borderStrong: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val success: Color,
+    val warning: Color,
+    val danger: Color,
+    val info: Color,
+) {
+    val isDark: Boolean get() = background.luminance() < 0.5f
+}
