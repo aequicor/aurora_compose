@@ -21,6 +21,15 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
   - Wasm target (faster, modern browsers): `./gradlew :webApp:wasmJsBrowserDevelopmentRun`
   - JS target (slower, supports older browsers): `./gradlew :webApp:jsBrowserDevelopmentRun`
 
+### GitHub Pages
+
+The web app (Wasm target) is published to GitHub Pages automatically on every push to `master` or `main`
+by the [deploy-web.yml](.github/workflows/deploy-web.yml) workflow.
+
+To enable publishing for a repository, open **Settings → Pages** and set **Build and deployment → Source**
+to **GitHub Actions**. After the workflow finishes, the site is available at
+`https://<owner>.github.io/<repository>/`.
+
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html),
