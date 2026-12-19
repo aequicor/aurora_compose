@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -34,6 +34,50 @@ jobs:
 
       - name: Build web distribution
         run: ./gradlew :webApp:wasmJsBrowserDistribution
+
+      - name: Publish web assets to CDN branch
+        id: publish-assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          dist="webApp/build/dist/wasmJs/productionExecutable"
+          assets_dir="${RUNNER_TEMP}/web-dist"
+          rm -rf "$assets_dir"
+          mkdir -p "$assets_dir"
+          cp -a "$dist"/. "$assets_dir"/
+          cd "$assets_dir"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Web build ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/web-dist
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare fast CDN loading
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ASSETS_COMMIT: ${{ steps.publish-assets.outputs.commit }}
+        run: |
+          set -euo pipefail
+          dist="webApp/build/dist/wasmJs/productionExecutable"
+          cdn_base="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${ASSETS_COMMIT}/"
+          available=false
+          for attempt in $(seq 1 15); do
+            if curl -fsS --max-time 20 -o /dev/null "${cdn_base}webApp.js"; then
+              available=true
+              break
+            fi
+            echo "jsDelivr is not ready yet (attempt ${attempt}/15), retrying in 4s..."
+            sleep 4
+          done
+          if [ "$available" = true ]; then
+            node scripts/prepare-web-deploy.mjs "$dist" --cdn-base "$cdn_base"
+          else
+            echo "::warning::jsDelivr is unavailable; falling back to GitHub Pages assets."
+            node scripts/prepare-web-deploy.mjs "$dist"
+          fi
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

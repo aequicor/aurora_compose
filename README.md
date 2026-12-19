@@ -30,6 +30,12 @@ To enable publishing for a repository, open **Settings → Pages** and set **Bui
 to **GitHub Actions**. After the workflow finishes, the site is available at
 `https://<owner>.github.io/<repository>/`.
 
+GitHub Pages can be very slow for large Wasm bundles, so the workflow also publishes the production
+assets to a `web-dist` branch and serves them through the jsDelivr CDN using an immutable commit URL.
+The generated `index.html` preloads the JS and both Wasm files in parallel and falls back to the
+GitHub Pages copy of the assets if jsDelivr is unavailable. To prepare a local production build the
+same way, run `node scripts/prepare-web-deploy.mjs webApp/build/dist/wasmJs/productionExecutable`.
+
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html),
