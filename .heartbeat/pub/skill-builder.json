@@ -1,0 +1,13 @@
+{
+  "snapshotExcludes": [
+    ".gradle",
+    ".idea",
+    ".kotlin",
+    "androidApp/build",
+    "build",
+    "desktopApp/build",
+    "local.properties",
+    "shared/build",
+    "webApp/build"
+  ]
+}
