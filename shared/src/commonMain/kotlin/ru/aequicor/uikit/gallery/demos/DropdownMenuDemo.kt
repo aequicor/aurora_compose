@@ -38,7 +38,7 @@ fun DropdownMenuDemo(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 360.dp)
-            .padding(top = 64.dp),
+            .padding(top = 72.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         AuroraDropdownMenu {
@@ -68,7 +68,7 @@ fun DropdownMenuDemo(modifier: Modifier = Modifier) {
                         text = "Share",
                         leadingIcon = AuroraIcons.Share,
                     )
-                    AuroraDropdownMenuSubContent(modifier = Modifier.width(176.dp)) {
+                    AuroraDropdownMenuSubContent(modifier = Modifier.width(192.dp)) {
                         AuroraDropdownMenuItem(
                             text = "Email",
                             onClick = {},

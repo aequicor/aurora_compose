@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
@@ -66,6 +67,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -176,11 +179,12 @@ fun AuroraDropdownMenuTrigger(
     val focusVisible = isFocused && inputMode == InputMode.Keyboard && !isOpen
     val focusManager = LocalFocusManager.current
 
+    val triggerSurface = if (colors.isDark) colors.surfaceContainer else Color(0xFFF5F5F5)
     val containerColor by animateColorAsState(
         targetValue = if (isHovered && !disabled) {
-            colors.surfaceContainer.copy(alpha = 0.6f)
+            triggerSurface.copy(alpha = 0.6f)
         } else {
-            colors.surfaceContainer
+            triggerSurface
         },
         animationSpec = tween(durationMillis = 150, easing = TailwindEase),
         label = "dropdownTriggerBackground",
@@ -296,23 +300,23 @@ fun AuroraDropdownMenuTrigger(
             }
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, colors.border, shape)
+            .border(1.dp, if (colors.isDark) colors.border else Color(0xFFE8E8E8), shape)
             .height(40.dp)
-            .padding(start = 20.dp, end = 16.dp),
+            .padding(start = 21.dp, end = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = text,
             style = Aurora.typography.body.copy(fontWeight = FontWeight.Medium),
-            color = colors.textPrimary,
+            color = colors.dropdownText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Icon(
-            imageVector = AuroraIcons.ChevronDown,
+            imageVector = AuroraIcons.MenuChevronDown,
             contentDescription = null,
-            tint = colors.textSecondary,
+            tint = colors.dropdownMuted,
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = chevronRotation },
@@ -615,9 +619,9 @@ fun AuroraDropdownMenuSubTrigger(
         shortcut = null,
         trailing = {
             Icon(
-                imageVector = AuroraIcons.ChevronRight,
+                imageVector = AuroraIcons.MenuChevronRight,
                 contentDescription = null,
-                tint = colors.textSecondary,
+                tint = colors.dropdownMuted,
                 modifier = Modifier.size(16.dp),
             )
         },
@@ -699,14 +703,14 @@ fun AuroraDropdownMenuLabel(
 ) {
     Text(
         text = text,
-        style = Aurora.typography.label,
-        color = Aurora.colors.textSecondary,
+        style = Aurora.typography.label.copy(lineHeightStyle = DropdownLineHeight),
+        color = Aurora.colors.dropdownMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = if (inset) 44.dp else 20.dp,
+                start = DropdownPanelPadding + if (inset) 36.dp else 12.dp,
                 end = 20.dp,
                 top = 6.dp,
                 bottom = 6.dp,
@@ -723,7 +727,7 @@ fun AuroraDropdownMenuSeparator(
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .height(1.dp)
-            .background(Aurora.colors.border),
+            .background(Aurora.colors.dropdownBorder),
     )
 }
 
@@ -732,10 +736,26 @@ fun AuroraDropdownMenuShortcut(
     text: String,
     modifier: Modifier = Modifier,
 ) {
+    val shortcut = remember(text) {
+        buildAnnotatedString {
+            append(text)
+            dropdownShortcutSymbolFont?.let { font ->
+                text.forEachIndexed { index, char ->
+                    if (char == '⇧' || char == '⌘') {
+                        addStyle(SpanStyle(fontFamily = font), index, index + 1)
+                    }
+                }
+            }
+        }
+    }
     Text(
-        text = text,
-        style = Aurora.typography.label.copy(letterSpacing = 0.3.sp),
-        color = Aurora.colors.textSecondary,
+        text = shortcut,
+        style = Aurora.typography.label.copy(
+            fontWeight = FontWeight.Normal,
+            letterSpacing = 0.3.sp,
+            lineHeightStyle = DropdownLineHeight,
+        ),
+        color = Aurora.colors.dropdownMuted,
         maxLines = 1,
         modifier = modifier,
     )

@@ -32,6 +32,7 @@ fun CodeBlock(
     code: String,
     modifier: Modifier = Modifier,
     language: String = "Kotlin",
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val colors = Aurora.colors
     val shapes = Aurora.shapes
@@ -88,6 +89,7 @@ fun CodeBlock(
             )
             Text(
                 text = code.trimIndent(),
+                maxLines = maxLines,
                 style = Aurora.typography.code,
                 color = colors.textPrimary,
                 modifier = Modifier

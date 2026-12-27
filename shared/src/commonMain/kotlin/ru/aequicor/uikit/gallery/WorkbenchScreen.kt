@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.CodeBlock
 import ru.aequicor.uikit.gallery.templates.DetailTemplate
@@ -39,6 +40,7 @@ fun WorkbenchScreen(
     compact: Boolean = false,
 ) {
     var selectedTab by remember(component.id) { mutableIntStateOf(0) }
+    val showUsagePreview = component.id == "dropdown-menu"
     DetailTemplate(
         title = component.title,
         description = component.description,
@@ -53,8 +55,15 @@ fun WorkbenchScreen(
         },
     ) {
         if (selectedTab == 0) {
-            PreviewPanel {
+            if (showUsagePreview) Spacer(Modifier.height(8.dp))
+            PreviewPanel(verticalPadding = if (showUsagePreview) 40.dp else 48.dp) {
                 component.content()
+            }
+            if (showUsagePreview) {
+                Spacer(Modifier.height(8.dp))
+                CodeBlock(code = component.snippet, language = "Kotlin usage", maxLines = 5)
+                Spacer(Modifier.height(48.dp))
+                DropdownMenuSetup()
             }
         } else {
             CodeBlock(code = component.snippet)
@@ -63,7 +72,7 @@ fun WorkbenchScreen(
 }
 
 @Composable
-private fun PreviewPanel(content: @Composable () -> Unit) {
+private fun PreviewPanel(verticalPadding: Dp, content: @Composable () -> Unit) {
     val colors = Aurora.colors
     val frameShape = Aurora.shapes.rounded(24.dp)
     val stageShape = Aurora.shapes.rounded(16.dp)
@@ -78,13 +87,28 @@ private fun PreviewPanel(content: @Composable () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.background, stageShape)
-                .padding(horizontal = 16.dp, vertical = 48.dp)
+                .padding(horizontal = 16.dp, vertical = verticalPadding)
                 .heightIn(min = 360.dp),
             contentAlignment = Alignment.Center,
         ) {
             content()
         }
     }
+}
+
+@Composable
+private fun DropdownMenuSetup() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.border))
+    Spacer(Modifier.height(32.dp))
+    Text("Setup", style = Aurora.typography.titleSmall, color = Aurora.colors.textPrimary)
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = "Add the shared module to your Compose source set.",
+        style = Aurora.typography.body,
+        color = Aurora.colors.textSecondary,
+    )
+    Spacer(Modifier.height(12.dp))
+    CodeBlock(code = "implementation(project(\":shared\"))", language = "Gradle")
 }
 
 @Composable

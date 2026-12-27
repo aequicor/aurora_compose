@@ -88,6 +88,18 @@ object AuroraIcons {
         vector("ChevronRight", "M8.59,16.59L13.17,12 8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41z")
     }
 
+    internal val MenuChevronDown: ImageVector by lazy {
+        vector("MenuChevronDown", "M6,9l6,6 6,-6", stroke = true, strokeWidth = 2f)
+    }
+
+    internal val MenuChevronRight: ImageVector by lazy {
+        vector("MenuChevronRight", "M9,18l6,-6 -6,-6", stroke = true, strokeWidth = 2f)
+    }
+
+    internal val MenuCheck: ImageVector by lazy {
+        vector("MenuCheck", "M20,6L9,17l-5,-5", stroke = true, strokeWidth = 2.4f)
+    }
+
     val ChevronLeft: ImageVector by lazy {
         vector("ChevronLeft", "M15.41,16.59L10.83,12l4.58,-4.59L14,6l-6,6 6,6 1.41,-1.41z")
     }
@@ -206,9 +218,9 @@ object AuroraIcons {
     val Share: ImageVector by lazy {
         vector(
             "Share",
-            "M18,2a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
+            "M18,1.65a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
                 "M6,9a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
-                "M18,16a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
+                "M18,16.35a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" +
                 "M8.59,13.51L15.42,17.49M15.41,6.51L8.59,10.49",
             stroke = true,
             strokeWidth = 2f,
@@ -228,7 +240,7 @@ object AuroraIcons {
     val MessageSquare: ImageVector by lazy {
         vector(
             "MessageSquare",
-            "M21,15a2,2 0 0 1 -2,2H7l-4,4V5a2,2 0 0 1 2,-2h14a2,2 0 0 1 2,2z",
+            "M22,17a2,2 0 0 1 -2,2H6.828a2,2 0 0 0 -1.414,0.586l-2.202,2.202A0.71,0.71 0 0 1 2,21.286V5a2,2 0 0 1 2,-2h16a2,2 0 0 1 2,2z",
             stroke = true,
             strokeWidth = 2f,
         )

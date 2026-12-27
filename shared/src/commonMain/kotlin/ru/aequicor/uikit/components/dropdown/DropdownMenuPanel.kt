@@ -42,7 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
@@ -69,6 +70,8 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -82,6 +85,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraColors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -97,8 +101,25 @@ private const val MenuReducedOpenMillis = 150
 private const val MenuReducedExitMillis = 120
 private val MenuOpenTravel = 6.dp
 private val MenuExitTravel = 3.dp
-private val MenuPanelPadding = 8.dp
-private val MenuPanelHorizontalInset = 8.dp
+internal val DropdownPanelPadding = 9.dp
+private val MenuPanelHorizontalInset = DropdownPanelPadding
+
+internal val DropdownLineHeight = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None,
+)
+
+internal val AuroraColors.dropdownBorder: Color
+    get() = if (isDark) border else Color(0xFFEEEEEE)
+
+internal val AuroraColors.dropdownMuted: Color
+    get() = if (isDark) textSecondary else Color(0xFF636363)
+
+internal val AuroraColors.dropdownText: Color
+    get() = if (isDark) textPrimary else Color(0xFF0B0B0B)
+
+private val AuroraColors.dropdownDanger: Color
+    get() = if (isDark) danger else Color(0xFFEE343B)
 private val MenuItemCornerRadius = 8.dp
 private val MenuPanelCornerRadius = 16.dp
 
@@ -433,7 +454,7 @@ private fun MenuPanelSurface(
 ) {
     val colors = Aurora.colors
     val density = LocalDensity.current
-    level.verticalPaddingPx = with(density) { MenuPanelPadding.toPx() }.roundToInt()
+    level.verticalPaddingPx = with(density) { DropdownPanelPadding.toPx() }.roundToInt()
     val shape = RoundedCornerShape(MenuPanelCornerRadius)
 
     val activeEntry = level.activeEntry
@@ -489,15 +510,17 @@ private fun MenuPanelSurface(
                 alpha = if (placement == null) 0f else transition.alpha.value
             }
             .defaultMinSize(minWidth = 192.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.16f),
-                spotColor = Color.Black.copy(alpha = 0.16f),
+            .dropShadow(
+                shape,
+                Shadow(
+                    radius = 24.dp,
+                    spread = (-8).dp,
+                    color = Color.Black.copy(alpha = 0.16f),
+                    offset = DpOffset(0.dp, 8.dp),
+                ),
             )
-            .background(colors.background, shape)
-            .border(1.dp, colors.border, shape)
+            .background(if (colors.isDark) colors.background else Color(0xFFFCFCFC), shape)
+            .border(1.dp, colors.dropdownBorder, shape)
             .clip(shape)
             .then(
                 if (!isSubPanel) {
@@ -545,7 +568,7 @@ private fun MenuPanelSurface(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = MenuPanelPadding),
+                    .padding(vertical = DropdownPanelPadding),
             ) {
                 Box(
                     modifier = Modifier
@@ -558,7 +581,7 @@ private fun MenuPanelSurface(
                                         colors.danger.copy(alpha = 0.10f)
 
                                     AuroraDropdownMenuTone.Default ->
-                                        colors.textPrimary.copy(alpha = 0.07f)
+                                        colors.dropdownText.copy(alpha = 0.07f)
                                 }
                                 drawRoundRect(
                                     color = color,
@@ -614,12 +637,12 @@ internal fun MenuItemRow(
     }
 
     val textColor = when (tone) {
-        AuroraDropdownMenuTone.Default -> colors.textPrimary
-        AuroraDropdownMenuTone.Destructive -> colors.danger
+        AuroraDropdownMenuTone.Default -> colors.dropdownText
+        AuroraDropdownMenuTone.Destructive -> colors.dropdownDanger
     }
     val iconColor = when (tone) {
-        AuroraDropdownMenuTone.Default -> colors.textSecondary
-        AuroraDropdownMenuTone.Destructive -> colors.danger
+        AuroraDropdownMenuTone.Default -> colors.dropdownMuted
+        AuroraDropdownMenuTone.Destructive -> colors.dropdownDanger
     }
 
     Box(
@@ -711,22 +734,18 @@ internal fun MenuItemRow(
             }
             Text(
                 text = text,
-                style = Aurora.typography.body,
+                style = Aurora.typography.body.copy(
+                    fontSize = 13.875.sp,
+                    lineHeightStyle = DropdownLineHeight,
+                ),
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (shortcut != null) {
-                Text(
+                AuroraDropdownMenuShortcut(
                     text = shortcut,
-                    style = Aurora.typography.caption.copy(
-                        fontSize = Aurora.typography.label.fontSize,
-                        lineHeight = Aurora.typography.label.lineHeight,
-                        letterSpacing = 0.3.sp,
-                    ),
-                    color = colors.textSecondary,
-                    maxLines = 1,
                     modifier = Modifier.padding(start = 16.dp),
                 )
             }
@@ -764,9 +783,9 @@ internal fun MenuItemCheckMark(
         exit = exit,
     ) {
         Icon(
-            imageVector = AuroraIcons.Check,
+            imageVector = AuroraIcons.MenuCheck,
             contentDescription = null,
-            tint = colors.textPrimary,
+            tint = colors.dropdownMuted,
             modifier = Modifier.size(14.dp),
         )
     }
@@ -790,9 +809,9 @@ internal fun MenuItemRadioCheck(
         label = "radioCheckScale",
     )
     Icon(
-        imageVector = AuroraIcons.Check,
+        imageVector = AuroraIcons.MenuCheck,
         contentDescription = null,
-        tint = colors.textPrimary,
+        tint = colors.dropdownMuted,
         modifier = Modifier
             .size(14.dp)
             .graphicsLayer {

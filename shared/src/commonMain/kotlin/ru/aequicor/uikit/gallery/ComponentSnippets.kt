@@ -75,7 +75,7 @@ object ComponentSnippets {
                         text = "Share",
                         leadingIcon = AuroraIcons.Share,
                     )
-                    AuroraDropdownMenuSubContent(modifier = Modifier.width(176.dp)) {
+                    AuroraDropdownMenuSubContent(modifier = Modifier.width(192.dp)) {
                         AuroraDropdownMenuItem(text = "Email", onClick = { })
                         AuroraDropdownMenuItem(text = "Copy link", onClick = { })
                     }
