@@ -94,7 +94,7 @@ fun TodoList(
             ) {
                 if (items.isEmpty()) {
                     Text(
-                        text = AuroraStrings.noTasks,
+                        text = AuroraStrings.NoTasks.text,
                         style = Aurora.typography.bodySmall,
                         color = colors.textTertiary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -114,31 +114,31 @@ fun TodoList(
 @Preview
 @Composable
 private fun TodoListPreview() {
-    AuroraTheme(themeMode = ThemeMode.Dark) {
+    AuroraTheme(themeMode = ThemeMode.AuroraLight) {
         Box(
             modifier = Modifier
                 .background(Aurora.colors.background)
                 .padding(24.dp),
         ) {
             TodoList(
-                title = "Implementation plan",
+                title = AuroraStrings.Plan.text,
                 items = listOf(
                     TodoItem(
                         id = "inspect",
-                        title = "Inspect the current data flow",
+                        title = AuroraStrings.Inspect.text,
                         status = TodoStatus.InProgress,
                         progress = 0.4f,
                         detail = "40%",
                     ),
-                    TodoItem(id = "tokens", title = "Design the token set"),
+                    TodoItem(id = "tokens", title = AuroraStrings.Design.text),
                     TodoItem(
                         id = "build",
-                        title = "Build the component library",
+                        title = AuroraStrings.Build.text,
                         status = TodoStatus.Completed,
                     ),
                     TodoItem(
                         id = "deploy",
-                        title = "Roll out to production",
+                        title = AuroraStrings.Deploy.text,
                         status = TodoStatus.Cancelled,
                     ),
                 ),

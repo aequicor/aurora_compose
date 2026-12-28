@@ -1,35 +1,31 @@
 package ru.aequicor.uikit.theme
 
-import androidx.compose.runtime.remember
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import aurora_compose.shared.generated.resources.Res
-import aurora_compose.shared.generated.resources.inter_medium
-import aurora_compose.shared.generated.resources.inter_regular
-import aurora_compose.shared.generated.resources.inter_semibold
-import aurora_compose.shared.generated.resources.jetbrains_mono_medium
-import aurora_compose.shared.generated.resources.jetbrains_mono_regular
-import aurora_compose.shared.generated.resources.plus_jakarta_sans_medium
-import aurora_compose.shared.generated.resources.plus_jakarta_sans_semibold
+import aurora_compose.shared.generated.resources.golos_text
 import org.jetbrains.compose.resources.Font
-import ru.aequicor.uikit.tokens.AuroraFonts
+import ru.aequicor.getPlatform
 import ru.aequicor.uikit.tokens.AuroraColors
 import ru.aequicor.uikit.tokens.AuroraMotion
 import ru.aequicor.uikit.tokens.AuroraShapes
 import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraTypography
-import ru.aequicor.uikit.tokens.auroraColors
-import ru.aequicor.uikit.tokens.darkColors
-import ru.aequicor.uikit.tokens.lightColors
+import ru.aequicor.uikit.tokens.auroraDarkColors
+import ru.aequicor.uikit.tokens.auroraLightColors
 
-val LocalAuroraColors = staticCompositionLocalOf { darkColors() }
-val LocalAuroraTypography = staticCompositionLocalOf { AuroraTypography.default() }
+val LocalAuroraColors = staticCompositionLocalOf { auroraLightColors() }
+val LocalAuroraTypography = staticCompositionLocalOf {
+    AuroraTypography.heartbeat(FontFamily.SansSerif, getPlatform().usesTouchLayout)
+}
 val LocalAuroraSpacing = staticCompositionLocalOf { AuroraSpacing() }
 val LocalAuroraShapes = staticCompositionLocalOf { AuroraShapes() }
 val LocalAuroraMotion = staticCompositionLocalOf { AuroraMotion() }
@@ -57,12 +53,11 @@ fun AuroraTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = when (themeMode) {
-        ThemeMode.Light -> lightColors()
-        ThemeMode.Dark -> darkColors()
-        ThemeMode.Aurora -> auroraColors()
+        ThemeMode.AuroraLight -> auroraLightColors()
+        ThemeMode.AuroraDark -> auroraDarkColors()
     }
-    val fonts = auroraFonts()
-    val typography = remember(fonts) { AuroraTypography.default(fonts) }
+    val golos = golosText()
+    val typography = remember(golos) { AuroraTypography.heartbeat(golos, getPlatform().usesTouchLayout) }
     CompositionLocalProvider(
         LocalAuroraColors provides colors,
         LocalAuroraTypography provides typography,
@@ -77,21 +72,12 @@ fun AuroraTheme(
 }
 
 @Composable
-private fun auroraFonts(): AuroraFonts {
-    val sans = FontFamily(
-        Font(Res.font.inter_regular, FontWeight.Normal),
-        Font(Res.font.inter_medium, FontWeight.Medium),
-        Font(Res.font.inter_semibold, FontWeight.SemiBold),
-    )
-    val display = FontFamily(
-        Font(Res.font.plus_jakarta_sans_medium, FontWeight.Medium),
-        Font(Res.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
-    )
-    val mono = FontFamily(
-        Font(Res.font.jetbrains_mono_regular, FontWeight.Normal),
-        Font(Res.font.jetbrains_mono_medium, FontWeight.Medium),
-    )
-    return remember(sans, display, mono) {
-        AuroraFonts(sans = sans, display = display, mono = mono)
-    }
-}
+private fun golosText(): FontFamily = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(
+            Res.font.golos_text,
+            weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+        )
+    },
+)

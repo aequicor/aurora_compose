@@ -43,7 +43,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
@@ -69,13 +68,12 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 private val TailwindEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -173,13 +171,14 @@ fun AuroraDropdownMenuTrigger(
     val colors = Aurora.colors
     val interactionSource = root.triggerInteraction
     val isOpen = root.open
+    val expansion = if (root.open) AuroraStrings.Expanded.text else AuroraStrings.Collapsed.text
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val inputMode = LocalInputModeManager.current.inputMode
     val focusVisible = isFocused && inputMode == InputMode.Keyboard && !isOpen
     val focusManager = LocalFocusManager.current
 
-    val triggerSurface = if (colors.isDark) colors.surfaceContainer else Color(0xFFF5F5F5)
+    val triggerSurface = colors.surfaceContainer
     val containerColor by animateColorAsState(
         targetValue = if (isHovered && !disabled) {
             triggerSurface.copy(alpha = 0.6f)
@@ -253,7 +252,7 @@ fun AuroraDropdownMenuTrigger(
             }
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                stateDescription = if (root.open) "Expanded" else "Collapsed"
+                stateDescription = expansion
                 if (disabled) {
                     disabled()
                 } else {
@@ -300,7 +299,7 @@ fun AuroraDropdownMenuTrigger(
             }
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, if (colors.isDark) colors.border else Color(0xFFE8E8E8), shape)
+            .border(1.dp, colors.border, shape)
             .height(40.dp)
             .padding(start = 21.dp, end = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -308,15 +307,15 @@ fun AuroraDropdownMenuTrigger(
     ) {
         Text(
             text = text,
-            style = Aurora.typography.body.copy(fontWeight = FontWeight.Medium),
-            color = colors.dropdownText,
+            style = Aurora.typography.label,
+            color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Icon(
             imageVector = AuroraIcons.MenuChevronDown,
             contentDescription = null,
-            tint = colors.dropdownMuted,
+            tint = colors.textSecondary,
             modifier = Modifier
                 .size(16.dp)
                 .graphicsLayer { rotationZ = chevronRotation },
@@ -589,6 +588,7 @@ fun AuroraDropdownMenuSubTrigger(
     val corridorBackPx = with(density) { 5.dp.toPx() }
     val entry = rememberMenuItemEntry(level, MenuItemKind.SubTrigger)
     val open = submenu.isOpen
+    val expansion = if (open) AuroraStrings.Expanded.text else AuroraStrings.Collapsed.text
     SideEffect {
         entry.textValue = textValue ?: text
         entry.enabled = !disabled
@@ -621,7 +621,7 @@ fun AuroraDropdownMenuSubTrigger(
             Icon(
                 imageVector = AuroraIcons.MenuChevronRight,
                 contentDescription = null,
-                tint = colors.dropdownMuted,
+                tint = colors.textSecondary,
                 modifier = Modifier.size(16.dp),
             )
         },
@@ -630,7 +630,7 @@ fun AuroraDropdownMenuSubTrigger(
         disabled = disabled,
         semanticsConfig = {
             role = Role.Button
-            stateDescription = if (open) "Expanded" else "Collapsed"
+            stateDescription = expansion
         },
         onHover = { item, position -> level.onSubTriggerHover(item, submenu, position) },
         onLeave = { _, position, pointerType ->
@@ -703,8 +703,8 @@ fun AuroraDropdownMenuLabel(
 ) {
     Text(
         text = text,
-        style = Aurora.typography.label.copy(lineHeightStyle = DropdownLineHeight),
-        color = Aurora.colors.dropdownMuted,
+        style = Aurora.typography.caption,
+        color = Aurora.colors.textSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
@@ -727,7 +727,7 @@ fun AuroraDropdownMenuSeparator(
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .height(1.dp)
-            .background(Aurora.colors.dropdownBorder),
+            .background(Aurora.colors.border),
     )
 }
 
@@ -750,12 +750,8 @@ fun AuroraDropdownMenuShortcut(
     }
     Text(
         text = shortcut,
-        style = Aurora.typography.label.copy(
-            fontWeight = FontWeight.Normal,
-            letterSpacing = 0.3.sp,
-            lineHeightStyle = DropdownLineHeight,
-        ),
-        color = Aurora.colors.dropdownMuted,
+        style = Aurora.typography.caption,
+        color = Aurora.colors.textSecondary,
         maxLines = 1,
         modifier = modifier,
     )

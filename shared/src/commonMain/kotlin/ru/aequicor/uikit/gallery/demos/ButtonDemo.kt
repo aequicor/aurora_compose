@@ -11,6 +11,7 @@ import ru.aequicor.uikit.components.AuroraButtonStyle
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun ButtonDemo(modifier: Modifier = Modifier) {
@@ -20,13 +21,13 @@ fun ButtonDemo(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(Aurora.spacing.large),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.medium)) {
-            AuroraButton(text = "Primary", onClick = {})
-            AuroraButton(text = "Secondary", onClick = {}, style = AuroraButtonStyle.Secondary)
+            AuroraButton(text = AuroraStrings.Primary.text, onClick = {})
+            AuroraButton(text = AuroraStrings.Secondary.text, onClick = {}, style = AuroraButtonStyle.Secondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.medium)) {
-            AuroraButton(text = "Ghost", onClick = {}, style = AuroraButtonStyle.Ghost)
+            AuroraButton(text = AuroraStrings.Ghost.text, onClick = {}, style = AuroraButtonStyle.Ghost)
             AuroraButton(
-                text = "Play demo",
+                text = AuroraStrings.PlayDemo.text,
                 onClick = {},
                 leadingIcon = AuroraIcons.Play,
             )

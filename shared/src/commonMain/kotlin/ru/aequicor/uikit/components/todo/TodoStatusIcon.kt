@@ -131,7 +131,7 @@ private fun ProgressMark(progress: Float?, color: Color) {
 private fun DecisionMark(
     backgroundColor: Color,
     icon: ImageVector,
-    iconTint: Color = Color.White,
+    iconTint: Color = Aurora.colors.onSuccess,
 ) {
     Box(
         modifier = Modifier

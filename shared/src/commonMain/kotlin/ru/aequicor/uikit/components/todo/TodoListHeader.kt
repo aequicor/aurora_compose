@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,10 +70,11 @@ internal fun TodoListHeader(
             text = title,
             style = Aurora.typography.titleSmall,
             color = colors.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.width(8.dp))
         DoneCount(
             completedCount = completedCount,
             totalCount = totalCount,
@@ -115,7 +115,7 @@ private fun HeaderIcon(isAllComplete: Boolean) {
                 Icon(
                     imageVector = AuroraIcons.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = colors.onSuccess,
                     modifier = Modifier.size(13.dp),
                 )
             }

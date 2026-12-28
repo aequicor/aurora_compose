@@ -44,7 +44,7 @@ fun WorkbenchScreen(
     DetailTemplate(
         title = component.title,
         description = component.description,
-        tabs = listOf(AuroraStrings.previewTab, AuroraStrings.codeTab),
+        tabs = listOf(AuroraStrings.PreviewTab.text, AuroraStrings.CodeTab.text),
         selectedTabIndex = selectedTab,
         onTabSelected = { selectedTab = it },
         modifier = modifier,
@@ -56,26 +56,29 @@ fun WorkbenchScreen(
     ) {
         if (selectedTab == 0) {
             if (showUsagePreview) Spacer(Modifier.height(8.dp))
-            PreviewPanel(verticalPadding = if (showUsagePreview) 40.dp else 48.dp) {
+            PreviewPanel(
+                verticalPadding = if (showUsagePreview) 40.dp else 48.dp,
+                chat = component.section == GallerySection.Agents,
+            ) {
                 component.content()
             }
             if (showUsagePreview) {
                 Spacer(Modifier.height(8.dp))
-                CodeBlock(code = component.snippet, language = "Kotlin usage", maxLines = 5)
+                CodeBlock(code = component.snippet(), language = AuroraStrings.KotlinUsage.text, maxLines = 5)
                 Spacer(Modifier.height(48.dp))
                 DropdownMenuSetup()
             }
         } else {
-            CodeBlock(code = component.snippet)
+            CodeBlock(code = component.snippet())
         }
     }
 }
 
 @Composable
-private fun PreviewPanel(verticalPadding: Dp, content: @Composable () -> Unit) {
+private fun PreviewPanel(verticalPadding: Dp, chat: Boolean, content: @Composable () -> Unit) {
     val colors = Aurora.colors
-    val frameShape = Aurora.shapes.rounded(24.dp)
-    val stageShape = Aurora.shapes.rounded(16.dp)
+    val frameShape = Aurora.shapes.extraLarge
+    val stageShape = Aurora.shapes.large
     val frameColor = if (colors.isDark) colors.surfaceContainer else colors.surfaceInset
     Box(
         modifier = Modifier
@@ -86,8 +89,11 @@ private fun PreviewPanel(verticalPadding: Dp, content: @Composable () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.background, stageShape)
-                .padding(horizontal = 16.dp, vertical = verticalPadding)
+                .then(
+                    if (chat) Modifier.clip(stageShape).chatBackdrop()
+                    else Modifier.background(colors.background, stageShape),
+                )
+                .padding(horizontal = if (chat) 8.dp else 16.dp, vertical = verticalPadding)
                 .heightIn(min = 360.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -100,10 +106,10 @@ private fun PreviewPanel(verticalPadding: Dp, content: @Composable () -> Unit) {
 private fun DropdownMenuSetup() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.border))
     Spacer(Modifier.height(32.dp))
-    Text("Setup", style = Aurora.typography.titleSmall, color = Aurora.colors.textPrimary)
+    Text(AuroraStrings.Setup.text, style = Aurora.typography.titleSmall, color = Aurora.colors.textPrimary)
     Spacer(Modifier.height(4.dp))
     Text(
-        text = "Add the shared module to your Compose source set.",
+        text = AuroraStrings.SetupDescription.text,
         style = Aurora.typography.body,
         color = Aurora.colors.textSecondary,
     )
@@ -122,7 +128,7 @@ private fun WorkbenchNeighbours(
     Row(modifier = Modifier.fillMaxWidth()) {
         previous?.let { target ->
             NeighbourLink(
-                direction = AuroraStrings.previous,
+                direction = AuroraStrings.Previous.text,
                 target = target,
                 icon = AuroraIcons.ChevronLeft,
                 onOpenComponent = onOpenComponent,
@@ -131,7 +137,7 @@ private fun WorkbenchNeighbours(
         Spacer(Modifier.weight(1f))
         next?.let { target ->
             NeighbourLink(
-                direction = AuroraStrings.next,
+                direction = AuroraStrings.Next.text,
                 target = target,
                 icon = AuroraIcons.ChevronRight,
                 onOpenComponent = onOpenComponent,

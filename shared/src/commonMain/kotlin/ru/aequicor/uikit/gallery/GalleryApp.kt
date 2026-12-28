@@ -16,12 +16,14 @@ import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.gallery.templates.NavigationShellTemplate
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.ThemeMode
+import ru.aequicor.uikit.tokens.GalleryLanguage
 import ru.aequicor.uikit.tokens.toMillisInt
 
 @Composable
 fun GalleryApp(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onLanguageChange: (GalleryLanguage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var route by remember {
@@ -47,6 +49,7 @@ fun GalleryApp(
                 onMenuClick = { isDrawerOpen = !isDrawerOpen },
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                onLanguageChange = onLanguageChange,
             )
         },
         modifier = modifier.fillMaxSize(),

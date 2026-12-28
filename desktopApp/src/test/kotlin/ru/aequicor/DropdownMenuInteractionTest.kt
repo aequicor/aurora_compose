@@ -128,7 +128,7 @@ class DropdownMenuInteractionTest {
         }
     }
 
-    private fun DesktopComposeUiTest.setTestContent(theme: ThemeMode = ThemeMode.Dark, content: @Composable () -> Unit) {
+    private fun DesktopComposeUiTest.setTestContent(theme: ThemeMode = ThemeMode.AuroraDark, content: @Composable () -> Unit) {
         setContent {
             AuroraTheme(theme) {
                 Box(

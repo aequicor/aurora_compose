@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun TemplatesDemo(modifier: Modifier = Modifier) {
@@ -26,7 +27,7 @@ fun TemplatesDemo(modifier: Modifier = Modifier) {
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.medium),
     ) {
-        MiniScreen(label = "Catalog") {
+        MiniScreen(label = AuroraStrings.Catalog.text) {
             Box(
                 Modifier
                     .fillMaxWidth(0.7f)
@@ -42,7 +43,7 @@ fun TemplatesDemo(modifier: Modifier = Modifier) {
                 MiniTile(modifier = Modifier.weight(1f))
             }
         }
-        MiniScreen(label = "Detail") {
+        MiniScreen(label = AuroraStrings.Detail.text) {
             Box(
                 Modifier
                     .fillMaxWidth(0.5f)

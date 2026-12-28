@@ -1,0 +1,39 @@
+package ru.aequicor.uikit.gallery
+
+import androidx.compose.runtime.Composable
+import ru.aequicor.uikit.theme.ThemeMode
+import ru.aequicor.uikit.tokens.GalleryLanguage
+
+interface GalleryPreferences {
+    fun read(key: String): String?
+    fun write(key: String, value: String)
+}
+
+@Composable
+internal expect fun rememberGalleryPreferences(): GalleryPreferences
+
+internal expect fun setDocumentLanguage(code: String)
+
+/** Only explicit choices are stored. */
+internal class GallerySettings(private val preferences: GalleryPreferences) {
+    private val themeKey = "theme"
+    private val languageKey = "language"
+
+    fun theme(): ThemeMode = when (read(themeKey)) {
+        "dark" -> ThemeMode.AuroraDark
+        else -> ThemeMode.AuroraLight
+    }
+
+    fun language(): GalleryLanguage =
+        GalleryLanguage.fromCode(read(languageKey)) ?: GalleryLanguage.Default
+
+    fun saveTheme(mode: ThemeMode) = write(themeKey, if (mode.isDark) "dark" else "light")
+    fun saveLanguage(language: GalleryLanguage) = write(languageKey, language.code)
+
+    // Local storage may be unavailable. In that case the selection still works for this session.
+    private fun read(key: String): String? = runCatching { preferences.read(key) }.getOrNull()
+
+    private fun write(key: String, value: String) {
+        runCatching { preferences.write(key, value) }
+    }
+}

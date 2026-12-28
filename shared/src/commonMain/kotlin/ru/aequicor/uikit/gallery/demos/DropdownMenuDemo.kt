@@ -1,10 +1,12 @@
 package ru.aequicor.uikit.gallery.demos
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,7 @@ import ru.aequicor.uikit.components.dropdown.AuroraDropdownMenuSubTrigger
 import ru.aequicor.uikit.components.dropdown.AuroraDropdownMenuTone
 import ru.aequicor.uikit.components.dropdown.AuroraDropdownMenuTrigger
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun DropdownMenuDemo(modifier: Modifier = Modifier) {
@@ -42,79 +45,79 @@ fun DropdownMenuDemo(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.TopCenter,
     ) {
         AuroraDropdownMenu {
-            AuroraDropdownMenuTrigger(text = "Options")
+            AuroraDropdownMenuTrigger(text = AuroraStrings.Options.text)
             AuroraDropdownMenuContent(modifier = Modifier.width(224.dp)) {
-                AuroraDropdownMenuLabel(text = "My account")
+                AuroraDropdownMenuLabel(text = AuroraStrings.Account.text)
                 AuroraDropdownMenuItem(
-                    text = "Profile",
+                    text = AuroraStrings.Profile.text,
                     onClick = {},
                     leadingIcon = AuroraIcons.User,
                     shortcut = "⇧⌘P",
                 )
                 AuroraDropdownMenuItem(
-                    text = "Billing",
+                    text = AuroraStrings.Billing.text,
                     onClick = {},
                     leadingIcon = AuroraIcons.CreditCard,
                     shortcut = "⌘B",
                 )
                 AuroraDropdownMenuItem(
-                    text = "Settings",
+                    text = AuroraStrings.Settings.text,
                     onClick = {},
                     leadingIcon = AuroraIcons.Settings,
                     shortcut = "⌘,",
                 )
                 AuroraDropdownMenuSub {
                     AuroraDropdownMenuSubTrigger(
-                        text = "Share",
+                        text = AuroraStrings.Share.text,
                         leadingIcon = AuroraIcons.Share,
                     )
-                    AuroraDropdownMenuSubContent(modifier = Modifier.width(192.dp)) {
+                    AuroraDropdownMenuSubContent(modifier = Modifier.widthIn(min = 192.dp).width(IntrinsicSize.Max)) {
                         AuroraDropdownMenuItem(
-                            text = "Email",
+                            text = AuroraStrings.Email.text,
                             onClick = {},
                             leadingIcon = AuroraIcons.Mail,
                         )
                         AuroraDropdownMenuItem(
-                            text = "Message",
+                            text = AuroraStrings.Message.text,
                             onClick = {},
                             leadingIcon = AuroraIcons.MessageSquare,
                         )
                         AuroraDropdownMenuItem(
-                            text = "Copy link",
+                            text = AuroraStrings.CopyLink.text,
                             onClick = {},
                             leadingIcon = AuroraIcons.Link,
                         )
                     }
                 }
                 AuroraDropdownMenuSeparator()
-                AuroraDropdownMenuLabel(text = "View")
+                AuroraDropdownMenuLabel(text = AuroraStrings.View.text)
                 AuroraDropdownMenuCheckboxItem(
-                    text = "Status bar",
+                    text = AuroraStrings.StatusBar.text,
                     checked = statusBar,
                     onCheckedChange = { statusBar = it },
                 )
                 AuroraDropdownMenuCheckboxItem(
-                    text = "Compact rows",
+                    text = AuroraStrings.CompactRows.text,
                     checked = compact,
                     onCheckedChange = { compact = it },
                 )
                 AuroraDropdownMenuSeparator()
-                AuroraDropdownMenuLabel(text = "Panel")
+                AuroraDropdownMenuLabel(text = AuroraStrings.Panel.text)
                 AuroraDropdownMenuRadioGroup(
                     value = panel,
                     onValueChange = { panel = it },
                 ) {
-                    AuroraDropdownMenuRadioItem(text = "Bottom", value = "bottom")
-                    AuroraDropdownMenuRadioItem(text = "Right", value = "right")
+                    AuroraDropdownMenuRadioItem(text = AuroraStrings.Bottom.text, value = "bottom")
+                    AuroraDropdownMenuRadioItem(text = AuroraStrings.Right.text, value = "right")
                     AuroraDropdownMenuRadioItem(
-                        text = "Hidden",
+                        text = AuroraStrings.Hidden.text,
                         value = "hidden",
                         disabled = true,
                     )
                 }
                 AuroraDropdownMenuSeparator()
                 AuroraDropdownMenuItem(
-                    text = "Log out",
+                    text = AuroraStrings.Logout.text,
                     onClick = {},
                     leadingIcon = AuroraIcons.LogOut,
                     shortcut = "⇧⌘Q",

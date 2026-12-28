@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.toMillisInt
 
 @Composable
@@ -91,7 +92,7 @@ fun MotionDemo(modifier: Modifier = Modifier) {
             }
         }
         Text(
-            text = "fast · normal · slow",
+            text = AuroraStrings.Speeds.text,
             style = Aurora.typography.caption,
             color = colors.textTertiary,
         )

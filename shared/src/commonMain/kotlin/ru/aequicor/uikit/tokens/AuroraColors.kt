@@ -23,6 +23,12 @@ data class AuroraColors(
     val warning: Color,
     val danger: Color,
     val info: Color,
+    val onSuccess: Color = Color.White,
+    val navigationSelected: Color = surfaceContainer,
+    val navigationHover: Color = Color.Transparent,
+    val navigationSelectedHover: Color = navigationSelected,
+    val chatBackdrop: Color = background,
+    val menuSurface: Color = background,
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
 }

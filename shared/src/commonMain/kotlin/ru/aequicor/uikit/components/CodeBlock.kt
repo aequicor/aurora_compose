@@ -73,7 +73,7 @@ fun CodeBlock(
                 )
                 AuroraIconButton(
                     icon = if (isCopied) AuroraIcons.Check else AuroraIcons.Copy,
-                    contentDescription = AuroraStrings.copy,
+                    contentDescription = AuroraStrings.Copy.text,
                     onClick = {
                         clipboard.setText(AnnotatedString(code))
                         isCopied = true

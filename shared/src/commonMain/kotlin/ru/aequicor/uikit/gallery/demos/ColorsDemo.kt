@@ -16,22 +16,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun ColorsDemo(modifier: Modifier = Modifier) {
     val colors = Aurora.colors
     val swatches = listOf(
-        "Background" to colors.background,
-        "Surface" to colors.surface,
-        "Container" to colors.surfaceContainer,
-        "Inset" to colors.surfaceInset,
-        "Border" to colors.borderStrong,
-        "Primary" to colors.primary,
-        "Primary container" to colors.primaryContainer,
-        "Success" to colors.success,
-        "Warning" to colors.warning,
-        "Danger" to colors.danger,
-        "Info" to colors.info,
+        AuroraStrings.Background.text to colors.background,
+        AuroraStrings.Surface.text to colors.surface,
+        AuroraStrings.Container.text to colors.surfaceContainer,
+        AuroraStrings.Inset.text to colors.surfaceInset,
+        AuroraStrings.Border.text to colors.borderStrong,
+        AuroraStrings.PrimaryColor.text to colors.primary,
+        AuroraStrings.PrimaryContainer.text to colors.primaryContainer,
+        AuroraStrings.Success.text to colors.success,
+        AuroraStrings.Warning.text to colors.warning,
+        AuroraStrings.Danger.text to colors.danger,
+        AuroraStrings.Info.text to colors.info,
     )
     BoxWithConstraints(modifier = modifier) {
         val showLabels = maxWidth > 320.dp

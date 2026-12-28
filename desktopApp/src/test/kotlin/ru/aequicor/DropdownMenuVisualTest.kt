@@ -9,7 +9,9 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -21,6 +23,7 @@ import ru.aequicor.uikit.theme.AuroraTheme
 import ru.aequicor.uikit.theme.ThemeMode
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalTestApi::class)
 class DropdownMenuVisualTest {
@@ -35,7 +38,7 @@ class DropdownMenuVisualTest {
     @Test
     fun captureInitialAndOpen() = runDesktopComposeUiTest(width = 1280, height = 900) {
         setContent {
-            AuroraTheme(ThemeMode.Dark) {
+            AuroraTheme(ThemeMode.AuroraDark) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -49,7 +52,7 @@ class DropdownMenuVisualTest {
         save(captureToImage(), "01-closed.png")
 
         mainClock.autoAdvance = false
-        onNodeWithText("Options").performMouseInput { click(center) }
+        onNodeWithText("Параметры").performMouseInput { click(center) }
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(40)
         save(captureToImage(), "02-opening-40ms.png")
@@ -61,7 +64,7 @@ class DropdownMenuVisualTest {
     @Test
     fun explorePointerFlow() = runDesktopComposeUiTest(width = 1280, height = 900) {
         setContent {
-            AuroraTheme(ThemeMode.Dark) {
+            AuroraTheme(ThemeMode.AuroraDark) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -72,7 +75,7 @@ class DropdownMenuVisualTest {
             }
         }
         waitForIdle()
-        val anchorNode = onNodeWithText("Options")
+        val anchorNode = onNodeWithText("Параметры")
         val anchorBounds = anchorNode.fetchSemanticsNode().boundsInRoot
         println("OPTIONS BOUNDS: $anchorBounds")
         fun moveWindowMouse(x: Float, y: Float) {
@@ -84,13 +87,13 @@ class DropdownMenuVisualTest {
         waitForIdle()
         save(captureToImage(), "04-open-panel-focus.png")
 
-        val billingBounds = onNodeWithText("Billing").fetchSemanticsNode().boundsInRoot
+        val billingBounds = onNodeWithText("Оплата").fetchSemanticsNode().boundsInRoot
         println("BILLING BOUNDS: $billingBounds")
         moveWindowMouse(billingBounds.center.x, billingBounds.center.y)
         waitForIdle()
         save(captureToImage(), "05-hover-billing.png")
 
-        val settingsBounds = onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot
+        val settingsBounds = onNodeWithText("Настройки").fetchSemanticsNode().boundsInRoot
         mainClock.autoAdvance = false
         moveWindowMouse(settingsBounds.center.x, settingsBounds.center.y)
         mainClock.advanceTimeBy(32)
@@ -99,7 +102,7 @@ class DropdownMenuVisualTest {
         waitForIdle()
         save(captureToImage(), "07-hover-settings.png")
 
-        val shareBounds = onNodeWithText("Share").fetchSemanticsNode().boundsInRoot
+        val shareBounds = onNodeWithText("Поделиться").fetchSemanticsNode().boundsInRoot
         println("SHARE BOUNDS: $shareBounds")
         moveWindowMouse(shareBounds.center.x, shareBounds.center.y)
         waitForIdle()
@@ -110,8 +113,11 @@ class DropdownMenuVisualTest {
         waitForIdle()
         save(captureToImage(), "09-submenu-open.png")
 
-        val copyLinkBounds = onNodeWithText("Copy link").fetchSemanticsNode().boundsInRoot
-        println("COPY LINK BOUNDS: $copyLinkBounds")
+        val copyLinkBounds = onNodeWithText("Копировать ссылку").fetchSemanticsNode().boundsInRoot
+        val layouts = mutableListOf<TextLayoutResult>()
+        onNodeWithText("Копировать ссылку", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { check(it(layouts)) }
+        assertFalse(layouts.single().isLineEllipsized(0), "The localized action must fit the submenu")
         val start = shareBounds.center
         val end = copyLinkBounds.center
         mainClock.autoAdvance = false

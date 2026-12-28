@@ -13,9 +13,9 @@ fun CatalogScreen(
     compact: Boolean = false,
 ) {
     CatalogTemplate(
-        title = AuroraStrings.catalogTitle,
-        description = AuroraStrings.catalogDescription,
-        eyebrow = AuroraStrings.allComponents,
+        title = AuroraStrings.CatalogTitle.text,
+        description = AuroraStrings.CatalogDescription.text,
+        eyebrow = AuroraStrings.AllComponents.text,
         modifier = modifier,
         compact = compact,
     ) {

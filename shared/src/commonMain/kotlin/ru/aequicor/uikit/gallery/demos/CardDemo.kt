@@ -20,6 +20,7 @@ import ru.aequicor.uikit.components.AuroraBadge
 import ru.aequicor.uikit.components.AuroraCard
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun CardDemo(modifier: Modifier = Modifier) {
@@ -50,7 +51,7 @@ fun CardDemo(modifier: Modifier = Modifier) {
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = "Bordered surface container",
+                    text = AuroraStrings.CardSubtitle.text,
                     style = Aurora.typography.caption,
                     color = colors.textTertiary,
                 )
@@ -58,13 +59,13 @@ fun CardDemo(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(Aurora.spacing.medium))
         Text(
-            text = "Cards group related content on a raised surface with a subtle border and a spring press.",
+            text = AuroraStrings.CardBody.text,
             style = Aurora.typography.bodySmall,
             color = colors.textSecondary,
         )
         Spacer(Modifier.height(Aurora.spacing.medium))
         AuroraBadge(
-            text = "Stable",
+            text = AuroraStrings.Stable.text,
             containerColor = colors.success.copy(alpha = 0.15f),
             contentColor = colors.success,
         )

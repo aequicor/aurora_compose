@@ -70,7 +70,7 @@ private fun TodoTitle(item: TodoItem, modifier: Modifier = Modifier) {
     }
     Text(
         text = item.title,
-        style = Aurora.typography.body,
+        style = Aurora.typography.detail,
         color = textColor,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

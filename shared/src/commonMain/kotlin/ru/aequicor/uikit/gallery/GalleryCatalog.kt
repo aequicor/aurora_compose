@@ -14,135 +14,139 @@ import ru.aequicor.uikit.gallery.demos.SpacingDemo
 import ru.aequicor.uikit.gallery.demos.TemplatesDemo
 import ru.aequicor.uikit.gallery.demos.TodoListDemo
 import ru.aequicor.uikit.gallery.demos.TypographyDemo
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 typealias ComponentId = String
 
-enum class GallerySection(val title: String) {
-    Intro("Intro"),
-    Agents("AI Agents"),
-    Components("Components"),
-    Foundation("Foundation"),
-    Templates("Templates"),
-    Illustrations("Illustrations"),
+enum class GallerySection(private val titleKey: AuroraStrings) {
+    Intro(AuroraStrings.Intro),
+    Agents(AuroraStrings.Agents),
+    Components(AuroraStrings.Components),
+    Foundation(AuroraStrings.Foundation),
+    Templates(AuroraStrings.Templates),
+    Illustrations(AuroraStrings.Illustrations);
+
+    val title: String @Composable get() = titleKey.text
 }
 
 data class ComponentSpec(
     val id: ComponentId,
-    val title: String,
-    val description: String,
+    private val titleKey: AuroraStrings,
+    private val descriptionKey: AuroraStrings,
     val section: GallerySection,
     val content: @Composable () -> Unit,
-    val snippet: String,
-)
+    val snippet: @Composable () -> String,
+) {
+    val title: String @Composable get() = titleKey.text
+    val description: String @Composable get() = descriptionKey.text
+}
 
 object GalleryCatalog {
 
     val components: List<ComponentSpec> = listOf(
         ComponentSpec(
             id = "todo-list",
-            title = "Todo List",
-            description = "An agent's task plan with morphing status marks, " +
-                "animated strikethrough and a rolling done count.",
+            titleKey = AuroraStrings.TodoList,
+            descriptionKey = AuroraStrings.TodoListDescription,
             section = GallerySection.Agents,
             content = { TodoListDemo() },
-            snippet = ComponentSnippets.todoList,
+            snippet = { ComponentSnippets.todoList },
         ),
         ComponentSpec(
             id = "button",
-            title = "Button",
-            description = "Primary, secondary and ghost actions with a spring press " +
-                "and an animated hover.",
+            titleKey = AuroraStrings.Button,
+            descriptionKey = AuroraStrings.ButtonDescription,
             section = GallerySection.Components,
             content = { ButtonDemo() },
-            snippet = ComponentSnippets.button,
+            snippet = { ComponentSnippets.button },
         ),
         ComponentSpec(
             id = "card",
-            title = "Card",
-            description = "A bordered surface container with hover emphasis and a press scale.",
+            titleKey = AuroraStrings.Card,
+            descriptionKey = AuroraStrings.CardDescription,
             section = GallerySection.Components,
             content = { CardDemo() },
-            snippet = ComponentSnippets.card,
+            snippet = { ComponentSnippets.card },
         ),
         ComponentSpec(
             id = "badge",
-            title = "Badge",
-            description = "Compact pill labels for counts and statuses.",
+            titleKey = AuroraStrings.Badge,
+            descriptionKey = AuroraStrings.BadgeDescription,
             section = GallerySection.Components,
             content = { BadgeDemo() },
-            snippet = ComponentSnippets.badge,
+            snippet = { ComponentSnippets.badge },
         ),
         ComponentSpec(
             id = "dropdown-menu",
-            title = "Dropdown Menu",
-            description = "Menus with a gliding highlight, submenus and full keyboard control.",
+            titleKey = AuroraStrings.DropdownMenu,
+            descriptionKey = AuroraStrings.DropdownMenuDescription,
             section = GallerySection.Components,
             content = { DropdownMenuDemo() },
-            snippet = ComponentSnippets.dropdownMenu,
+            snippet = { ComponentSnippets.dropdownMenu },
         ),
         ComponentSpec(
             id = "colors",
-            title = "Colors",
-            description = "Semantic color roles shared by the light, dark and aurora schemes.",
+            titleKey = AuroraStrings.Colors,
+            descriptionKey = AuroraStrings.ColorsDescription,
             section = GallerySection.Foundation,
             content = { ColorsDemo() },
-            snippet = ComponentSnippets.colors,
+            snippet = { ComponentSnippets.colors },
         ),
         ComponentSpec(
             id = "typography",
-            title = "Typography",
-            description = "The type scale from display to caption.",
+            titleKey = AuroraStrings.Typography,
+            descriptionKey = AuroraStrings.TypographyDescription,
             section = GallerySection.Foundation,
             content = { TypographyDemo() },
-            snippet = ComponentSnippets.typography,
+            snippet = { ComponentSnippets.typography },
         ),
         ComponentSpec(
             id = "spacing",
-            title = "Spacing",
-            description = "The spacing scale and screen-level layout gaps.",
+            titleKey = AuroraStrings.Spacing,
+            descriptionKey = AuroraStrings.SpacingDescription,
             section = GallerySection.Foundation,
             content = { SpacingDemo() },
-            snippet = ComponentSnippets.spacing,
+            snippet = { ComponentSnippets.spacing },
         ),
         ComponentSpec(
             id = "shapes",
-            title = "Shapes",
-            description = "Corner radius tokens from extra small to pill.",
+            titleKey = AuroraStrings.Shapes,
+            descriptionKey = AuroraStrings.ShapesDescription,
             section = GallerySection.Foundation,
             content = { ShapesDemo() },
-            snippet = ComponentSnippets.shapes,
+            snippet = { ComponentSnippets.shapes },
         ),
         ComponentSpec(
             id = "motion",
-            title = "Motion",
-            description = "Durations, easings and springs used across the kit.",
+            titleKey = AuroraStrings.Motion,
+            descriptionKey = AuroraStrings.MotionDescription,
             section = GallerySection.Foundation,
             content = { MotionDemo() },
-            snippet = ComponentSnippets.motion,
+            snippet = { ComponentSnippets.motion },
         ),
         ComponentSpec(
             id = "icons",
-            title = "Icons",
-            description = "A hand-drawn ImageVector set tinted by the current theme.",
+            titleKey = AuroraStrings.Icons,
+            descriptionKey = AuroraStrings.IconsDescription,
             section = GallerySection.Foundation,
             content = { IconsDemo() },
-            snippet = ComponentSnippets.icons,
+            snippet = { ComponentSnippets.icons },
         ),
         ComponentSpec(
             id = "templates",
-            title = "Templates",
-            description = "Reusable screen scaffolds: a catalog grid and a detail page.",
+            titleKey = AuroraStrings.Templates,
+            descriptionKey = AuroraStrings.TemplatesDescription,
             section = GallerySection.Templates,
             content = { TemplatesDemo() },
-            snippet = ComponentSnippets.templates,
+            snippet = { ComponentSnippets.templates },
         ),
         ComponentSpec(
             id = "illustrations",
-            title = "Illustrations",
-            description = "A decorative aurora glow and an empty-state scene.",
+            titleKey = AuroraStrings.Illustrations,
+            descriptionKey = AuroraStrings.IllustrationsDescription,
             section = GallerySection.Illustrations,
             content = { IllustrationsDemo() },
-            snippet = ComponentSnippets.illustrations,
+            snippet = { ComponentSnippets.illustrations },
         ),
     )
 

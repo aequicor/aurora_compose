@@ -75,7 +75,7 @@ class DropdownMenuBehaviorTest {
 
     private fun DesktopComposeUiTest.setContentInScreen(content: @Composable () -> Unit) {
         setContent {
-            AuroraTheme(ThemeMode.Dark) {
+            AuroraTheme(ThemeMode.AuroraDark) {
                 Box(
                     Modifier
                         .fillMaxSize()

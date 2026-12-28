@@ -69,8 +69,8 @@ fun GallerySidebar(
         SidebarSection(
             title = GallerySection.Intro.title,
             items = listOf(
-                SidebarItem(GalleryRoute.Catalog, AuroraStrings.home),
-                SidebarItem(GalleryRoute.Component(initialComponentId), AuroraStrings.initialComponent),
+                SidebarItem(GalleryRoute.Catalog, AuroraStrings.Home.text),
+                SidebarItem(GalleryRoute.Component(initialComponentId), AuroraStrings.InitialComponent.text),
             ),
             selectedRoute = selectedRoute,
             onNavigate = onNavigate,
@@ -167,7 +167,12 @@ private fun SidebarRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val background by animateColorAsState(
-        targetValue = if (selected) colors.surfaceContainer else colors.background.copy(alpha = 0f),
+        targetValue = when {
+            selected && isHovered -> colors.navigationSelectedHover
+            selected -> colors.navigationSelected
+            isHovered -> colors.navigationHover
+            else -> colors.background.copy(alpha = 0f)
+        },
         animationSpec = tween(motion.fast.toMillisInt()),
         label = "sidebarRowBackground",
     )
@@ -179,7 +184,7 @@ private fun SidebarRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(Aurora.shapes.pill)
+            .clip(Aurora.shapes.extraSmall)
             .background(background)
             .clickable(
                 interactionSource = interactionSource,
@@ -191,9 +196,7 @@ private fun SidebarRow(
     ) {
         Text(
             text = item.label,
-            style = Aurora.typography.body.copy(
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            ),
+            style = Aurora.typography.label,
             color = textColor,
             maxLines = 1,
         )

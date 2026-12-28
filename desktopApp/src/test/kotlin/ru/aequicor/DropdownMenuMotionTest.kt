@@ -78,7 +78,7 @@ class DropdownMenuMotionTest {
 
     private fun DesktopComposeUiTest.setScreen(content: @Composable () -> Unit) {
         setContent {
-            AuroraTheme(ThemeMode.Dark) {
+            AuroraTheme(ThemeMode.AuroraDark) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -202,7 +202,7 @@ class DropdownMenuMotionTest {
         waitForIdle()
         onNodeWithText("Profile").assertIsFocused()
         onNodeWithText("Options")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Развёрнуто"))
         onAllNodes(isPopup()).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty(), "menu is exposed as a popup layer") }
         save(captureToImage(), "mot-10-keyboard-open-instant.png")
 
@@ -219,7 +219,7 @@ class DropdownMenuMotionTest {
         waitForIdle()
         onNodeWithText("Options").assertIsFocused()
         onNodeWithText("Options")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Свёрнуто"))
         save(captureToImage(), "mot-11-closed-focus-restored.png")
 
         // Pointer selection animates out over ~120 ms.
@@ -310,7 +310,7 @@ class DropdownMenuMotionTest {
         var firstClicks = 0
         var secondClicks = 0
         setContent {
-            AuroraTheme(ThemeMode.Dark) {
+            AuroraTheme(ThemeMode.AuroraDark) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -393,13 +393,13 @@ class DropdownMenuMotionTest {
         setScreen { Menu() }
         val options = onNodeWithText("Options")
         options.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        options.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        options.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Свёрнуто"))
 
         onNodeWithText("Options").performKeyInput { pressKey(Key.Tab) }
         waitForIdle()
         onNodeWithText("Options").performKeyInput { pressKey(Key.DirectionDown) }
         waitForIdle()
-        options.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        options.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Развёрнуто"))
 
         onNodeWithText("Profile").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         onNodeWithText("Status bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
@@ -410,7 +410,7 @@ class DropdownMenuMotionTest {
         onNodeWithText("Bottom").assertIsSelected()
         onNodeWithText("Hidden").assertIsNotEnabled()
         onNodeWithText("Share").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"),
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Свёрнуто"),
         )
 
         // Typeahead to Share and open with ArrowRight.
@@ -421,7 +421,7 @@ class DropdownMenuMotionTest {
         waitForIdle()
         onNodeWithText("Email").assertIsFocused()
         onNodeWithText("Share").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"),
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Развёрнуто"),
         )
     }
 

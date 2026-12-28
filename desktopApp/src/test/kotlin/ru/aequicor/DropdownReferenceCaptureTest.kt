@@ -20,7 +20,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
-import ru.aequicor.uikit.gallery.UIKitRoot
 import java.io.File
 import kotlin.test.Test
 
@@ -33,7 +32,7 @@ class DropdownReferenceCaptureTest {
         val output = File("build/visual-gate").apply { mkdirs() }
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                UIKitRoot()
+                TestGallery()
             }
         }
         onNodeWithContentDescription("Light theme").performClick()

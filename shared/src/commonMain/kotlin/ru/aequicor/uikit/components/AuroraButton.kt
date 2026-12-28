@@ -35,6 +35,7 @@ import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraTheme
 import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.tokens.toMillisInt
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 enum class AuroraButtonStyle {
     Primary,
@@ -124,18 +125,18 @@ fun AuroraButton(
 @Preview
 @Composable
 private fun AuroraButtonPreview() {
-    AuroraTheme(themeMode = ThemeMode.Dark) {
+    AuroraTheme(themeMode = ThemeMode.AuroraLight) {
         Column(
             modifier = Modifier
                 .background(Aurora.colors.background)
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AuroraButton(text = "Primary", onClick = {})
-            AuroraButton(text = "Secondary", onClick = {}, style = AuroraButtonStyle.Secondary)
-            AuroraButton(text = "Ghost", onClick = {}, style = AuroraButtonStyle.Ghost)
+            AuroraButton(text = AuroraStrings.Primary.text, onClick = {})
+            AuroraButton(text = AuroraStrings.Secondary.text, onClick = {}, style = AuroraButtonStyle.Secondary)
+            AuroraButton(text = AuroraStrings.Ghost.text, onClick = {}, style = AuroraButtonStyle.Ghost)
             AuroraButton(
-                text = "Replay",
+                text = AuroraStrings.Replay.text,
                 onClick = {},
                 style = AuroraButtonStyle.Secondary,
                 leadingIcon = AuroraIcons.Replay,

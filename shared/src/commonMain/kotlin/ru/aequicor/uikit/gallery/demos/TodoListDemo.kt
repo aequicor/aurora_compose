@@ -24,120 +24,43 @@ import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
-private val planSteps: List<List<TodoItem>> = listOf(
-    listOf(
-        TodoItem(id = "inspect", title = "Inspect the current data flow"),
-        TodoItem(id = "tokens", title = "Design the token set"),
-        TodoItem(id = "build", title = "Build the component library"),
-        TodoItem(id = "verify", title = "Verify on device"),
-    ),
-    listOf(
-        TodoItem(
-            id = "inspect",
-            title = "Inspect the current data flow",
-            status = TodoStatus.InProgress,
-            progress = 0.25f,
-            detail = "25%",
-        ),
-        TodoItem(id = "tokens", title = "Design the token set"),
-        TodoItem(id = "build", title = "Build the component library"),
-        TodoItem(id = "verify", title = "Verify on device"),
-    ),
-    listOf(
-        TodoItem(
-            id = "inspect",
-            title = "Inspect the current data flow",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "tokens",
-            title = "Design the token set",
-            status = TodoStatus.InProgress,
-            progress = 0.6f,
-            detail = "60%",
-        ),
-        TodoItem(id = "build", title = "Build the component library"),
-        TodoItem(id = "verify", title = "Verify on device"),
-    ),
-    listOf(
-        TodoItem(
-            id = "inspect",
-            title = "Inspect the current data flow",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "tokens",
-            title = "Design the token set",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "build",
-            title = "Build the component library",
-            status = TodoStatus.InProgress,
-            detail = "Building",
-        ),
-        TodoItem(id = "verify", title = "Verify on device"),
-    ),
-    listOf(
-        TodoItem(
-            id = "inspect",
-            title = "Inspect the current data flow",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "tokens",
-            title = "Design the token set",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "build",
-            title = "Build the component library",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "verify",
-            title = "Verify on device",
-            status = TodoStatus.InProgress,
-            progress = 0.9f,
-            detail = "90%",
-        ),
-    ),
-    listOf(
-        TodoItem(
-            id = "inspect",
-            title = "Inspect the current data flow",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "tokens",
-            title = "Design the token set",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "build",
-            title = "Build the component library",
-            status = TodoStatus.Completed,
-        ),
-        TodoItem(
-            id = "verify",
-            title = "Verify on device",
-            status = TodoStatus.Completed,
-        ),
-    ),
-)
-
 @Composable
 fun TodoListDemo(modifier: Modifier = Modifier) {
+    val tasks = listOf(
+        TodoItem("inspect", AuroraStrings.Inspect.text),
+        TodoItem("tokens", AuroraStrings.Design.text),
+        TodoItem("build", AuroraStrings.Build.text),
+        TodoItem("verify", AuroraStrings.Verify.text),
+    )
     var restartTrigger by remember { mutableIntStateOf(0) }
     var stepIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(restartTrigger) {
         while (true) {
             stepIndex = 0
-            while (stepIndex < planSteps.lastIndex) {
+            while (stepIndex <= tasks.size) {
                 delay(1400)
                 stepIndex++
             }
             delay(2600)
+        }
+    }
+    val items = tasks.mapIndexed { index, task ->
+        when {
+            index < stepIndex - 1 -> task.copy(status = TodoStatus.Completed)
+            index == stepIndex - 1 -> {
+                val progress = when (task.id) {
+                    "inspect" -> 0.25f
+                    "tokens" -> 0.6f
+                    "verify" -> 0.9f
+                    else -> null
+                }
+                task.copy(
+                    status = TodoStatus.InProgress,
+                    progress = progress,
+                    detail = progress?.let { "${(it * 100).toInt()}%" } ?: AuroraStrings.Building.text,
+                )
+            }
+            else -> task
         }
     }
     BoxWithConstraints(modifier = modifier) {
@@ -147,8 +70,8 @@ fun TodoListDemo(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(Aurora.spacing.large),
         ) {
             TodoList(
-                title = "Implementation plan",
-                items = planSteps[stepIndex],
+                title = AuroraStrings.Plan.text,
+                items = items,
                 modifier = Modifier
                     .widthIn(max = 340.dp)
                     .fillMaxWidth(),
@@ -156,7 +79,7 @@ fun TodoListDemo(modifier: Modifier = Modifier) {
             )
             if (!isCompact) {
                 AuroraButton(
-                    text = AuroraStrings.replay,
+                    text = AuroraStrings.Replay.text,
                     onClick = { restartTrigger++ },
                     style = AuroraButtonStyle.Secondary,
                     leadingIcon = AuroraIcons.Replay,
