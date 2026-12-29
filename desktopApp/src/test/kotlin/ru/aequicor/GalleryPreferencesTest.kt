@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
@@ -87,7 +88,8 @@ class GalleryPreferencesTest {
         onNodeWithContentDescription("Светлая тема").assertIsSelected()
         onNodeWithContentDescription("Русский").assertIsSelected()
         assertEquals(mapOf("language" to "ru", "theme" to "light"), saved)
-        onAllNodesWithText("Выпадающее меню").onFirst().performClick()
+        onNodeWithText("Компоненты").performClick()
+        onAllNodesWithText("Выпадающее меню").onFirst().performScrollTo().performClick()
         onNodeWithText("Параметры").performClick()
         onNodeWithText("Мой аккаунт").assertExists()
         onNodeWithText("Выйти").assertExists()

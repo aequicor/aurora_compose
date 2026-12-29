@@ -3,30 +3,20 @@ package ru.aequicor.uikit.illustrations
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import ru.aequicor.uikit.theme.Aurora
 import kotlin.math.PI
 import kotlin.math.sin
+import ru.aequicor.uikit.motion.ambientPhase
+import ru.aequicor.uikit.theme.Aurora
 
 @Composable
 fun AuroraBlobs(modifier: Modifier = Modifier) {
     val colors = Aurora.colors
-    val transition = rememberInfiniteTransition()
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
-        label = "auroraBlobPhase",
-    )
+    val phase = ambientPhase()
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val drift = sin(phase * 2f * PI).toFloat()

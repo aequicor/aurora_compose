@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.dp
 import aurora_compose.shared.generated.resources.Res
 import aurora_compose.shared.generated.resources.aurora_gradient
 import aurora_compose.shared.generated.resources.aurora_pattern
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.imageResource
 import ru.aequicor.uikit.theme.Aurora
-import kotlin.math.roundToInt
 
 /** Heartbeat's chat artwork is confined to the agent example, away from UI and code samples. */
 @Composable

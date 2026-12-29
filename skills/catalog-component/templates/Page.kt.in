@@ -1,0 +1,20 @@
+package ru.aequicor.uikit.pages.__PACKAGE__
+
+import ru.aequicor.uikit.gallery.*
+
+internal val page = Page(
+    section = GallerySection.__SECTION__,
+    title = Label("__TITLE__"),
+    description = Label("TODO_RU", "TODO_EN"),
+    content = { /* TODO_EXAMPLE */ },
+    snippet = { "TODO_USAGE" },
+    spec = Specification(
+        anatomy = Label("TODO_RU", "TODO_EN"),
+        variants = Label("TODO_RU", "TODO_EN"),
+        states = Label("TODO_RU", "TODO_EN"),
+        behavior = Label("TODO_RU", "TODO_EN"),
+        accessibility = Label("TODO_RU", "TODO_EN"),
+        api = "TODO_API",
+        tokens = listOf(/* TODO_TOKENS */),
+    ),
+)

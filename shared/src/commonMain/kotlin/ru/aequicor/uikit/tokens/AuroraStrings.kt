@@ -21,8 +21,8 @@ enum class GalleryLanguage(val code: String, val nativeName: String) {
 internal val LocalGalleryLanguage = staticCompositionLocalOf { GalleryLanguage.Default }
 
 /** Both translations are required for each key. Resolve at composition time, including in popups. */
-enum class AuroraStrings(private val en: String, private val ru: String) {
-    AppName("Aurora UIKit", "Aurora UIKit"),
+enum class AuroraStrings(internal val en: String, internal val ru: String) {
+    AppName("Aurora UI Kit", "Aurora UI Kit"),
     CatalogTitle("Animated Compose components", "Компоненты Compose с анимацией"),
     CatalogDescription(
         "Tokens, components, templates, icons and illustrations for Compose Multiplatform. " +
@@ -67,8 +67,8 @@ enum class AuroraStrings(private val en: String, private val ru: String) {
     ),
     Card("Card", "Карточка"),
     CardDescription(
-        "A bordered surface container with hover emphasis and a press scale.",
-        "Карточка с рамкой подсвечивается при наведении и слегка сжимается при нажатии.",
+        "Press to expand the card. Press again to collapse it.",
+        "Нажмите на карточку, чтобы раскрыть подробности. Нажмите ещё раз, чтобы свернуть.",
     ),
     Badge("Badge", "Метка"),
     BadgeDescription("Compact pill labels for counts and statuses.", "Компактные метки для чисел и статусов."),

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
@@ -103,7 +104,8 @@ class DropdownMenuGalleryTest {
         }
         waitForIdle()
         save(captureToImage(), "gallery-app-initial.png")
-        onAllNodesWithText("Dropdown Menu").onFirst().performClick()
+        onNodeWithText("Components").performClick()
+        onAllNodesWithText("Dropdown Menu").onFirst().performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Options").assertExists()
         onNodeWithText("Menus with a gliding highlight, submenus and full keyboard control.").assertExists()
@@ -121,7 +123,8 @@ class DropdownMenuGalleryTest {
             TestGallery()
         }
         waitForIdle()
-        onAllNodesWithText("Dropdown Menu").onFirst().performClick()
+        onNodeWithText("Components").performClick()
+        onAllNodesWithText("Dropdown Menu").onFirst().performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Options").assertExists()
         save(captureToImage(), "gallery-wide-dropdown-closed.png")

@@ -1,34 +1,29 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.components.AuroraButton
+import ru.aequicor.uikit.components.AuroraButtonStyle
 import ru.aequicor.uikit.components.CodeBlock
+import ru.aequicor.uikit.gallery.motion.MotionPlayer
 import ru.aequicor.uikit.gallery.templates.DetailTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
@@ -40,7 +35,17 @@ fun WorkbenchScreen(
     compact: Boolean = false,
 ) {
     var selectedTab by remember(component.id) { mutableIntStateOf(0) }
-    val showUsagePreview = component.id == "dropdown-menu"
+    var expanded by remember(component.id) { mutableStateOf(false) }
+    val page = component.page
+    val preview = remember(component.id) { androidx.compose.runtime.movableContentOf { component.content() } }
+    if (expanded) {
+        Column(modifier.fillMaxSize().padding(Aurora.spacing.large)) {
+            AuroraButton(Label("К документации", "Back to docs").text, { expanded = false })
+            Spacer(Modifier.height(Aurora.spacing.medium))
+            Box(Modifier.weight(1f).fillMaxWidth()) { preview() }
+        }
+        return
+    }
     DetailTemplate(
         title = component.title,
         description = component.description,
@@ -55,18 +60,40 @@ fun WorkbenchScreen(
         },
     ) {
         if (selectedTab == 0) {
-            if (showUsagePreview) Spacer(Modifier.height(8.dp))
-            PreviewPanel(
-                verticalPadding = if (showUsagePreview) 40.dp else 48.dp,
-                chat = component.section == GallerySection.Agents,
-            ) {
-                component.content()
+            if (page.stage == Stage.Screen) {
+                AuroraButton(Label("Развернуть экран", "Expand screen").text, { expanded = true },
+                    style = AuroraButtonStyle.Secondary)
+                Spacer(Modifier.height(12.dp))
             }
-            if (showUsagePreview) {
-                Spacer(Modifier.height(8.dp))
-                CodeBlock(code = component.snippet(), language = AuroraStrings.KotlinUsage.text, maxLines = 5)
-                Spacer(Modifier.height(48.dp))
-                DropdownMenuSetup()
+            PreviewPanel(page.stage, preview)
+            val source = component.motionSource
+            if (source != null) {
+                Heading(Label("Раскадровка", "Storyboard"))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MotionPlayer(source.id, requireNotNull(source.page.spec?.motion).scenarios)
+                }
+            } else {
+                if (component.section == GallerySection.Motion) {
+                    Heading(Label("Анимации компонентов", "Component motion"))
+                    GalleryCatalog.bySection(GallerySection.Motion).filter { it.motionSource != null }.forEach { entry ->
+                        Text(entry.title, color = Aurora.colors.primary,
+                            modifier = Modifier.fillMaxWidth().hoverAction(Aurora.shapes.small) { onOpenComponent(entry.id) }.padding(10.dp))
+                    }
+                }
+                Heading(Label("Использование", "Usage"))
+                CodeBlock(component.snippet(), language = AuroraStrings.KotlinUsage.text, maxLines = 8)
+                page.spec?.let { Documentation(component.id, it, onOpenComponent) }
+            }
+            if (page.setup) SetupInstructions()
+            if (page.related.isNotEmpty()) {
+                Heading(Label("См. также", "Related"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    page.related.forEach { id ->
+                        GalleryCatalog.find(id)?.let { other ->
+                            AuroraButton(other.title, { onOpenComponent(id) }, style = AuroraButtonStyle.Secondary)
+                        }
+                    }
+                }
             }
         } else {
             CodeBlock(code = component.snippet())
@@ -75,37 +102,76 @@ fun WorkbenchScreen(
 }
 
 @Composable
-private fun PreviewPanel(verticalPadding: Dp, chat: Boolean, content: @Composable () -> Unit) {
+private fun PreviewPanel(stage: Stage, content: @Composable () -> Unit) {
     val colors = Aurora.colors
-    val frameShape = Aurora.shapes.extraLarge
-    val stageShape = Aurora.shapes.large
-    val frameColor = if (colors.isDark) colors.surfaceContainer else colors.surfaceInset
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(frameColor, frameShape)
-            .padding(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (chat) Modifier.clip(stageShape).chatBackdrop()
-                    else Modifier.background(colors.background, stageShape),
-                )
-                .padding(horizontal = if (chat) 8.dp else 16.dp, vertical = verticalPadding)
-                .heightIn(min = 360.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
+    val shape = Aurora.shapes.large
+    val base = Modifier.fillMaxWidth().clip(shape).border(1.dp, colors.border, shape)
+    val frame = when (stage) {
+        Stage.Chat -> base.chatBackdrop().padding(vertical = 28.dp, horizontal = 8.dp)
+        Stage.Screen -> base.height(540.dp)
+        Stage.Input -> base.background(colors.background).padding(horizontal = 16.dp, vertical = 26.dp)
+        Stage.Grid -> base.padding(16.dp)
+        Stage.Popup -> base.padding(vertical = 40.dp)
+        Stage.Component -> base.background(colors.background).padding(horizontal = 16.dp, vertical = 32.dp)
+    }
+    Box(frame.heightIn(min = 140.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun Heading(label: Label) {
+    Text(label.text, Modifier.padding(top = 26.dp, bottom = 12.dp), color = Aurora.colors.textPrimary,
+        style = Aurora.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
+}
+
+@Composable
+private fun Documentation(id: String, spec: Specification, navigate: (ComponentId) -> Unit) {
+    Heading(Label("Спецификация", "Specification"))
+    val rows = listOfNotNull(
+        Label("Анатомия", "Anatomy") to spec.anatomy,
+        Label("Варианты", "Variants") to spec.variants,
+        Label("Состояния", "States") to spec.states,
+        Label("Поведение", "Behavior") to spec.behavior,
+        spec.input?.let { Label("Ввод", "Input") to it },
+        spec.keyboard?.let { Label("Клавиатура", "Keyboard") to it },
+        spec.placement?.let { Label("Положение", "Placement") to it },
+        Label("Доступность", "Accessibility") to spec.accessibility,
+    )
+    for ((name, body) in rows) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.border))
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(name.text, Modifier.width(152.dp), color = Aurora.colors.textPrimary,
+                style = Aurora.typography.label.copy(fontWeight = FontWeight.Medium))
+            Text(body.text, Modifier.widthIn(min = 180.dp).weight(1f),
+                color = Aurora.colors.textSecondary, style = Aurora.typography.body)
         }
+    }
+    spec.motion?.let {
+        Heading(Label("Анимация", "Motion"))
+        Text(it.description.text, color = Aurora.colors.textSecondary, style = Aurora.typography.body)
+        if (it.scenarios.isNotEmpty()) {
+            Text(Label("Открыть в разделе «Анимации» →", "Open in Motion →").text,
+                style = Aurora.typography.label, color = Aurora.colors.primary,
+                modifier = Modifier.hoverAction(Aurora.shapes.small) { navigate("motion-$id") }.padding(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { MotionPlayer(id, it.scenarios) }
+        }
+    }
+    Heading(Label("Токены", "Tokens"))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        spec.tokens.forEach {
+            Text(it.path, style = Aurora.typography.code, color = Aurora.colors.primary,
+                modifier = Modifier.background(Aurora.colors.navigationSelected, Aurora.shapes.small)
+                    .padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+    }
+    Heading(Label("API"))
+    spec.api.split(" · ").forEach {
+        Text(it, style = Aurora.typography.code, color = Aurora.colors.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
     }
 }
 
 @Composable
-private fun DropdownMenuSetup() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.border))
-    Spacer(Modifier.height(32.dp))
+private fun SetupInstructions() {
+    Spacer(Modifier.height(28.dp))
     Text(AuroraStrings.Setup.text, style = Aurora.typography.titleSmall, color = Aurora.colors.textPrimary)
     Spacer(Modifier.height(4.dp))
     Text(
@@ -130,15 +196,17 @@ private fun WorkbenchNeighbours(
             NeighbourLink(
                 direction = AuroraStrings.Previous.text,
                 target = target,
+                modifier = Modifier.weight(1f),
                 icon = AuroraIcons.ChevronLeft,
                 onOpenComponent = onOpenComponent,
             )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         next?.let { target ->
             NeighbourLink(
                 direction = AuroraStrings.Next.text,
                 target = target,
+                modifier = Modifier.weight(1f),
                 icon = AuroraIcons.ChevronRight,
                 onOpenComponent = onOpenComponent,
             )
@@ -151,18 +219,13 @@ private fun NeighbourLink(
     direction: String,
     target: ComponentSpec,
     icon: ImageVector,
+    modifier: Modifier,
     onOpenComponent: (ComponentId) -> Unit,
 ) {
     val colors = Aurora.colors
     Column(
-        modifier = Modifier
-            .clip(Aurora.shapes.medium)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                onOpenComponent(target.id)
-            }
+        modifier = modifier
+            .hoverAction(Aurora.shapes.medium) { onOpenComponent(target.id) }
             .padding(Aurora.spacing.medium),
     ) {
         Text(

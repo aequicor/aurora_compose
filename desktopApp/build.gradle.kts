@@ -30,3 +30,16 @@ compose.desktop {
         }
     }
 }
+
+val kitTests = rootProject.file("shared/uikit").listFiles().orEmpty()
+    .filter { it.isDirectory }
+    .flatMap { it.listFiles().orEmpty().toList() }
+    .map { it.resolve("desktopTest") }
+kotlin.sourceSets.named("test") { kotlin.srcDirs(kitTests) }
+
+tasks.withType<Test>().configureEach {
+    val record = providers.environmentVariable("AURORA_RECORD").orNull == "1"
+    inputs.property("recordMotion", record)
+    outputs.upToDateWhen { !record }
+    outputs.doNotCacheIf("motion recordings write development assets") { record }
+}

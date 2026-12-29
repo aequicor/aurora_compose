@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.AuroraCompactButton
 import ru.aequicor.uikit.components.AuroraIconButton
@@ -40,6 +41,7 @@ fun GalleryTopBar(
     onThemeModeChange: (ThemeMode) -> Unit,
     onLanguageChange: (GalleryLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    rail: Boolean = false,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
@@ -51,15 +53,21 @@ fun GalleryTopBar(
             .padding(horizontal = if (compact) spacing.large else spacing.screenPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (compact) {
-            AuroraIconButton(
-                icon = AuroraIcons.Menu,
-                contentDescription = AuroraStrings.OpenMenu.text,
-                onClick = onMenuClick,
-                shape = Aurora.shapes.pill,
-            )
-            Spacer(Modifier.width(spacing.small))
-        }
+        AuroraIconButton(
+            icon = when {
+                compact -> AuroraIcons.Menu
+                rail -> AuroraIcons.ChevronRight
+                else -> AuroraIcons.ChevronLeft
+            },
+            contentDescription = when {
+                compact -> AuroraStrings.OpenMenu.text
+                rail -> Label("Развернуть панель", "Expand sidebar").text
+                else -> Label("Свернуть панель", "Collapse sidebar").text
+            },
+            onClick = onMenuClick,
+            shape = Aurora.shapes.pill,
+        )
+        Spacer(Modifier.width(spacing.small))
         BoxWithConstraints(Modifier.weight(1f)) {
             BrandRow(showName = maxWidth >= 128.dp)
         }
@@ -93,7 +101,7 @@ private fun BrandRow(showName: Boolean) {
             Text(
                 text = AuroraStrings.AppName.text,
                 maxLines = 1,
-                style = Aurora.typography.titleSmall,
+                style = Aurora.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.textPrimary,
             )
         }

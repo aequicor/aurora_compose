@@ -1,204 +1,181 @@
 package ru.aequicor.uikit.gallery
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ru.aequicor.uikit.components.AnimatedCollapsingItems
+import ru.aequicor.uikit.components.AuroraIconButton
+import ru.aequicor.uikit.effects.hoverAction
+import ru.aequicor.uikit.effects.hoverEffect
+import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.primitives.keyboardFocusRing
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
-import ru.aequicor.uikit.tokens.toMillisInt
 
-private data class SidebarItem(
-    val route: GalleryRoute,
-    val label: String,
-)
+internal val GallerySection.icon
+    get() = when (this) {
+        GallerySection.Design -> AuroraIcons.Palette
+        GallerySection.Motion -> AuroraIcons.Play
+        GallerySection.Effects -> AuroraIcons.Sparkles
+        GallerySection.Components -> AuroraIcons.Widgets
+        GallerySection.Icons -> AuroraIcons.Star
+        GallerySection.Illustration -> AuroraIcons.Image
+        GallerySection.Composer -> AuroraIcons.GridView
+    }
 
-private val catalogSections = listOf(
-    GallerySection.Agents,
-    GallerySection.Components,
-    GallerySection.Foundation,
-    GallerySection.Templates,
-    GallerySection.Illustrations,
-)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RailHint(rail: Boolean, title: String, content: @Composable () -> Unit) {
+    val state = rememberTooltipState()
+    LaunchedEffect(rail) { if (!rail) state.dismiss() }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.End),
+        tooltip = {
+            PlainTooltip(
+                shape = Aurora.shapes.small,
+                containerColor = Aurora.colors.textPrimary,
+                contentColor = Aurora.colors.background,
+            ) { Text(title, style = Aurora.typography.caption) }
+        },
+        state = state,
+        enableUserInput = rail,
+        content = content,
+    )
+}
 
 @Composable
 fun GallerySidebar(
     selectedRoute: GalleryRoute,
     onNavigate: (GalleryRoute) -> Unit,
     modifier: Modifier = Modifier,
+    rail: Boolean = false,
+    onExpand: () -> Unit = {},
+    expandedSection: GallerySection?,
+    onSectionChange: (GallerySection?) -> Unit,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
+    val current = (selectedRoute as? GalleryRoute.Component)?.let { GalleryCatalog.find(it.id) }
+    var search by remember { mutableStateOf("") }
+    var focusSearch by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val filtering = search.isNotBlank()
+    val matches = remember(search) { GalleryCatalog.components.filter { it.matches(search) } }
+    // Search is a temporary view. It never overwrites the user's disclosure state.
+    val hiddenResults = remember(search) { mutableStateListOf<GallerySection>() }
+    LaunchedEffect(search, rail) { scroll.scrollTo(0) }
+    LaunchedEffect(rail, focusSearch) {
+        if (!rail && focusSearch) {
+            requester.requestFocus()
+            focusSearch = false
+        }
+    }
+    val searchTitle = Label("Поиск по каталогу", "Search catalog").text
     Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(spacing.sidebarWidth)
-            .background(colors.background)
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = spacing.screenPadding,
-                end = spacing.large,
-                top = spacing.large,
-                bottom = spacing.extraLarge,
-            ),
+        modifier.fillMaxHeight().width(spacing.sidebarWidth).background(colors.background)
+            .clipToBounds().padding(horizontal = spacing.medium).padding(top = spacing.large),
     ) {
-        SidebarSection(
-            title = GallerySection.Intro.title,
-            items = listOf(
-                SidebarItem(GalleryRoute.Catalog, AuroraStrings.Home.text),
-                SidebarItem(GalleryRoute.Component(initialComponentId), AuroraStrings.InitialComponent.text),
-            ),
-            selectedRoute = selectedRoute,
-            onNavigate = onNavigate,
-        )
-        catalogSections.forEach { section ->
-            val items = GalleryCatalog.bySection(section).map { component ->
-                SidebarItem(GalleryRoute.Component(component.id), component.title)
+        if (rail) {
+            Box(Modifier.size(44.dp, 42.dp), contentAlignment = Alignment.Center) {
+                AuroraIconButton(AuroraIcons.Search, searchTitle, {
+                    focusSearch = true
+                    onExpand()
+                })
             }
-            SidebarSection(
-                title = section.title,
-                items = items,
-                count = items.size,
-                selectedRoute = selectedRoute,
-                onNavigate = onNavigate,
-            )
+        } else {
+            Search(search, { search = it }, searchTitle, "catalog-search", Modifier.focusRequester(requester))
         }
-    }
-}
-
-@Composable
-private fun SidebarSection(
-    title: String,
-    items: List<SidebarItem>,
-    selectedRoute: GalleryRoute,
-    onNavigate: (GalleryRoute) -> Unit,
-    count: Int? = null,
-) {
-    val colors = Aurora.colors
-    val spacing = Aurora.spacing
-    Column {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 10.dp)
-                .height(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title.uppercase(),
-                style = Aurora.typography.caption.copy(
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.55.sp,
-                    lineHeight = 16.sp,
-                ),
-                color = colors.textSecondary,
-            )
-            if (count != null) {
-                Spacer(Modifier.width(spacing.small))
-                SidebarCountBadge(count = count)
+        Spacer(Modifier.height(spacing.medium))
+        Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(spacing.tiny)) {
+            if (!filtering || rail) {
+                HomeRow(rail, selectedRoute == GalleryRoute.Catalog) {
+                    search = ""
+                    onNavigate(GalleryRoute.Catalog)
+                }
+                Spacer(Modifier.height(spacing.small))
             }
+            if (matches.isEmpty() && !rail) {
+                Text(Label("Ничего не найдено", "No results").text, style = Aurora.typography.label, color = colors.textSecondary)
+                Text(Label("Сбросить поиск", "Clear search").text, color = colors.primary,
+                    modifier = Modifier.hoverAction(Aurora.shapes.small) { search = "" }.padding(spacing.medium))
+            }
+            GallerySection.entries.forEach { section ->
+                val items = (if (rail) GalleryCatalog.components else matches).filter { it.section == section }
+                if (items.isNotEmpty()) key(section) {
+                    RailHint(rail, section.title) {
+                        AnimatedCollapsingItems(
+                            title = section.title,
+                            icon = section.icon,
+                            items = items,
+                            itemKey = { it.id },
+                            itemLabel = { it.title },
+                            selectedItem = current,
+                            expanded = if (filtering) section !in hiddenResults else expandedSection == section,
+                            onExpandedChange = { next ->
+                                if (rail) {
+                                    search = ""
+                                    onExpand()
+                                    onSectionChange(section)
+                                } else if (filtering) {
+                                    if (next) hiddenResults.remove(section) else hiddenResults.add(section)
+                                } else onSectionChange(if (next) section else null)
+                            },
+                            onSelect = { onNavigate(GalleryRoute.Component(it.id)) },
+                            showCount = true,
+                            rail = rail,
+                            modifier = Modifier.testTag("section-${section.name}"),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(spacing.large))
         }
-        Spacer(Modifier.height(6.dp))
-        items.forEach { item ->
-            SidebarRow(
-                item = item,
-                selected = item.route == selectedRoute,
-                onClick = { onNavigate(item.route) },
-            )
-        }
-        Spacer(Modifier.height(spacing.extraLarge))
     }
 }
 
 @Composable
-private fun SidebarCountBadge(count: Int) {
+private fun HomeRow(rail: Boolean, active: Boolean, onClick: () -> Unit) {
     val colors = Aurora.colors
-    Box(
-        modifier = Modifier
-            .height(16.dp)
-            .defaultMinSize(minWidth = 16.dp)
-            .background(colors.surfaceInset, Aurora.shapes.pill)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = count.toString(),
-            style = Aurora.typography.caption.copy(
-                fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
-                lineHeight = 11.sp,
-            ),
-            color = colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun SidebarRow(
-    item: SidebarItem,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = Aurora.colors
-    val motion = Aurora.motion
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val background by animateColorAsState(
-        targetValue = when {
-            selected && isHovered -> colors.navigationSelectedHover
-            selected -> colors.navigationSelected
-            isHovered -> colors.navigationHover
-            else -> colors.background.copy(alpha = 0f)
-        },
-        animationSpec = tween(motion.fast.toMillisInt()),
-        label = "sidebarRowBackground",
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (selected || isHovered) colors.textPrimary else colors.textSecondary,
-        animationSpec = tween(motion.fast.toMillisInt()),
-        label = "sidebarRowText",
-    )
+    val interactions = remember { MutableInteractionSource() }
+    val name = AuroraStrings.Home.text
+    val ink = if (active) colors.primary else colors.textSecondary
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(Aurora.shapes.extraSmall)
-            .background(background)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().height(36.dp)
+            .hoverEffect(Aurora.shapes.pill, interactions,
+                if (active) colors.navigationSelected else colors.background,
+                if (active) colors.navigationSelectedHover else colors.navigationHover)
+            .keyboardFocusRing(Aurora.shapes.pill)
+            .semantics { selected = active }
+            .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = item.label,
-            style = Aurora.typography.label,
-            color = textColor,
-            maxLines = 1,
-        )
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            Icon(AuroraIcons.Home, if (rail) name else null, Modifier.size(17.dp), tint = ink)
+        }
+        if (!rail) Text(name, Modifier.padding(start = 10.dp), color = ink, style = Aurora.typography.label, maxLines = 1)
     }
 }

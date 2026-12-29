@@ -44,3 +44,30 @@ Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-mu
 
 We would appreciate your feedback on Compose/Web and Kotlin/Wasm in the public Slack channel [#compose-web](https://slack-chats.kotlinlang.org/c/compose-web).
 If you face any issues, please report them on [YouTrack](https://youtrack.jetbrains.com/newIssue?project=CMP).
+
+## Aurora UI Kit
+
+The sandbox lives in `shared/uikit`. One component or field variant owns one directory. Kotlin sources, docs and tests within it are separate source roots. `docs/Page.kt` is discovered by Gradle. The folder ID uses lower-case words separated by hyphens. The generated index lives under `shared/build/generated/aurora`.
+
+- [Codex workflow](skills/catalog-component/SKILL.md) covers reference analysis, component creation, changes, transfer and visual checks.
+- [Button example](shared/uikit/components/button/docs/Page.kt) links the live example to its specification. Define all animation behavior in [Motion](shared/uikit/motion/motion/commonMain), then reference a shared [profile](shared/uikit/motion/motion/docs/Profiles.kt) from the page. The same measurements appear in Motion and on the originating page.
+- [Material text field](shared/uikit/components/material-text-field) and [outlined text area](shared/uikit/components/outlined-text-area) illustrate independent field variants. The [reader screen](shared/uikit/composer/reader-screen) accepts a browser slot and uses local sample content in the gallery.
+
+### Verification
+
+Use Python 3.9+ and the project Gradle wrapper. Run from the repository root.
+
+```sh
+python3 scripts/catalog.py list
+./gradlew :shared:checkAuroraPages :shared:jvmTest :desktopApp:test
+python3 -B scripts/test_catalog.py
+./gradlew :androidApp:assembleDebug :webApp:jsBrowserDistribution :webApp:wasmJsBrowserDistribution
+```
+
+Run `AURORA_RECORD=1 ./gradlew :desktopApp:test --tests '*RecordingTest'` to refresh the PNG sheets and TSV samples in component folders. Review the changed frames and run the ordinary test suite again. The recorder renders Compose at 2 pixels per dp. The TSV header stores logical width, logical height, density, columns and optional keyframe indices. Time includes input dispatch. The player seeks to the nearest recorded timestamp and supports actual-pixel inspection. Keep each PNG sheet within 4096 × 4096 px.
+
+### Theme interchange
+
+Run `./gradlew :shared:jvmTest` to obtain the current Kotlin defaults. Run `python3 scripts/theme.py` to generate `build/aurora-theme/aurora.json`, `aurora.tokens.json` and standalone Kotlin sources. Rebuild a shared snapshot with `python3 scripts/theme.py --import-json build/aurora-theme/aurora.json --out build/imported-theme`. The import validates the Aurora schema and writes a separate theme without changing the running gallery.
+
+The DTCG export uses px at unit scale and identifies the original dp and sp units in extensions. The standalone provider accepts the host's font and touch setting. Supply Golos Text for matching typography. Code examples use Compose UI, Foundation, Material 3 and animation. A transferred button needs its source plus MotionSample.kt, press/Press.kt, effects/hover-effect/commonMain/HoverEffect.kt and primitives/KeyboardFocus.kt alongside the theme.
