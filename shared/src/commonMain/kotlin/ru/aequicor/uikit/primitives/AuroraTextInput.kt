@@ -133,13 +133,12 @@ internal fun AuroraTextInput(
     val layer = LocalBrowserText.current
     val layout = if (layer != null) remember { mutableStateOf<TextLayoutResult?>(null) } else null
     // During IME composition the editor also paints the active composition range.
-    val (observer, covered) = layer?.textCoverage() ?: (Modifier to true)
-    val html = !covered && value.composition == null
+    val html = layer != null && !layer.useCanvas && value.composition == null
     val maxLines = if (singleLine) 1 else 6
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().then(observer).then(focus.observer).fieldNavigation()
+        modifier = modifier.fillMaxWidth().then(focus.observer).fieldNavigation()
             .fieldSurface(border, focus, focusIndicator, enabled, errorText != null, filled, shape, fieldStyle)
             .then(if (singleLine) Modifier else Modifier.smoothContentSize())
             .semantics {

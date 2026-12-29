@@ -136,12 +136,13 @@ fun AuroraSearchTextField(
                 val colors = Aurora.colors
                 val style = Aurora.typography.fieldText
                 Column(
-                    Modifier.width(panelWidth).testTag("field-results").suggestionOverlay().graphicsLayer {
+                    Modifier.width(panelWidth).testTag("field-results").graphicsLayer {
                         alpha = transition.alpha.value
                         scaleX = transition.scale.value
                         scaleY = scaleX
                         translationY = transition.travel.value
-                    }.dropShadow(shape, Shadow(32.dp, colors.fieldText.copy(alpha = .125f), offset = DpOffset(0.dp, 12.dp)))
+                    }.popupMask(shape) { transition.alpha.value }
+                        .dropShadow(shape, Shadow(32.dp, colors.fieldText.copy(alpha = .125f), offset = DpOffset(0.dp, 12.dp)))
                         .background(colors.background, shape).border(1.dp, colors.fieldDivider, shape)
                         .padding(7.dp),
                 ) {

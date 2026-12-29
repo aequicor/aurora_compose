@@ -34,9 +34,9 @@ import ru.aequicor.uikit.components.CollapsingItem
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.icons.AuroraIcons
-import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.primitives.auroraClickable
+import ru.aequicor.uikit.primitives.popupMask
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
@@ -60,12 +60,12 @@ private fun RailHint(rail: Boolean, title: String, content: @Composable () -> Un
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.End),
         tooltip = {
-            CanvasOverlay()
             PlainTooltip(
+                modifier = Modifier.popupMask(Aurora.shapes.small),
                 shape = Aurora.shapes.small,
                 containerColor = Aurora.colors.textPrimary,
                 contentColor = Aurora.colors.background,
-            ) { Text(title, style = Aurora.typography.caption) }
+            ) { androidx.compose.material3.Text(title, style = Aurora.typography.caption) }
         },
         state = state,
         enableUserInput = rail,

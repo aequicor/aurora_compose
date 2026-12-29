@@ -57,3 +57,19 @@ body:has(> svg) {
     white-space: pre;
     text-align: left;
 }
+
+/* Align the SVG and the HTML interop layer with the same viewport origin. */
+.aurora-popup-defs {
+    position: absolute;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+}
+
+compose-component:has(> .aurora-popup-defs) > div:has(> div > .aurora-text) {
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    mask: url("#aurora-popup-mask");
+}

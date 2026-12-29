@@ -5,12 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
@@ -20,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.HtmlElementView
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.math.ceil
@@ -28,7 +33,6 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import ru.aequicor.uikit.primitives.BrowserTextLayer
 import ru.aequicor.uikit.primitives.LocalBrowserText
-import ru.aequicor.uikit.primitives.textCoverage
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
@@ -56,7 +60,56 @@ fun BrowserGallery(content: @Composable () -> Unit) {
 
 private fun element(tag: String) = document.createElement(tag) as HTMLElement
 
+private fun svgElement(tag: String) = document.createElementNS("http://www.w3.org/2000/svg", tag)
+
 private class HtmlTextLayer : BrowserTextLayer() {
+    // The browser paints HTML above the canvas. One black rectangle per visible
+    // panel cuts just its footprint out of the white text mask, even for stacked panels.
+    private val mask = svgElement("mask").apply {
+        id = "aurora-popup-mask"
+        setAttribute("maskUnits", "userSpaceOnUse")
+        setAttribute("x", "0")
+        setAttribute("y", "0")
+        setAttribute("width", "100%")
+        setAttribute("height", "100%")
+        appendChild(svgElement("rect").apply {
+            setAttribute("width", "100%")
+            setAttribute("height", "100%")
+            setAttribute("fill", "white")
+        })
+    }
+    private val svg = svgElement("svg").apply {
+        setAttribute("class", "aurora-popup-defs")
+        setAttribute("aria-hidden", "true")
+        appendChild(mask)
+    }
+
+    @Composable
+    override fun popupMask(shape: Shape, opacity: () -> Float): Modifier {
+        val density = LocalDensity.current
+        val panel = remember { svgElement("rect").apply { setAttribute("fill", "black") } }
+        DisposableEffect(panel) {
+            if (svg.parentNode == null) document.querySelector("compose-component")?.appendChild(svg)
+            mask.appendChild(panel)
+            onDispose {
+                panel.remove()
+                if (mask.childElementCount == 1) svg.remove()
+            }
+        }
+        val alpha = opacity()
+        SideEffect { panel.setAttribute("opacity", alpha.toString()) }
+        return Modifier.onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            val scale = bounds.width / coordinates.size.width.coerceAtLeast(1)
+            val radius = (shape as? RoundedCornerShape)?.topStart?.toPx(coordinates.size.toSize(), density) ?: 0f
+            panel.setAttribute("x", (bounds.left / density.density).toString())
+            panel.setAttribute("y", (bounds.top / density.density).toString())
+            panel.setAttribute("width", (bounds.width / density.density).toString())
+            panel.setAttribute("height", (bounds.height / density.density).toString())
+            panel.setAttribute("rx", (radius * scale / density.density).toString())
+        }
+    }
+
     @Composable
     override fun Label(
         text: AnnotatedString, modifier: Modifier, style: TextStyle,
@@ -69,7 +122,7 @@ private class HtmlTextLayer : BrowserTextLayer() {
             platformStyle = Aurora.typography.body.platformStyle,
         )
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-        val (observer, inCanvas) = textCoverage()
+        val inCanvas = useCanvas
         val measured = layout?.takeIf {
             !inCanvas && !it.hasVisualOverflow && it.layoutInput.text.text == text.text
         }
@@ -84,7 +137,7 @@ private class HtmlTextLayer : BrowserTextLayer() {
                 paragraphStyles = text.paragraphStyles,
             )
         }
-        Box(modifier.then(observer), propagateMinConstraints = true) {
+        Box(modifier, propagateMinConstraints = true) {
             Text(
                 text = if (measured == null) text else clear, style = measuredStyle,
                 color = if (measured == null) style.color else Color.Transparent,

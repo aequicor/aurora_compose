@@ -150,15 +150,20 @@ internal fun Modifier.previewDots(firstRow: Dp = 16.dp): Modifier {
 @Composable
 internal fun AnimationButton(playback: PreviewPlayback) {
     val colors = Aurora.colors
+    // Row rounds each inset, icon and gap independently at fractional display scales.
+    val padding = 10.dp
+    val icon = 16.dp
+    val gap = 5.dp
+    val extra = with(LocalDensity.current) { (2 * padding.roundToPx() + icon.roundToPx() + gap.roundToPx()).toDp() }
     Row(
-        Modifier.width(AuroraStrings.Animation.widestLabel(Aurora.typography.bodySmall) + 41.dp)
+        Modifier.width(AuroraStrings.Animation.widestLabel(Aurora.typography.bodySmall) + extra)
             .testTag("storyboard-expand").focusRequester(playback.opener)
             .hoverAction(Aurora.shapes.small, colors.navigationSelected, onClick = { playback.open() })
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = padding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
     ) {
-        Icon(AuroraIcons.Play, null, Modifier.size(16.dp), tint = colors.primary)
+        Icon(AuroraIcons.Play, null, Modifier.size(icon), tint = colors.primary)
         Text(AuroraStrings.Animation.text, style = Aurora.typography.bodySmall, color = colors.primary)
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -82,7 +83,8 @@ import ru.aequicor.uikit.motion.glideHighlight
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.motion.radioMark
 import ru.aequicor.uikit.motion.smoothContentSize
-import ru.aequicor.uikit.primitives.CanvasOverlay
+import ru.aequicor.uikit.primitives.LocalCanvasText
+import ru.aequicor.uikit.primitives.popupMask
 import ru.aequicor.uikit.theme.Aurora
 
 /** Inline hosts provide layout space for a panel without creating a popup window. */
@@ -151,7 +153,6 @@ internal fun MenuPanelHost(
     }
 
     val placementState = level.placementState
-    CanvasOverlay()
     val positionProvider = remember(placementState) {
         object : PopupPositionProvider {
             override fun calculatePosition(
@@ -207,12 +208,14 @@ internal fun MenuPanelHost(
             sideOffsetPx = sideOffsetPx,
             submenuState = submenuState,
         ) {
-            MenuPanelSurface(
-                level = level,
-                transition = transition,
-                panelModifier = panelModifier,
-                content = content,
-            )
+            CompositionLocalProvider(LocalCanvasText provides true) {
+                MenuPanelSurface(
+                    level = level,
+                    transition = transition,
+                    panelModifier = panelModifier,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -438,10 +441,12 @@ private fun MenuPanelSurface(
                 }
             },
     ) {
+        // Track the transformed viewport, not the scrollable list inside it.
+        val mask = if (inline) Modifier else Modifier.popupMask(shape) {
+            if (level.placementState.placement == null) 0f else transition.alpha.value
+        }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(level.scrollState),
+            modifier = Modifier.fillMaxWidth().then(mask).verticalScroll(level.scrollState),
         ) {
             Box(
                 modifier = Modifier

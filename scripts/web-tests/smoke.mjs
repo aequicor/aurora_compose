@@ -66,6 +66,23 @@ async function checkBrowserText(page, dark) {
   });
 }
 
+async function checkDropdownText(page) {
+  // Opening a popover must not replace or repaint unrelated HTML text, even for one frame.
+  const brand = page.locator('.aurora-text').filter({ hasText: /^Aurora UI Kit$/ });
+  const node = await brand.elementHandle();
+  const before = await brand.screenshot();
+  await page.mouse.click(1204, 156); // State selector in the property editor.
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('#aurora-popup-mask rect[rx]');
+    return panel && Number(panel.getAttribute('width')) > 0 && Number(panel.getAttribute('opacity')) === 1;
+  });
+  assert.ok(await node.evaluate(el => el.isConnected), 'Opening the selector replaced the HTML brand');
+  assert.ok(before.equals(await brand.screenshot()), 'Opening the selector changed the rendered text');
+  await page.keyboard.press('Escape');
+  await page.locator('#aurora-popup-mask').waitFor({ state: 'detached' });
+  assert.ok(before.equals(await brand.screenshot()), 'Closing the selector changed the rendered text');
+}
+
 async function checkBrowserInput(page) {
   // The gallery search stays mounted as results change. Exercise real editing
   // and verify that the visible HTML follows the Compose selection.
@@ -176,6 +193,7 @@ try {
       await page.waitForFunction(() => document.documentElement.lang === 'ru');
       await snapshot(page, `${mode}-light-1280-ru`);
       await checkBrowserText(page, false);
+      await checkDropdownText(page);
       await checkBrowserInput(page);
 
       // Compose paints its controls on a canvas; positions come from the gallery toolbar.

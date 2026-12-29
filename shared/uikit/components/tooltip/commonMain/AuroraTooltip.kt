@@ -21,8 +21,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import ru.aequicor.uikit.motion.smoothContentSize
-import ru.aequicor.uikit.primitives.CanvasOverlay
+import ru.aequicor.uikit.primitives.LocalCanvasText
 import ru.aequicor.uikit.primitives.LocalFocusNavigation
+import ru.aequicor.uikit.primitives.popupMask
 import ru.aequicor.uikit.theme.Aurora
 
 private val LocalTooltipGroup = compositionLocalOf<State<IntRect?>?> { null }
@@ -65,7 +66,6 @@ fun AuroraTooltip(
     ) {
         content()
         if (show && inView) {
-            CanvasOverlay()
             val inset = with(LocalDensity.current) { Aurora.spacing.small.roundToPx() }
             val group = LocalTooltipGroup.current?.value
             Popup(
@@ -73,24 +73,27 @@ fun AuroraTooltip(
                 properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
             ) {
                 // Include the gap in the hover region so the pointer can reach the hint.
-                TooltipLabel(text, leading, Modifier.hoverable(hover))
+                Box(Modifier.hoverable(hover).padding(vertical = Aurora.spacing.extraSmall)) {
+                    TooltipLabel(text, leading)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?, modifier: Modifier) {
+private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?) {
     val spacing = Aurora.spacing
     Row(
-        modifier = modifier.widthIn(max = 280.dp).padding(vertical = spacing.extraSmall)
+        modifier = Modifier.widthIn(max = 280.dp)
+            .popupMask(Aurora.shapes.small)
             .background(Aurora.colors.textPrimary, Aurora.shapes.small)
             .padding(horizontal = spacing.medium, vertical = spacing.small)
             .smoothContentSize(),
         horizontalArrangement = Arrangement.spacedBy(spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CompositionLocalProvider(LocalContentColor provides Aurora.colors.background) {
+        CompositionLocalProvider(LocalContentColor provides Aurora.colors.background, LocalCanvasText provides true) {
             leading?.invoke()
             Text(text, style = Aurora.typography.caption, color = LocalContentColor.current)
         }

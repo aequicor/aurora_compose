@@ -5,11 +5,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -19,7 +17,11 @@ import androidx.compose.ui.text.style.TextOverflow
 /** Installed only by the browser gallery. All other hosts use Material text unchanged. */
 internal abstract class BrowserTextLayer {
     var covers by mutableIntStateOf(0)
-    val suggestionBounds = mutableStateMapOf<Any, Rect>()
+    val useCanvas: Boolean
+        @Composable get() = covers != 0 || LocalCanvasText.current
+
+    @Composable
+    abstract fun popupMask(shape: Shape, opacity: () -> Float): Modifier
 
     @Composable
     abstract fun Editor(
@@ -42,28 +44,15 @@ internal abstract class BrowserTextLayer {
 
 internal val LocalBrowserText = compositionLocalOf<BrowserTextLayer?> { null }
 
-// Suggestions can stay open throughout editing. Only switch text behind the panel to canvas.
+/** Hide only the browser glyphs covered by a floating panel on the canvas. */
 @Composable
-internal fun Modifier.suggestionOverlay(): Modifier {
-    val layer = LocalBrowserText.current ?: return this
-    val key = remember { Any() }
-    DisposableEffect(layer, key) { onDispose { layer.suggestionBounds.remove(key) } }
-    return onGloballyPositioned { layer.suggestionBounds[key] = it.boundsInWindow() }
-}
-
-@Composable
-internal fun BrowserTextLayer.textCoverage(): Pair<Modifier, Boolean> {
-    if (covers != 0 || LocalCanvasText.current) return Modifier to true
-    if (suggestionBounds.isEmpty()) return Modifier to false
-    var bounds by remember { mutableStateOf<Rect?>(null) }
-    val observer = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() }
-    return observer to (bounds?.let { box -> suggestionBounds.values.any { it.overlaps(box) } } ?: true)
-}
+internal fun Modifier.popupMask(shape: Shape, opacity: () -> Float = { 1f }): Modifier =
+    then(LocalBrowserText.current?.popupMask(shape, opacity) ?: Modifier)
 
 // Alpha and scale on a graphicsLayer do not apply to an HTML interop view.
 internal val LocalCanvasText = compositionLocalOf { false }
 
-/** Compose paints floating surfaces inside the canvas, below the browser's text layer. */
+/** Reserve a full-page canvas fallback for modal surfaces with a scrim. */
 @Composable
 internal fun CanvasOverlay() {
     val layer = LocalBrowserText.current ?: return
