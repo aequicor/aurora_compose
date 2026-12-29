@@ -55,6 +55,12 @@ fun BrowserGallery(content: @Composable () -> Unit) {
         }
     }
     val layer = remember { HtmlTextLayer() }
+    // Keep the same compositing layer across popup transitions and viewport resizes.
+    // With no panels the mask is white and the entire text layer is visible.
+    DisposableEffect(layer) {
+        document.querySelector("compose-component")?.appendChild(layer.svg)
+        onDispose { layer.svg.remove() }
+    }
     CompositionLocalProvider(LocalBrowserText provides layer, content = content)
 }
 
@@ -78,7 +84,7 @@ private class HtmlTextLayer : BrowserTextLayer() {
             setAttribute("fill", "white")
         })
     }
-    private val svg = svgElement("svg").apply {
+    val svg = svgElement("svg").apply {
         setAttribute("class", "aurora-popup-defs")
         setAttribute("aria-hidden", "true")
         appendChild(mask)
@@ -88,13 +94,9 @@ private class HtmlTextLayer : BrowserTextLayer() {
     override fun popupMask(shape: Shape, opacity: () -> Float): Modifier {
         val density = LocalDensity.current
         val panel = remember { svgElement("rect").apply { setAttribute("fill", "black") } }
-        DisposableEffect(panel) {
-            if (svg.parentNode == null) document.querySelector("compose-component")?.appendChild(svg)
+        DisposableEffect(mask, panel) {
             mask.appendChild(panel)
-            onDispose {
-                panel.remove()
-                if (mask.childElementCount == 1) svg.remove()
-            }
+            onDispose { panel.remove() }
         }
         val alpha = opacity()
         SideEffect { panel.setAttribute("opacity", alpha.toString()) }

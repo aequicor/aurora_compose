@@ -67,19 +67,32 @@ async function checkBrowserText(page, dark) {
 }
 
 async function checkDropdownText(page) {
-  // Opening a popover must not replace or repaint unrelated HTML text, even for one frame.
+  // Popup rectangles may change. The text container and its mask must stay mounted.
   const brand = page.locator('.aurora-text').filter({ hasText: /^Aurora UI Kit$/ });
   const node = await brand.elementHandle();
+  const mask = await page.locator('#aurora-popup-mask').elementHandle();
+  const layer = await node.evaluateHandle(el => el.parentElement.parentElement);
+  const geometry = () => layer.evaluate(el => ({
+    connected: el.isConnected, width: el.clientWidth, height: el.clientHeight,
+    mask: getComputedStyle(el).maskImage,
+  }));
+  const initial = await geometry();
+  assert.match(initial.mask, /#aurora-popup-mask/);
+  assert.equal(await mask.evaluate(el => el.querySelectorAll('rect[rx]').length), 0);
   const before = await brand.screenshot();
   await page.mouse.click(1204, 156); // State selector in the property editor.
   await page.waitForFunction(() => {
     const panel = document.querySelector('#aurora-popup-mask rect[rx]');
     return panel && Number(panel.getAttribute('width')) > 0 && Number(panel.getAttribute('opacity')) === 1;
   });
+  assert.deepEqual(await geometry(), initial);
+  assert.ok(await mask.evaluate(el => el.isConnected), 'Opening the selector replaced the mask');
   assert.ok(await node.evaluate(el => el.isConnected), 'Opening the selector replaced the HTML brand');
   assert.ok(before.equals(await brand.screenshot()), 'Opening the selector changed the rendered text');
   await page.keyboard.press('Escape');
-  await page.locator('#aurora-popup-mask').waitFor({ state: 'detached' });
+  await page.locator('#aurora-popup-mask rect[rx]').waitFor({ state: 'detached' });
+  assert.ok(await mask.evaluate(el => el.isConnected), 'Closing the selector removed the mask');
+  assert.deepEqual(await geometry(), initial);
   assert.ok(before.equals(await brand.screenshot()), 'Closing the selector changed the rendered text');
 }
 
