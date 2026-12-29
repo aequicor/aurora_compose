@@ -2,6 +2,7 @@ package ru.aequicor.uikit.gallery
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -29,10 +30,12 @@ import androidx.compose.ui.viewinterop.HtmlElementView
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.math.ceil
 import kotlinx.browser.document
+import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import ru.aequicor.uikit.primitives.BrowserTextLayer
 import ru.aequicor.uikit.primitives.LocalBrowserText
+import ru.aequicor.uikit.primitives.LocalMenuTextAlpha
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
@@ -68,16 +71,21 @@ private fun element(tag: String) = document.createElement(tag) as HTMLElement
 
 private fun svgElement(tag: String) = document.createElementNS("http://www.w3.org/2000/svg", tag)
 
+private fun viewportMask(name: String) = svgElement("mask").apply {
+    id = name
+    setAttribute("maskUnits", "userSpaceOnUse")
+    setAttribute("x", "0")
+    setAttribute("y", "0")
+    setAttribute("width", "100%")
+    setAttribute("height", "100%")
+}
+
+private val LocalMenuHost = compositionLocalOf<HTMLElement?> { null }
+
 private class HtmlTextLayer : BrowserTextLayer() {
-    // The browser paints HTML above the canvas. One black rectangle per visible
-    // panel cuts just its footprint out of the white text mask, even for stacked panels.
-    private val mask = svgElement("mask").apply {
-        id = "aurora-popup-mask"
-        setAttribute("maskUnits", "userSpaceOnUse")
-        setAttribute("x", "0")
-        setAttribute("y", "0")
-        setAttribute("width", "100%")
-        setAttribute("height", "100%")
+    private var nextId = 0
+    private val menuMasks = mutableListOf<Element>()
+    private val mask = viewportMask("aurora-popup-mask").apply {
         appendChild(svgElement("rect").apply {
             setAttribute("width", "100%")
             setAttribute("height", "100%")
@@ -91,12 +99,52 @@ private class HtmlTextLayer : BrowserTextLayer() {
     }
 
     @Composable
-    override fun popupMask(shape: Shape, opacity: () -> Float): Modifier {
+    override fun popupMask(shape: Shape, opacity: () -> Float): Modifier =
+        panelMask(shape, opacity, null)
+
+    @Composable
+    override fun MenuText(shape: Shape, opacity: () -> Float, content: @Composable (Modifier) -> Unit) {
+        val host = remember {
+            element("div").apply {
+                className = "aurora-menu-layer"
+                setAttribute("aria-hidden", "true")
+            }
+        }
+        val modifier = panelMask(shape, opacity, host)
+        CompositionLocalProvider(LocalMenuHost provides host) { content(modifier) }
+    }
+
+    @Composable
+    private fun panelMask(shape: Shape, opacity: () -> Float, host: HTMLElement?): Modifier {
         val density = LocalDensity.current
-        val panel = remember { svgElement("rect").apply { setAttribute("fill", "black") } }
-        DisposableEffect(mask, panel) {
+        val panel = remember { svgElement("rect").apply { id = "aurora-panel-${nextId++}" } }
+        // Reuse one animated outline: black hides the page and lower menus,
+        // white reveals only this menu's glyphs, including during scrolling.
+        fun outline(fill: String) = svgElement("use").apply {
+            setAttribute("href", "#${panel.id}")
+            setAttribute("fill", fill)
+        }
+        DisposableEffect(panel, host) {
             mask.appendChild(panel)
-            onDispose { panel.remove() }
+            val cutouts = menuMasks.map { it.appendChild(outline("black")) }
+            val ownMask = host?.let {
+                viewportMask("${panel.id}-text").apply {
+                    appendChild(outline("white"))
+                    menuMasks.add(this)
+                    svg.appendChild(this)
+                    host.style.setProperty("mask", "url(#$id)")
+                    svg.parentNode?.appendChild(host)
+                }
+            }
+            onDispose {
+                host?.remove()
+                if (ownMask != null) {
+                    menuMasks.remove(ownMask)
+                    ownMask.remove()
+                }
+                cutouts.forEach { it.parentNode?.removeChild(it) }
+                panel.remove()
+            }
         }
         val alpha = opacity()
         SideEffect { panel.setAttribute("opacity", alpha.toString()) }
@@ -124,9 +172,11 @@ private class HtmlTextLayer : BrowserTextLayer() {
             platformStyle = Aurora.typography.body.platformStyle,
         )
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-        val inCanvas = useCanvas
+        val menu = LocalMenuHost.current
+        val inCanvas = menu == null && useCanvas
         val measured = layout?.takeIf {
-            !inCanvas && !it.hasVisualOverflow && it.layoutInput.text.text == text.text
+            val singleLineMenu = menu != null && maxLines == 1 && overflow == TextOverflow.Ellipsis
+            !inCanvas && (!it.hasVisualOverflow || singleLineMenu) && it.layoutInput.text.text == text.text
         }
         // Keep Compose's wrapping, selection, baselines and accessibility semantics.
         // Only the visible glyphs move to the browser.
@@ -147,7 +197,11 @@ private class HtmlTextLayer : BrowserTextLayer() {
                 onTextLayout = { layout = it },
             )
             if (measured != null) {
-                HtmlGlyphs(Modifier.matchParentSize()) { render(text, measured, style, mono) }
+                if (menu == null) {
+                    HtmlGlyphs(Modifier.matchParentSize()) { render(text, measured, style, mono) }
+                } else {
+                    MenuGlyphs(Modifier.matchParentSize(), menu, text, measured, style, mono)
+                }
             }
         }
     }
@@ -197,6 +251,37 @@ private class HtmlTextLayer : BrowserTextLayer() {
             }
         }
     }
+}
+
+// A regular HtmlElementView lives under the page mask, so menu text needs
+// a separate, non-interactive host in window coordinates.
+@Composable
+private fun MenuGlyphs(
+    modifier: Modifier,
+    host: HTMLElement,
+    text: AnnotatedString,
+    layout: TextLayoutResult,
+    style: TextStyle,
+    mono: FontFamily?,
+) {
+    val density = LocalDensity.current.density
+    val alpha = LocalMenuTextAlpha.current
+    val label = remember { element("div").apply { className = "aurora-menu-label" } }
+    DisposableEffect(host, label, text, layout, style, mono, alpha) {
+        label.render(text, layout, style, mono)
+        label.style.opacity = alpha.toString()
+        host.appendChild(label)
+        onDispose { label.remove() }
+    }
+    Spacer(modifier.onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInWindow(clipBounds = false)
+        val scale = bounds.width / coordinates.size.width.coerceAtLeast(1)
+        label.style.left = "${bounds.left / density}px"
+        label.style.top = "${bounds.top / density}px"
+        label.style.width = "${coordinates.size.width / density}px"
+        label.style.height = "${coordinates.size.height / density}px"
+        label.style.transform = if (scale == 1f) "none" else "scale($scale)"
+    })
 }
 
 // Chromium can normalize a caret after the last newline to the preceding line.
@@ -264,10 +349,16 @@ private fun HTMLElement.render(text: AnnotatedString, layout: TextLayoutResult, 
     font(normal)
     for (i in 0 until layout.lineCount) {
         val start = layout.getLineStart(i)
-        val end = layout.getLineEnd(i, visibleEnd = true)
+        val ellipsized = layout.isLineEllipsized(i)
+        val end = if (ellipsized) layout.getLineEnd(i) else layout.getLineEnd(i, visibleEnd = true)
         if (start >= end) continue
         val line = element("span")
         line.style.position = "absolute"
+        if (ellipsized) {
+            line.style.width = "100%"
+            line.style.setProperty("overflow", "hidden")
+            line.style.setProperty("text-overflow", "ellipsis")
+        }
         line.style.left = "${layout.getLineLeft(i) / density.density}px"
         line.style.top = "${layout.getLineTop(i) / density.density}px"
         // Keep the CSS line box fractional. Dividing a snapped 27 px line by 1.25

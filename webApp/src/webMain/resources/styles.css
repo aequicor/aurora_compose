@@ -73,3 +73,19 @@ compose-component:has(> .aurora-popup-defs) > div:has(> div > .aurora-text) {
     pointer-events: none;
     mask: url("#aurora-popup-mask");
 }
+
+.aurora-menu-layer {
+    position: absolute;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    user-select: none;
+}
+
+.aurora-menu-label {
+    position: absolute;
+    white-space: pre;
+    text-align: left;
+    transform-origin: top left;
+}

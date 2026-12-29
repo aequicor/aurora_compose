@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
@@ -34,6 +33,7 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.primitives.*
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.FieldBorder
@@ -135,28 +135,30 @@ fun AuroraSearchTextField(
                 val shape = Aurora.shapes.suggestions
                 val colors = Aurora.colors
                 val style = Aurora.typography.fieldText
-                Column(
-                    Modifier.width(panelWidth).testTag("field-results").graphicsLayer {
-                        alpha = transition.alpha.value
-                        scaleX = transition.scale.value
-                        scaleY = scaleX
-                        translationY = transition.travel.value
-                    }.popupMask(shape) { transition.alpha.value }
-                        .dropShadow(shape, Shadow(32.dp, colors.fieldText.copy(alpha = .125f), offset = DpOffset(0.dp, 12.dp)))
-                        .background(colors.background, shape).border(1.dp, colors.fieldDivider, shape)
-                        .padding(7.dp),
-                ) {
-                    if (matches.isEmpty()) {
-                        Text(AuroraStrings.FieldNoProjects.text, Modifier.fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 10.dp, vertical = 10.dp),
-                            style = style, color = colors.fieldText)
-                    }
-                    matches.forEachIndexed { i, match ->
-                        Text(match, Modifier.fillMaxWidth().semantics { selected = i == index }
-                            .hoverAction(Aurora.shapes.small,
-                                if (i == index) colors.fieldChip else colors.background) { choose(i) }
-                            .padding(10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = style, color = colors.fieldText)
+                MenuTextLayer(shape, { transition.alpha.value }) { mask ->
+                    Column(
+                        Modifier.width(panelWidth).testTag("field-results").graphicsLayer {
+                            alpha = transition.alpha.value
+                            scaleX = transition.scale.value
+                            scaleY = scaleX
+                            translationY = transition.travel.value
+                        }.then(mask)
+                            .dropShadow(shape, Shadow(32.dp, colors.fieldText.copy(alpha = .125f), offset = DpOffset(0.dp, 12.dp)))
+                            .background(colors.background, shape).border(1.dp, colors.fieldDivider, shape)
+                            .padding(7.dp),
+                    ) {
+                        if (matches.isEmpty()) {
+                            Text(AuroraStrings.FieldNoProjects.text, Modifier.fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 10.dp, vertical = 10.dp),
+                                style = style, color = colors.fieldText)
+                        }
+                        matches.forEachIndexed { i, match ->
+                            Text(match, Modifier.fillMaxWidth().semantics { selected = i == index }
+                                .hoverAction(Aurora.shapes.small,
+                                    if (i == index) colors.fieldChip else colors.background) { choose(i) }
+                                .padding(10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = style, color = colors.fieldText)
+                        }
                     }
                 }
             }

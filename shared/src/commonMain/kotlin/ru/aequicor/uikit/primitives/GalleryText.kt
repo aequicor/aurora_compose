@@ -24,6 +24,9 @@ internal abstract class BrowserTextLayer {
     abstract fun popupMask(shape: Shape, opacity: () -> Float): Modifier
 
     @Composable
+    abstract fun MenuText(shape: Shape, opacity: () -> Float, content: @Composable (Modifier) -> Unit)
+
+    @Composable
     abstract fun Editor(
         layout: State<TextLayoutResult?>,
         style: TextStyle,
@@ -48,6 +51,15 @@ internal val LocalBrowserText = compositionLocalOf<BrowserTextLayer?> { null }
 @Composable
 internal fun Modifier.popupMask(shape: Shape, opacity: () -> Float = { 1f }): Modifier =
     then(LocalBrowserText.current?.popupMask(shape, opacity) ?: Modifier)
+
+/** A popup needs its own glyph layer, outside the mask hiding the page behind it. */
+@Composable
+internal fun MenuTextLayer(shape: Shape, opacity: () -> Float, content: @Composable (Modifier) -> Unit) {
+    val layer = LocalBrowserText.current
+    if (layer == null) content(Modifier) else layer.MenuText(shape, opacity, content)
+}
+
+internal val LocalMenuTextAlpha = compositionLocalOf { 1f }
 
 // Alpha and scale on a graphicsLayer do not apply to an HTML interop view.
 internal val LocalCanvasText = compositionLocalOf { false }
