@@ -115,6 +115,18 @@ async function checkBrowserInput(page) {
   await search.waitFor({ state: 'visible' });
   assert.equal(await search.getAttribute('aria-hidden'), 'true');
   assert.equal(await search.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+  const field = await search.boundingBox();
+  const centerY = field.y + field.height / 2;
+  const canvas = page.locator('canvas').first();
+  const cursor = () => canvas.evaluate(node => getComputedStyle(node).cursor);
+  assert.equal(await cursor(), 'text');
+  await page.mouse.move(field.x + field.width + 16, centerY); // Center of the 32 px clear slot.
+  await paint(page);
+  assert.equal(await cursor(), 'pointer');
+  await page.locator('.compose-backing-field:focus').waitFor({ state: 'attached' });
+  await page.mouse.move(105, centerY);
+  await paint(page);
+  assert.equal(await cursor(), 'text');
   await page.keyboard.press('Shift+ArrowLeft');
   await paint(page);
   await page.keyboard.insertText('Я');
