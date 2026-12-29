@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,6 +35,7 @@ import ru.aequicor.uikit.gallery.templates.DetailTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage

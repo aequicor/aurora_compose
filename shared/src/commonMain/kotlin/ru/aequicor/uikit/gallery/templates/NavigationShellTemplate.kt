@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.motion.DrawerTransition
 import ru.aequicor.uikit.motion.ScrimTransition
 import ru.aequicor.uikit.motion.sidebarWidth
+import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
@@ -81,7 +82,10 @@ fun NavigationShellTemplate(
                                     },
                             )
                         }
-                        DrawerTransition(isDrawerOpen) { sidebar(true) }
+                        DrawerTransition(isDrawerOpen) {
+                            CanvasOverlay()
+                            sidebar(true)
+                        }
                     }
                 }
             }

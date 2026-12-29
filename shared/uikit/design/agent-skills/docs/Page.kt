@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import ru.aequicor.uikit.components.CopyButton
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.primitives.SearchIndex
 import ru.aequicor.uikit.primitives.SearchTerms
@@ -162,8 +162,8 @@ private fun Instruction(line: String) {
     val type = Aurora.typography
     val colors = Aurora.colors
     if (heading > 0) {
-        Text(line.drop(heading).trimStart(), style = if (heading == 1) type.titleLarge else type.titleMedium,
-            fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.padding(top = 6.dp))
+        Text(line.drop(heading).trimStart(), style = (if (heading == 1) type.titleLarge else type.titleMedium)
+            .copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, modifier = Modifier.padding(top = 6.dp))
     } else {
         val code = SpanStyle(fontFamily = type.code.fontFamily, color = colors.primary, background = colors.surfaceInset)
         val text = buildAnnotatedString {

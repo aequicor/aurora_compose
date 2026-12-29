@@ -13,7 +13,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,6 +38,7 @@ import ru.aequicor.uikit.gallery.demos.MotionTokenVisual
 import ru.aequicor.uikit.motion.MenuExitMillis
 import ru.aequicor.uikit.motion.MenuOpenAlphaMillis
 import ru.aequicor.uikit.motion.MenuOpenTransformMillis
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings

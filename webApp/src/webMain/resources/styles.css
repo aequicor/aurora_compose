@@ -5,3 +5,55 @@ html, body {
     padding: 0;
     overflow: hidden;
 }
+
+body:has(> svg) {
+    text-align: center;
+    align-content: center;
+}
+
+@font-face {
+    font-family: AuroraInter;
+    font-weight: 400;
+    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_regular.ttf") format("truetype");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: AuroraInter;
+    font-weight: 500;
+    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_medium.ttf") format("truetype");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: AuroraInter;
+    font-weight: 600;
+    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_semibold.ttf") format("truetype");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: AuroraMono;
+    font-weight: 400;
+    src: url("./composeResources/aurora_compose.shared.generated.resources/font/jetbrains_mono_regular.ttf") format("truetype");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: AuroraMono;
+    font-weight: 500;
+    src: url("./composeResources/aurora_compose.shared.generated.resources/font/jetbrains_mono_medium.ttf") format("truetype");
+    font-display: swap;
+}
+
+/* Input, focus, selection and semantics stay with the Compose controls below. */
+.aurora-text, div:has(> .aurora-text) {
+    pointer-events: none;
+    user-select: none;
+}
+
+.aurora-text {
+    position: relative;
+    white-space: pre;
+    text-align: left;
+}

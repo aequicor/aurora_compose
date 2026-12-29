@@ -3,11 +3,11 @@ package ru.aequicor.uikit.pages.elevation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.gallery.*
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraDepth
 import ru.aequicor.uikit.tokens.AuroraStrings

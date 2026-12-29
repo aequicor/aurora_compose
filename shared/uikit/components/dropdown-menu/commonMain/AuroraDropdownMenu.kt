@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -69,6 +68,7 @@ import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.triggerInset
 import ru.aequicor.uikit.motion.triggerTransition
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraDepth

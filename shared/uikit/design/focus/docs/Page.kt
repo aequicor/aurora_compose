@@ -2,7 +2,6 @@ package ru.aequicor.uikit.pages.focus
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -12,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.*
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.FieldBorder

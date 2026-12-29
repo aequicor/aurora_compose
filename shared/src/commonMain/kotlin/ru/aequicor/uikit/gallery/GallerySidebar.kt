@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -35,6 +34,8 @@ import ru.aequicor.uikit.components.CollapsingItem
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.primitives.CanvasOverlay
+import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
@@ -59,6 +60,7 @@ private fun RailHint(rail: Boolean, title: String, content: @Composable () -> Un
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.End),
         tooltip = {
+            CanvasOverlay()
             PlainTooltip(
                 shape = Aurora.shapes.small,
                 containerColor = Aurora.colors.textPrimary,

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.gallery.GalleryPreferences
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.primitives.keyboardFocusRing
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
@@ -74,6 +75,7 @@ internal fun StoryboardOverlay(
     content: @Composable () -> Unit,
 ) {
     val heading = AuroraStrings.Storyboard.text
+    CanvasOverlay()
     val caption = "$heading · $title"
     StoryboardSurface(caption, onDismiss) {
         StoryboardPanel(caption, onDismiss, content)

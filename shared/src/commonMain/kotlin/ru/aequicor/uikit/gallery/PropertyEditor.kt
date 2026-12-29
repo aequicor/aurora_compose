@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +26,8 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.motion.LocalPlayback
 import ru.aequicor.uikit.primitives.AuroraTextInput
+import ru.aequicor.uikit.primitives.GalleryText as Text
+import ru.aequicor.uikit.primitives.LocalCanvasText
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
@@ -166,15 +167,17 @@ internal fun PropertyText(name: String, value: String, secret: Boolean = false, 
 internal fun PropertyToggle(name: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val playback = LocalPlayback.current
     val colors = Aurora.colors
-    PropertyRow(name, Modifier.alpha(if (enabled) 1f else .5f)
-        .testTag("edit-$name").toggleable(checked, enabled, Role.Switch) {
-            playback?.release()
-            onChange(it)
-        }) {
-        Box(Modifier.padding(start = Aurora.spacing.small).testTag("value-switch-$name")
-            .size(36.dp, 22.dp).background(if (checked) colors.primary else colors.borderStrong,
-            Aurora.shapes.pill).padding(3.dp), contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(16.dp).background(if (checked) colors.onPrimary else colors.background, Aurora.shapes.pill))
+    CompositionLocalProvider(LocalCanvasText provides (!enabled || LocalCanvasText.current)) {
+        PropertyRow(name, Modifier.alpha(if (enabled) 1f else .5f)
+            .testTag("edit-$name").toggleable(checked, enabled, Role.Switch) {
+                playback?.release()
+                onChange(it)
+            }) {
+            Box(Modifier.padding(start = Aurora.spacing.small).testTag("value-switch-$name")
+                .size(36.dp, 22.dp).background(if (checked) colors.primary else colors.borderStrong,
+                Aurora.shapes.pill).padding(3.dp), contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
+                Box(Modifier.size(16.dp).background(if (checked) colors.onPrimary else colors.background, Aurora.shapes.pill))
+            }
         }
     }
 }

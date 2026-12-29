@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import ru.aequicor.uikit.primitives.LocalCanvasText
 
 private val RevealEase = CubicBezierEasing(.16f, 1f, .3f, 1f)
 private val RevealShape = RoundedCornerShape(8.dp)
@@ -113,7 +114,9 @@ internal fun CollapsingGroup(expanded: Boolean, reduced: Boolean, content: @Comp
     observeMotion("collapse") { mapOf("reveal" to reveal) }
     if (expanded || transition.currentState || transition.isRunning) {
         val motion = remember(transition, reduced) { CollapsingMotion(transition, reduced) }
-        RevealContent(reveal, reduced, motion, content)
+        CompositionLocalProvider(LocalCanvasText provides (transition.isRunning || LocalCanvasText.current)) {
+            RevealContent(reveal, reduced, motion, content)
+        }
     }
 }
 

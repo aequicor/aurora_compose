@@ -45,6 +45,27 @@ async function paint(page) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+async function checkBrowserText(page, dark) {
+  const brand = page.locator('.aurora-text').filter({ hasText: /^Aurora UI Kit$/ });
+  await brand.waitFor({ state: 'visible' });
+  const result = await brand.evaluate(async (node) => {
+    await document.fonts.ready;
+    const style = getComputedStyle(node);
+    const fonts = [...document.fonts].filter((font) => font.status === 'loaded');
+    return {
+      inter: style.fontFamily.includes('AuroraInter') && fonts.some((font) => font.family === 'AuroraInter'),
+      color: style.color,
+      hiddenFromA11y: node.getAttribute('aria-hidden'),
+      pointerEvents: getComputedStyle(node.parentElement).pointerEvents,
+    };
+  });
+  // The canvas owns semantics and input. Only the visible glyphs belong to HTML.
+  assert.deepEqual(result, {
+    inter: true, color: dark ? 'rgb(255, 255, 255)' : 'rgb(16, 17, 20)',
+    hiddenFromA11y: 'true', pointerEvents: 'none',
+  });
+}
+
 async function snapshot(page, name) {
   await paint(page);
   await page.mouse.move(0, 0);
@@ -95,6 +116,7 @@ try {
       assert.equal(await page.title(), 'Aurora UI Kit');
       await page.waitForFunction(() => document.documentElement.lang === 'ru');
       await snapshot(page, `${mode}-light-1280-ru`);
+      await checkBrowserText(page, false);
 
       // Compose paints its controls on a canvas; positions come from the gallery toolbar.
       // Verify the state through the real app's language/storage APIs after every click.
@@ -109,6 +131,7 @@ try {
       await page.mouse.click(1232, 28); // Dark theme
       await page.waitForFunction(() => localStorage.getItem('aurora.gallery.theme') === 'dark');
       await snapshot(page, `${mode}-dark-1280-en`);
+      await checkBrowserText(page, true);
       await page.setViewportSize({ width: 320, height: 900 });
       await snapshot(page, `${mode}-dark-320-en`);
       await page.setViewportSize({ width: 1280, height: 900 });

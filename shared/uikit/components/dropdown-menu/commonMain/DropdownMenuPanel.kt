@@ -82,6 +82,7 @@ import ru.aequicor.uikit.motion.glideHighlight
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.motion.radioMark
 import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.theme.Aurora
 
 /** Inline hosts provide layout space for a panel without creating a popup window. */
@@ -150,6 +151,7 @@ internal fun MenuPanelHost(
     }
 
     val placementState = level.placementState
+    CanvasOverlay()
     val positionProvider = remember(placementState) {
         object : PopupPositionProvider {
             override fun calculatePosition(

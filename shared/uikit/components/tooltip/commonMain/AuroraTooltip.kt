@@ -21,6 +21,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
 
@@ -64,6 +65,7 @@ fun AuroraTooltip(
     ) {
         content()
         if (show && inView) {
+            CanvasOverlay()
             val inset = with(LocalDensity.current) { Aurora.spacing.small.roundToPx() }
             val group = LocalTooltipGroup.current?.value
             Popup(
