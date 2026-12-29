@@ -218,6 +218,6 @@ internal fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, 
             Box(Modifier.size(4.dp).background(ink, CircleShape))
         }
         Spacer(Modifier.width(8.dp))
-        Text(label, style = Aurora.typography.caption, color = ink)
+        Text(label, style = Aurora.typography.label, color = ink)
     }
 }

@@ -128,8 +128,6 @@ internal fun PropertyRow(
     stateLabel: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val typography = Aurora.typography
-    val style = if (stateLabel) typography.label else typography.code.copy(fontSize = typography.caption.fontSize)
     Row(
         modifier.fillMaxWidth().heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +140,7 @@ internal fun PropertyRow(
                     append(char)
                 }
             }
-            Text(label, color = Aurora.colors.textSecondary, style = style)
+            Text(label, color = Aurora.colors.textSecondary, style = Aurora.typography.label)
         }
         Box(Modifier.width(StateSelectorWidth), contentAlignment = Alignment.CenterStart) { content() }
     }

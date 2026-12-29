@@ -766,10 +766,11 @@ fun AuroraDropdownMenuShortcut(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val shortcut = remember(text) {
+    val symbols = Aurora.typography.shortcutSymbols ?: dropdownShortcutSymbolFont
+    val shortcut = remember(text, symbols) {
         buildAnnotatedString {
             append(text)
-            dropdownShortcutSymbolFont?.let { font ->
+            symbols?.let { font ->
                 text.forEachIndexed { index, char ->
                     if (char == '⇧' || char == '⌘') {
                         addStyle(SpanStyle(fontFamily = font), index, index + 1)

@@ -26,8 +26,26 @@ data class AuroraTypography(
     val fieldLabel: TextStyle = label,
     val fieldHeading: TextStyle = titleMedium,
     val fieldNumber: TextStyle = code,
+    val shortcutSymbols: FontFamily? = null,
 ) {
     companion object {
+        /** Use the larger reading scale without changing menu and shortcut metrics. */
+        internal fun browser(golos: FontFamily, mono: FontFamily, symbols: FontFamily): AuroraTypography {
+            val base = heartbeat(golos, touch = false)
+            val reading = base.body.copy(fontSize = 16.sp, lineHeight = 24.sp)
+            return base.copy(
+                body = reading,
+                bodyLarge = reading,
+                detail = reading,
+                bodySmall = base.label,
+                titleMedium = base.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                // Skia's generic monospace family may resolve to a proportional font on the web.
+                code = base.code.copy(fontFamily = mono, fontSize = 14.sp, lineHeight = 22.sp),
+                // Golos lacks ⇧ and ⌘. Avoid selecting their fallback by font download order.
+                shortcutSymbols = symbols,
+            )
+        }
+
         /** Heartbeat HbTypeScales and HbTypography, independent of window width. */
         fun heartbeat(golos: FontFamily, touch: Boolean): AuroraTypography {
             fun style(size: Int, line: Int, family: FontFamily = golos) = TextStyle(

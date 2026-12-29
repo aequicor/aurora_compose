@@ -84,7 +84,12 @@ fun AuroraTheme(
     )
     val mono = FontFamily(Font(Res.font.jetbrains_mono_regular))
     val typography = remember(golos, fields, mono) {
-        val base = AuroraTypography.heartbeat(golos, getPlatform().usesTouchLayout)
+        val platform = getPlatform()
+        val base = if (platform.isWeb) {
+            AuroraTypography.browser(golos, mono, symbols = fields)
+        } else {
+            AuroraTypography.heartbeat(golos, platform.usesTouchLayout)
+        }
         base.copy(
             fieldText = base.body.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 24.sp),
             fieldLabel = base.label.copy(fontFamily = fields, fontSize = 14.sp, lineHeight = 20.sp,
