@@ -34,7 +34,6 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.primitives.*
-import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.FieldBorder
@@ -134,11 +133,10 @@ fun AuroraSearchTextField(
                 onDismissRequest = { close() },
             ) {
                 val shape = Aurora.shapes.suggestions
-                CanvasOverlay()
                 val colors = Aurora.colors
                 val style = Aurora.typography.fieldText
                 Column(
-                    Modifier.width(panelWidth).testTag("field-results").graphicsLayer {
+                    Modifier.width(panelWidth).testTag("field-results").suggestionOverlay().graphicsLayer {
                         alpha = transition.alpha.value
                         scaleX = transition.scale.value
                         scaleY = scaleX

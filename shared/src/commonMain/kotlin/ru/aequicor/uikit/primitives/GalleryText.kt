@@ -5,9 +5,13 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -15,6 +19,19 @@ import androidx.compose.ui.text.style.TextOverflow
 /** Installed only by the browser gallery. All other hosts use Material text unchanged. */
 internal abstract class BrowserTextLayer {
     var covers by mutableIntStateOf(0)
+    val suggestionBounds = mutableStateMapOf<Any, Rect>()
+
+    @Composable
+    abstract fun Editor(
+        layout: State<TextLayoutResult?>,
+        style: TextStyle,
+        singleLine: Boolean,
+        maxLines: Int,
+        cursor: Int,
+        atTrailingBreak: Boolean,
+        showText: Boolean,
+        editor: @Composable () -> Unit,
+    )
 
     @Composable
     abstract fun Label(
@@ -24,6 +41,24 @@ internal abstract class BrowserTextLayer {
 }
 
 internal val LocalBrowserText = compositionLocalOf<BrowserTextLayer?> { null }
+
+// Suggestions can stay open throughout editing. Only switch text behind the panel to canvas.
+@Composable
+internal fun Modifier.suggestionOverlay(): Modifier {
+    val layer = LocalBrowserText.current ?: return this
+    val key = remember { Any() }
+    DisposableEffect(layer, key) { onDispose { layer.suggestionBounds.remove(key) } }
+    return onGloballyPositioned { layer.suggestionBounds[key] = it.boundsInWindow() }
+}
+
+@Composable
+internal fun BrowserTextLayer.textCoverage(): Pair<Modifier, Boolean> {
+    if (covers != 0 || LocalCanvasText.current) return Modifier to true
+    if (suggestionBounds.isEmpty()) return Modifier to false
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    val observer = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() }
+    return observer to (bounds?.let { box -> suggestionBounds.values.any { it.overlaps(box) } } ?: true)
+}
 
 // Alpha and scale on a graphicsLayer do not apply to an HTML interop view.
 internal val LocalCanvasText = compositionLocalOf { false }

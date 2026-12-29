@@ -66,6 +66,65 @@ async function checkBrowserText(page, dark) {
   });
 }
 
+async function checkBrowserInput(page) {
+  // The gallery search stays mounted as results change. Exercise real editing
+  // and verify that the visible HTML follows the Compose selection.
+  const search = page.locator('.aurora-editor').filter({ hasText: /^Aurora 42$/ });
+  await page.mouse.click(105, 93);
+  await page.locator('.compose-backing-field:focus').waitFor({ state: 'attached' });
+  await paint(page);
+  await page.keyboard.insertText('Aurora 42');
+  await search.waitFor({ state: 'visible' });
+  assert.equal(await search.getAttribute('aria-hidden'), 'true');
+  assert.equal(await search.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await paint(page);
+  await page.keyboard.insertText('Я');
+  await page.locator('.aurora-editor').filter({ hasText: /^Aurora 4Я$/ }).waitFor({ state: 'visible' });
+  await page.keyboard.press('ControlOrMeta+a');
+  await paint(page);
+  await page.keyboard.press('Backspace');
+  await page.waitForFunction(() => [...document.querySelectorAll('.aurora-editor')].some(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.left < 240 && rect.top < 110 && !node.textContent;
+  }));
+
+  // Navigate through the search results. HTML glyphs must not intercept the click.
+  await page.keyboard.insertText('Текстовая область Material');
+  const title = page.locator('.aurora-text:not(.aurora-editor)').filter({ hasText: /^Текстовая\s*область\s*Material$/ });
+  await title.waitFor({ state: 'visible' });
+  const bounds = await title.boundingBox();
+  await page.mouse.click(bounds.x + 5, bounds.y + 8);
+  await page.locator('.aurora-text').filter({ hasText: /\| MaterialTextArea$/ }).waitFor({ state: 'visible' });
+  const editor = await page.waitForFunction(() => {
+    const field = [...document.querySelectorAll('.aurora-editor')].find(node => {
+      const r = node.getBoundingClientRect();
+      return r.left > 272 && r.left < 840 && r.top < 200 && getComputedStyle(node).visibility === 'visible';
+    });
+    if (field) {
+      const r = field.getBoundingClientRect();
+      return { x: r.left + 8, y: r.top + 8 };
+    }
+  });
+  const { x, y } = await editor.jsonValue();
+  await page.mouse.click(x, y);
+  const backing = page.locator('div.compose-backing-field:focus');
+  await backing.waitFor({ state: 'attached' });
+  await paint(page);
+  await page.keyboard.insertText('Строка');
+  await page.locator('.aurora-editor').filter({ hasText: /^Строка$/ }).first().waitFor({ state: 'visible' });
+  await page.keyboard.press('Enter');
+  await backing.filter({ hasText: /^Строка\n$/ }).waitFor({ state: 'attached' });
+  await paint(page);
+  await page.keyboard.insertText('Line 2');
+  await page.waitForFunction(() => [...document.querySelectorAll('.aurora-editor')].some(node =>
+    node.children.length === 2 && node.firstElementChild.textContent === 'Строка' &&
+    node.lastElementChild.textContent === 'Line 2'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('canvas').waitFor({ state: 'visible' });
+  await checkBrowserText(page, false);
+}
+
 async function snapshot(page, name) {
   await paint(page);
   await page.mouse.move(0, 0);
@@ -117,6 +176,7 @@ try {
       await page.waitForFunction(() => document.documentElement.lang === 'ru');
       await snapshot(page, `${mode}-light-1280-ru`);
       await checkBrowserText(page, false);
+      await checkBrowserInput(page);
 
       // Compose paints its controls on a canvas; positions come from the gallery toolbar.
       // Verify the state through the real app's language/storage APIs after every click.

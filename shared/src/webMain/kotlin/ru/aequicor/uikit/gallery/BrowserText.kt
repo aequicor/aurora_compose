@@ -1,6 +1,11 @@
 package ru.aequicor.uikit.gallery
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,12 +19,16 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.HtmlElementView
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.math.ceil
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
 import ru.aequicor.uikit.primitives.BrowserTextLayer
 import ru.aequicor.uikit.primitives.LocalBrowserText
-import ru.aequicor.uikit.primitives.LocalCanvasText
+import ru.aequicor.uikit.primitives.textCoverage
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
@@ -54,8 +63,13 @@ private class HtmlTextLayer : BrowserTextLayer() {
         overflow: TextOverflow, maxLines: Int,
     ) {
         val mono = Aurora.typography.code.fontFamily
+        // Material's default face may differ from the Inter used by the HTML layer.
+        val measuredStyle = if (style.fontFamily == mono) style else style.copy(
+            fontFamily = Aurora.typography.body.fontFamily,
+            platformStyle = Aurora.typography.body.platformStyle,
+        )
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-        val inCanvas = covers != 0 || LocalCanvasText.current
+        val (observer, inCanvas) = textCoverage()
         val measured = layout?.takeIf {
             !inCanvas && !it.hasVisualOverflow && it.layoutInput.text.text == text.text
         }
@@ -70,27 +84,114 @@ private class HtmlTextLayer : BrowserTextLayer() {
                 paragraphStyles = text.paragraphStyles,
             )
         }
-        Box(modifier, propagateMinConstraints = true) {
+        Box(modifier.then(observer), propagateMinConstraints = true) {
             Text(
-                text = if (measured == null) text else clear, style = style,
+                text = if (measured == null) text else clear, style = measuredStyle,
                 color = if (measured == null) style.color else Color.Transparent,
                 maxLines = maxLines, overflow = overflow,
                 onTextLayout = { layout = it },
             )
             if (measured != null) {
-                HtmlElementView(
-                    modifier = Modifier.matchParentSize(),
-                    factory = {
-                        element("div").apply {
-                            className = "aurora-text"
-                            setAttribute("aria-hidden", "true")
-                        }
-                    },
-                    update = { it.render(text, measured, style, mono) },
-                )
+                HtmlGlyphs(Modifier.matchParentSize()) { render(text, measured, style, mono) }
             }
         }
     }
+
+    @Composable
+    override fun Editor(
+        layout: State<TextLayoutResult?>,
+        style: TextStyle,
+        singleLine: Boolean,
+        maxLines: Int,
+        cursor: Int,
+        atTrailingBreak: Boolean,
+        showText: Boolean,
+        editor: @Composable () -> Unit,
+    ) {
+        val scroll = rememberScrollState()
+        val density = LocalDensity.current
+        val mono = Aurora.typography.code.fontFamily
+        val viewport = if (singleLine) Modifier.horizontalScroll(scroll) else {
+            val limit = with(density) { style.lineHeight.toDp() * maxLines }
+            Modifier.heightIn(max = limit).verticalScroll(scroll)
+        }
+        Box(Modifier.fillMaxWidth().then(viewport), propagateMinConstraints = true) {
+            editor()
+            if (showText) {
+                HtmlGlyphs(Modifier.matchParentSize(), editable = true) {
+                    // TextLayoutResult already contains the visual transformation (including password masks).
+                    val result = layout.value
+                    if (result == null) textContent = ""
+                    else render(result.layoutInput.text, result, style, mono)
+                }
+            }
+        }
+
+        if (atTrailingBreak) PreserveTrailingBreak()
+
+        // A keyboard-only selection change does not necessarily trigger a new text layout.
+        val result = layout.value ?: return
+        val rect = result.getCursorRect(cursor.coerceIn(0, result.layoutInput.text.length))
+        val start = if (singleLine) rect.left else rect.top
+        val end = if (singleLine) rect.right + with(density) { 2.dp.toPx() } else rect.bottom
+        LaunchedEffect(start, end, scroll.viewportSize) {
+            val extent = scroll.viewportSize
+            if (extent > 0) {
+                if (start < scroll.value) scroll.scrollTo(start.toInt())
+                else if (end > scroll.value + extent) scroll.scrollTo(ceil(end - extent).toInt())
+            }
+        }
+    }
+}
+
+// Chromium can normalize a caret after the last newline to the preceding line.
+// Forward this one insertion without a DOM target range so Compose uses its own
+// selection. Leave IME, deletion, paste and every other cursor position alone.
+@Composable
+private fun PreserveTrailingBreak() {
+    DisposableEffect(Unit) {
+        val root = document.querySelector("compose-component")?.firstElementChild?.shadowRoot
+        val listener: (Event) -> Unit = { useEditorSelectionAfterBreak(it) }
+        root?.addEventListener("beforeinput", listener, true)
+        onDispose { root?.removeEventListener("beforeinput", listener, true) }
+    }
+}
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun useEditorSelectionAfterBreak(event: Event): Unit = js("""
+    {
+        const field = event.target;
+        if (!event.isTrusted || !event.cancelable || event.isComposing ||
+            event.inputType !== "insertText" || !event.data ||
+            !event.getTargetRanges || !field.matches("div.compose-backing-field")) return;
+        const range = event.getTargetRanges()[0];
+        if (!range || !range.collapsed || range.startContainer !== field.firstChild ||
+            range.startOffset !== field.textContent.length - 1 ||
+            !field.textContent.endsWith("\n")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        field.dispatchEvent(new InputEvent("beforeinput", {
+            inputType: "insertText", data: event.data, bubbles: true, cancelable: true
+        }));
+    }
+""")
+
+@Composable
+private fun HtmlGlyphs(
+    modifier: Modifier,
+    editable: Boolean = false,
+    render: HTMLElement.() -> Unit,
+) {
+    HtmlElementView(
+        modifier = modifier,
+        factory = {
+            element("div").apply {
+                className = if (editable) "aurora-text aurora-editor" else "aurora-text"
+                setAttribute("aria-hidden", "true")
+            }
+        },
+        update = { it.render() },
+    )
 }
 
 private fun HTMLElement.render(text: AnnotatedString, layout: TextLayoutResult, base: TextStyle, mono: FontFamily?) {
