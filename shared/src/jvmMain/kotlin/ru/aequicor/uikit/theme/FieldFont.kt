@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.theme
 
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -14,3 +15,5 @@ internal actual val systemFieldFont: FontFamily? by lazy {
         FileFont(file, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
     })
 }
+
+internal actual val webTextStyle: PlatformTextStyle? = null

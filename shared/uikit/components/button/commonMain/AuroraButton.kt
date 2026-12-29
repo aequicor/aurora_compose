@@ -101,7 +101,7 @@ fun AuroraButton(
         }
         Text(
             text = text,
-            style = Aurora.typography.label,
+            style = Aurora.typography.buttonLabel,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

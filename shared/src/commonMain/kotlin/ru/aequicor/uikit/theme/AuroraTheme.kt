@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -18,6 +19,7 @@ import aurora_compose.shared.generated.resources.golos_text
 import aurora_compose.shared.generated.resources.inter_medium
 import aurora_compose.shared.generated.resources.inter_regular
 import aurora_compose.shared.generated.resources.inter_semibold
+import aurora_compose.shared.generated.resources.jetbrains_mono_medium
 import aurora_compose.shared.generated.resources.jetbrains_mono_regular
 import org.jetbrains.compose.resources.Font
 import ru.aequicor.getPlatform
@@ -77,18 +79,21 @@ fun AuroraTheme(
         ThemeMode.AuroraLight -> auroraLightColors()
         ThemeMode.AuroraDark -> auroraDarkColors()
     }
-    val golos = golosText()
+    val platform = remember { getPlatform() }
     val fields = systemFieldFont ?: FontFamily(
         Font(Res.font.inter_regular), Font(Res.font.inter_medium, FontWeight.Medium),
         Font(Res.font.inter_semibold, FontWeight.SemiBold),
     )
-    val mono = FontFamily(Font(Res.font.jetbrains_mono_regular))
-    val typography = remember(golos, fields, mono) {
-        val platform = getPlatform()
+    val uiFont = if (platform.isWeb) fields else golosText()
+    val mono = if (platform.isWeb) FontFamily(
+        Font(Res.font.jetbrains_mono_regular),
+        Font(Res.font.jetbrains_mono_medium, FontWeight.Medium),
+    ) else FontFamily(Font(Res.font.jetbrains_mono_regular))
+    val typography = remember(uiFont, fields, mono) {
         val base = if (platform.isWeb) {
-            AuroraTypography.browser(golos, mono, symbols = fields)
+            AuroraTypography.browser(uiFont, mono, webTextStyle)
         } else {
-            AuroraTypography.heartbeat(golos, platform.usesTouchLayout)
+            AuroraTypography.heartbeat(uiFont, platform.usesTouchLayout)
         }
         base.copy(
             fieldText = base.body.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 24.sp),
@@ -96,7 +101,7 @@ fun AuroraTheme(
                 fontWeight = FontWeight(550)),
             fieldHeading = base.titleMedium.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 22.sp,
                 letterSpacing = (-0.55).sp, fontWeight = FontWeight.SemiBold),
-            fieldNumber = base.code.copy(fontFamily = mono, fontFeatureSettings = "zero", fontSize = 12.sp, lineHeight = 18.sp),
+            fieldNumber = base.code.copy(fontFamily = mono, fontWeight = FontWeight.Normal, fontFeatureSettings = "zero", fontSize = 12.sp, lineHeight = 18.sp),
         )
     }
     val parent = LocalFocusNavigation.current
@@ -119,6 +124,8 @@ fun AuroraTheme(
         } else content()
     }
 }
+
+internal expect val webTextStyle: PlatformTextStyle?
 
 @Composable
 private fun golosText(): FontFamily = FontFamily(

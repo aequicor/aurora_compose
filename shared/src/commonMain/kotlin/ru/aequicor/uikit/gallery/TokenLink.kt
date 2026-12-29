@@ -168,6 +168,7 @@ private fun Token.sample(): TokenSample = when (this) {
     Token.Body -> Aurora.typography.body.sample()
     Token.Caption -> Aurora.typography.caption.sample()
     Token.LabelText -> Aurora.typography.label.sample()
+    Token.ButtonLabel -> Aurora.typography.buttonLabel.sample()
     Token.Gap -> Aurora.spacing.small.spacingSample()
     Token.Padding -> Aurora.spacing.large.spacingSample()
     Token.Fast -> TokenSample(Aurora.motion.fast.toString()) { MotionTokenVisual(this) }

@@ -34,6 +34,7 @@ enum class Token(val path: String) {
     Secondary("colors.textSecondary"), Text("colors.textPrimary"), Error("colors.danger"),
     FocusRing("depth.focusRing"), Border("colors.border"), Pill("shapes.pill"), Small("shapes.small"), Medium("shapes.medium"), Large("shapes.large"),
     Body("typography.body"), Caption("typography.caption"), LabelText("typography.label"),
+    ButtonLabel("typography.buttonLabel"),
     Gap("spacing.small"), Padding("spacing.large"), Fast("motion.fast"), Slow("motion.slow"),
     Spring("motion.gentleSpring"), Menu("motion.menu");
 

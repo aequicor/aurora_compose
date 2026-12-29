@@ -2,6 +2,7 @@ package ru.aequicor.uikit.tokens
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
@@ -27,22 +28,34 @@ data class AuroraTypography(
     val fieldHeading: TextStyle = titleMedium,
     val fieldNumber: TextStyle = code,
     val shortcutSymbols: FontFamily? = null,
+    val buttonLabel: TextStyle = label,
 ) {
     companion object {
-        /** Use the larger reading scale without changing menu and shortcut metrics. */
-        internal fun browser(golos: FontFamily, mono: FontFamily, symbols: FontFamily): AuroraTypography {
-            val base = heartbeat(golos, touch = false)
-            val reading = base.body.copy(fontSize = 16.sp, lineHeight = 24.sp)
-            return base.copy(
-                body = reading,
+        internal fun browser(
+            inter: FontFamily,
+            mono: FontFamily,
+            platformStyle: PlatformTextStyle? = null,
+        ): AuroraTypography {
+            val base = heartbeat(inter, touch = false).body.copy(platformStyle = platformStyle)
+            fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+                base.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+
+            val reading = style(16, 24)
+            val label = style(14, 20, FontWeight.Medium)
+            return AuroraTypography(
+                display = style(24, 32, FontWeight.SemiBold),
+                titleLarge = style(18, 24, FontWeight.SemiBold),
+                titleMedium = style(16, 22, FontWeight.SemiBold),
+                titleSmall = style(15, 20, FontWeight.Medium),
                 bodyLarge = reading,
+                body = reading,
                 detail = reading,
-                bodySmall = base.label,
-                titleMedium = base.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
-                // Skia's generic monospace family may resolve to a proportional font on the web.
-                code = base.code.copy(fontFamily = mono, fontSize = 14.sp, lineHeight = 22.sp),
-                // Golos lacks ⇧ and ⌘. Avoid selecting their fallback by font download order.
-                shortcutSymbols = symbols,
+                bodySmall = style(14, 20),
+                label = label,
+                caption = style(13, 18).copy(fontFeatureSettings = "tnum"),
+                code = style(16, 24, FontWeight.Medium).copy(fontFamily = mono),
+                shortcutSymbols = inter,
+                buttonLabel = style(16, 22, FontWeight.Medium),
             )
         }
 

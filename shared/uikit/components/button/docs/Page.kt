@@ -8,12 +8,14 @@ import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.ButtonDemo
 import ru.aequicor.uikit.pages.motion.buttonPress
+import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
     preview = {
         var done by remember { mutableStateOf(false) }
-        val width = maxOf(AuroraStrings.Button.widestLabel(), AuroraStrings.Done.widestLabel()) + 32.dp
+        val style = Aurora.typography.buttonLabel
+        val width = maxOf(AuroraStrings.Button.widestLabel(style), AuroraStrings.Done.widestLabel(style)) + 32.dp
         AuroraButton(if (done) AuroraStrings.Done.text else AuroraStrings.Button.text, { done = !done }, Modifier.width(width))
     },
     addedAt = kotlin.time.Instant.parse("2026-12-28T16:10:14.020724Z"),
@@ -42,7 +44,7 @@ internal val page = Page(
             ApiParameter("leadingIcon: ImageVector? = null", AuroraStrings.ApiLeadingIcon),
             ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions, inOverview = false),
         ),
-        tokens = listOf(Token.Primary, Token.Pill, Token.LabelText, Token.Fast, Token.Spring),
+        tokens = listOf(Token.Primary, Token.Pill, Token.ButtonLabel, Token.Fast, Token.Spring),
     ),
     related = listOf("icon-button"),
     section = GallerySection.Components,

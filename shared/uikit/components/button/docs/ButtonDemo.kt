@@ -76,7 +76,9 @@ fun ButtonDemo(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
         ) {
             examples.forEach { example ->
-                val width = example.reserve?.let { Modifier.width(it.widestLabel() + if (example.play) 52.dp else 32.dp) }
+                val width = example.reserve?.let {
+                    Modifier.width(it.widestLabel(Aurora.typography.buttonLabel) + if (example.play) 52.dp else 32.dp)
+                }
                 AuroraButton(example.text, {}, width ?: Modifier, style = example.style,
                     leadingIcon = if (example.play) AuroraIcons.Play else null, interactionSource = interactions())
             }

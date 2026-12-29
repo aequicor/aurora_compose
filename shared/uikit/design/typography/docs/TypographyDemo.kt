@@ -37,7 +37,7 @@ fun TypographyDemo(modifier: Modifier = Modifier) {
             "display" to typography.display, "titleLarge" to typography.titleLarge, "titleMedium" to typography.titleMedium,
             "titleSmall" to typography.titleSmall, "bodyLarge" to typography.bodyLarge, "body" to typography.body,
             "bodySmall" to typography.bodySmall, "detail" to typography.detail, "label" to typography.label,
-            "caption" to typography.caption, "code" to typography.code,
+            "buttonLabel" to typography.buttonLabel, "caption" to typography.caption, "code" to typography.code,
         )) {
             Row(Modifier.fillMaxWidth().tokenTarget("typography.$role").padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(role, Modifier.weight(1f), style = style)

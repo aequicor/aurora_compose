@@ -190,7 +190,10 @@ fun WorkbenchScreen(
             if (page.setup && !isComponent) SetupInstructions()
             if (page.related.isNotEmpty()) {
                 Heading(AuroraStrings.Related)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
+                    verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
+                ) {
                     page.related.forEach { id ->
                         GalleryCatalog.find(id)?.let { other ->
                             AuroraButton(other.title, { onOpenComponent(id) }, style = AuroraButtonStyle.Secondary)

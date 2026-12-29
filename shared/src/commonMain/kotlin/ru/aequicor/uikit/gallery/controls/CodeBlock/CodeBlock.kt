@@ -64,7 +64,7 @@ fun CodeBlock(
             ) {
                 Text(
                     text = language,
-                    style = Aurora.typography.caption,
+                    style = Aurora.typography.titleSmall,
                     color = colors.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
