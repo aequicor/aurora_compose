@@ -1,5 +1,11 @@
 package ru.aequicor
 
+import androidx.compose.ui.test.isPopup
+
+import androidx.compose.ui.test.hasAnyAncestor
+
+import androidx.compose.ui.test.hasText
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -7,12 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildAt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,6 +33,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import ru.aequicor.uikit.gallery.GalleryCatalog
+import ru.aequicor.uikit.gallery.initialComponentId
 import ru.aequicor.uikit.gallery.GalleryPreferences
 import ru.aequicor.uikit.gallery.UIKitRoot
 import java.io.File
@@ -45,6 +56,8 @@ internal fun TestGallery() {
 
 @OptIn(ExperimentalTestApi::class)
 class GalleryPreferencesTest {
+    private val latest = GalleryCatalog.requireById(requireNotNull(initialComponentId))
+
     @Test
     fun russianIsDefaultAndExplicitChoicesSurviveRecreatingTheGallery() = runDesktopComposeUiTest(width = 1280, height = 900) {
         val saved = mutableMapOf<String, String>()
@@ -63,9 +76,13 @@ class GalleryPreferencesTest {
 
         onNodeWithContentDescription("Светлая тема").assertIsSelected()
         onNodeWithContentDescription("Русский").assertIsSelected()
-        onNodeWithText("План работы").assertExists()
+        onNodeWithTag("toolbar-title").assertTextEquals(latest.toolbarTitle.ru)
+        onNodeWithText(latest.page.description.ru).assertExists()
         assertEquals(emptyMap(), saved)
         capture("ru-light")
+        onNodeWithTag("section-Composer").performScrollTo().onChildAt(0).performClick()
+        onNodeWithTag("catalog-card-todo-list").performScrollTo().performClick()
+        onNodeWithText("План работы").assertExists()
         onNodeWithContentDescription("Тёмная тема").performMouseInput { click(center) }
         onNodeWithText("Код").performClick()
         onNodeWithText("title = \"План работы\"", substring = true).assertExists()
@@ -80,7 +97,8 @@ class GalleryPreferencesTest {
         runOnUiThread { launch.intValue++ }
         onNodeWithContentDescription("Dark theme").assertIsSelected()
         english.assertIsSelected()
-        onNodeWithText("Implementation plan").assertExists()
+        onNodeWithTag("toolbar-title").assertTextEquals(latest.toolbarTitle.en)
+        onNodeWithText(latest.page.description.en).assertExists()
         capture("en-dark-restored")
         onNodeWithContentDescription("Light theme").performClick()
         onNodeWithContentDescription("Русский").performClick()
@@ -90,8 +108,8 @@ class GalleryPreferencesTest {
         assertEquals(mapOf("language" to "ru", "theme" to "light"), saved)
         onNodeWithText("Компоненты").performClick()
         onAllNodesWithText("Выпадающее меню").onFirst().performScrollTo().performClick()
-        onNodeWithText("Параметры").performClick()
-        onNodeWithText("Мой аккаунт").assertExists()
+        onNodeWithTag("menu-trigger").assertTextEquals("Параметры").performClick()
+        onNode(hasText("Мой аккаунт") and hasAnyAncestor(isPopup())).assertExists()
         onNodeWithText("Выйти").assertExists()
         capture("ru-menu")
     }
@@ -103,7 +121,8 @@ class GalleryPreferencesTest {
         onNodeWithContentDescription("Светлая тема").assertIsSelected()
         onNodeWithContentDescription("Русский").assertIsSelected()
         onNodeWithContentDescription("Открыть меню").assertExists()
-        onNodeWithText("План работы").assertExists()
+        onNodeWithTag("toolbar-title").assertTextEquals(latest.toolbarTitle.ru)
+        onNodeWithText(latest.page.description.ru).assertExists()
         val image = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
         File("build/visual-check").apply { mkdirs() }.resolve("language-ru-compact.png")
             .writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)

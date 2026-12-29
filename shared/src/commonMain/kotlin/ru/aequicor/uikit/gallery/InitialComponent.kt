@@ -1,3 +1,7 @@
 package ru.aequicor.uikit.gallery
 
-val initialComponentId: ComponentId = "todo-list"
+internal fun latestComponent(entries: List<ComponentSpec>): ComponentSpec? =
+    entries.filter { it.section == GallerySection.Components }
+        .maxWithOrNull(compareBy({ it.page.addedAt }, { it.id }))
+
+val initialComponentId: ComponentId? = latestComponent(GalleryCatalog.components)?.id

@@ -6,16 +6,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.gallery.dpValue
+import ru.aequicor.uikit.gallery.tokenTarget
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
-fun SpacingDemo(modifier: Modifier = Modifier) {
+fun SpacingDemo(modifier: Modifier = Modifier, compact: Boolean = false) {
     val spacing = Aurora.spacing
     val colors = Aurora.colors
     val steps = listOf(
@@ -29,14 +32,14 @@ fun SpacingDemo(modifier: Modifier = Modifier) {
     )
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(spacing.small),
+        verticalArrangement = Arrangement.spacedBy(if (compact) spacing.extraSmall else spacing.small),
     ) {
         val names = listOf("tiny", "extraSmall", "small", "medium", "large", "extraLarge", "extraExtraLarge")
         steps.forEachIndexed { index, step ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.tokenTarget("spacing.${names[index]}").padding(horizontal = spacing.extraSmall, vertical = if (compact) 0.dp else spacing.extraSmall), verticalAlignment = Alignment.CenterVertically) {
                 Text(names[index], style = Aurora.typography.label, modifier = Modifier.width(126.dp))
                 Text(
-                    text = "${step.value.toInt()} dp",
+                    text = step.dpValue(),
                     style = Aurora.typography.caption,
                     color = colors.textTertiary,
                     modifier = Modifier.width(48.dp),

@@ -33,6 +33,25 @@ object AuroraIcons {
         ).build()
     }
 
+    val Location: ImageVector by lazy {
+        vector("Location", "M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0ZM14.5 10a2.5 2.5 0 1 1 -5 0a2.5 2.5 0 1 1 5 0Z", true)
+    }
+    val Eye: ImageVector by lazy {
+        vector("Eye", "M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1 -6 0a3 3 0 1 1 6 0Z", true)
+    }
+    val EyeOff: ImageVector by lazy {
+        vector("EyeOff", "M2 2L22 22M4 9L1.5 12Q8 22 16 19M8 5Q16 2 22.5 12L20 15M9 11Q9 15 13 15", true, 1.9f)
+    }
+    val FieldSearch: ImageVector by lazy {
+        vector("FieldSearch", "M18 10.5a7.5 7.5 0 1 1 -15 0a7.5 7.5 0 1 1 15 0M16 16L21 21", true, 1.8f)
+    }
+    val FieldClear: ImageVector by lazy {
+        vector("FieldClear", "M6 6L18 18M18 6L6 18", true)
+    }
+    val FieldAdd: ImageVector by lazy {
+        vector("FieldAdd", "M5 12H19M12 5V19", true)
+    }
+
     val Home: ImageVector by lazy {
         vector("Home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     }
@@ -159,6 +178,10 @@ object AuroraIcons {
 
     val Copy: ImageVector by lazy {
         vector("Copy", "M16,1H4C2.9,1 2,1.9 2,3v14h2V3h14V1zM19,5H8C6.9,5 6,5.9 6,7v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM19,21H8V7h11v14z")
+    }
+
+    internal val ZoomIn: ImageVector by lazy {
+        vector("ZoomIn", "M17,10A7,7 0,1,1 3,10A7,7 0,1,1 17,10M15,15L21,21M7,10H13M10,7V13", stroke = true)
     }
 
     val Search: ImageVector by lazy {

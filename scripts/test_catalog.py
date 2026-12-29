@@ -7,10 +7,25 @@ import theme
 
 
 class GuardTest(unittest.TestCase):
+    def test_scaffold_uses_typed_strings_in_all_languages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            entry = catalog.scaffold(Path(folder), "components", "sample-tile")
+            self.assertIn("title = AuroraStrings.SampleTileTitle", (entry / "docs/Page.kt").read_text())
+            self.assertNotIn("snippet =", (entry / "docs/Page.kt").read_text())
+            guide = catalog.scaffold(Path(folder), "design", "sample-guide")
+            self.assertIn("snippet =", (guide / "docs/Page.kt").read_text())
+            for code in ("ru", "en", "es", "fr", "de", "pt"):
+                bundle = (entry / "strings" / f"{code}.properties").read_text()
+                self.assertIn(f"SampleTileTitle=TODO_{code.upper()}", bundle)
+                self.assertIn(f"SampleTileKeywords=TODO_{code.upper()}", bundle)
+                self.assertIn("SampleTileAccessibility=", bundle)
+                self.assertIn("SampleTileApiParameter=", bundle)
+
     def test_duplicate_and_local_animation(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             page = catalog.scaffold(root, "components", "sample")
+            self.assertRegex((page / "docs/Page.kt").read_text(), r'addedAt = kotlin.time.Instant.parse\("[^"]+Z"\)')
             with self.assertRaises(ValueError):
                 catalog.scaffold(root, "composer", "sample")
             self.assertTrue(any("unfinished" in issue for issue in catalog.validate(root)))
@@ -19,7 +34,10 @@ class GuardTest(unittest.TestCase):
             self.assertTrue(any("Motion" in issue for issue in catalog.validate(root)))
             code.write_text("import ru.aequicor.uikit.gallery.Page")
             self.assertTrue(any("depends on gallery" in issue for issue in catalog.validate(root)))
-            (page / "docs/Page.kt").unlink()
+            doc = page / "docs/Page.kt"
+            doc.write_text(doc.read_text().replace("addedAt", "updatedAt"))
+            self.assertTrue(any("missing addedAt" in issue for issue in catalog.validate(root)))
+            doc.unlink()
             self.assertTrue(any("missing docs" in issue for issue in catalog.validate(root)))
 
     def test_pointer_outlines(self):
@@ -33,6 +51,35 @@ class GuardTest(unittest.TestCase):
                 self.assertTrue(list(catalog.check_focus_rules(root)))
             source.write_text("Modifier.border(1.dp, outline).keyboardFocusRing(shape)")
             self.assertFalse(list(catalog.check_focus_rules(root)))
+
+    def test_fields_inherit_system_policy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "Editor.kt"
+            for call in ("BasicTextField(value, change)", "TextField(value, change)",
+                         "androidx.compose.material3.OutlinedTextField(value, change)",
+                         "import androidx.compose.foundation.text.BasicTextField as Editor"):
+                source.write_text(call)
+                self.assertTrue(any("AuroraTextInput" in issue for issue in catalog.check_focus_rules(root)))
+            source.write_text('AuroraTextInput(value, change)\n// TextField(...)\nval example = """BasicTextField(...)"""')
+            self.assertFalse(list(catalog.check_focus_rules(root)))
+
+    def test_new_and_imported_controls_inherit_aurora(self):
+        for group in ("components", "composer"):
+            with self.subTest(group=group), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                page = catalog.scaffold(root, group, "example")
+                (page / "docs/Page.kt").write_text(
+                    'package ru.aequicor.uikit.pages.example\nval addedAt = 0\n')
+                source = page / "commonMain/Example.kt"
+                for expression in ("Modifier.clickable(source, indication = null) {}",
+                                   "MaterialTheme.colorScheme.primary", "Color(0xFF332211)",
+                                   "LocalIndication provides custom"):
+                    source.write_text(expression)
+                    self.assertEqual(1, len(catalog.validate(root)), expression)
+                source.write_text('Modifier.auroraClickable(Aurora.shapes.medium) {}\n'
+                                  'val tint = Aurora.colors.primary // Color(0xFF332211)')
+                self.assertEqual([], catalog.validate(root))
 
     def test_exchange(self):
         tokens = theme.snapshot()

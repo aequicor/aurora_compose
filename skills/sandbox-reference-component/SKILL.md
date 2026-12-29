@@ -1,6 +1,27 @@
 ---
 name: sandbox-reference-component
 description: Портирует UI-компонент из внешнего референса в песочницу проекта с совпадением поведения, анимации, состояний, ввода и доступности. Навык применяется, когда задача просит реализовать компонент по референсу или добавить компонент в песочницу проекта.
+metadata:
+  aurora-ui: "true"
+  aurora-order: "20"
+  title-ru: "Перенос по референсу"
+  title-en: "Reference implementation"
+  title-es: "Implementación a partir de una referencia"
+  title-fr: "Implémentation à partir d’une référence"
+  title-de: "Umsetzung nach Vorlage"
+  title-pt: "Implementação a partir de referência"
+  keywords-en: "port mockup screenshot prototype adaptation"
+  keywords-ru: "портирование макет скриншот прототип адаптация"
+  keywords-es: "portar maqueta captura prototipo adaptación"
+  keywords-fr: "portage maquette capture prototype adaptation"
+  keywords-de: "Portierung Entwurf Bildschirmfoto Prototyp Anpassung"
+  keywords-pt: "portar layout captura protótipo adaptação"
+  description-ru: "Перенос интерфейса по макету, скриншоту, видео или исходному коду."
+  description-en: "Bring a design, source component or interactive reference into the sandbox."
+  description-es: "Traslada un diseño, componente, captura o referencia interactiva al entorno de pruebas."
+  description-fr: "Intégrez une maquette, un composant, une capture ou une référence interactive au bac à sable."
+  description-de: "Entwurf, Komponente, Bildschirmfoto oder interaktive Vorlage in die Sandbox übertragen."
+  description-pt: "Leve um design, componente, captura ou referência interativa para a área de testes."
 ---
 
 # Портирование компонента из референса
@@ -14,6 +35,10 @@ description: Портирует UI-компонент из внешнего ре
 ### Соглашения песочницы
 
 Сначала определи, куда в проекте добавляются компоненты песочницы, и переиспользуй существующие соглашения: структуру файлов, токены, примитивы и способ подключения демо. Не создавай отдельную обвязку, если в песочнице уже есть подходящая. Зарегистрируй компонент и его демо в каталоге песочницы так, как это принято в проекте, чтобы результат был доступен для проверки.
+
+### Адаптация при создании и импорте
+
+Для Aurora UI Kit всегда применяй раздел «Адаптация к Aurora» из `skills/catalog-component/SKILL.md`. Проведи адаптацию до регистрации готового примера. Если оформление источника расходится с системным поведением кита, сохрани функциональность и примени системное поведение. Отметь различия в карте взаимодействий и проверь наследование темы.
 
 ### Карта взаимодействий из референса
 

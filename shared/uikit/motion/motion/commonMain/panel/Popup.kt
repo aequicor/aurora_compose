@@ -11,13 +11,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-// Motion tokens mirroring the beUI dropdown reference.
-private val MenuEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+// Dropdown menu motion tokens.
+internal val MenuEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 private const val MenuOpenScale = 0.94f
 private const val MenuExitScale = 0.97f
-private const val MenuOpenTransformMillis = 200
-private const val MenuOpenAlphaMillis = 120
-private const val MenuExitMillis = 120
+internal const val MenuOpenTransformMillis = 200
+internal const val MenuOpenAlphaMillis = 120
+internal const val MenuExitMillis = 120
 private const val MenuReducedOpenMillis = 150
 private const val MenuReducedExitMillis = 120
 private val MenuOpenTravel = 6.dp

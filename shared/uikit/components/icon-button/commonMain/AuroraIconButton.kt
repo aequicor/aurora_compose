@@ -1,6 +1,5 @@
 package ru.aequicor.uikit.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -18,8 +17,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.motion.Press
-import ru.aequicor.uikit.primitives.keyboardFocusRing
+import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
+
+internal val CompactButtonSize = 32.dp
 
 @Composable
 fun AuroraIconButton(
@@ -29,8 +30,9 @@ fun AuroraIconButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     shape: Shape? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    AuroraCompactButton(onClick, modifier, selected, shape) { tint ->
+    AuroraCompactButton(onClick, modifier, selected, shape, interactionSource) { tint ->
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
@@ -46,18 +48,18 @@ internal fun AuroraCompactButton(
     modifier: Modifier,
     selected: Boolean,
     shape: Shape?,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable (Color) -> Unit,
 ) {
     val colors = Aurora.colors
     val shapes = Aurora.shapes
     val buttonShape = shape ?: shapes.small
-    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = Press.Compact.scale(isPressed)
     val tint = if (selected) colors.onPrimaryContainer else colors.textSecondary
     Box(
         modifier = modifier
-            .size(32.dp)
+            .size(CompactButtonSize)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -68,10 +70,9 @@ internal fun AuroraCompactButton(
                 backgroundColor = if (selected) colors.primaryContainer else colors.background.copy(alpha = 0f),
                 hoverColor = if (selected) colors.primaryContainer else colors.surfaceInset,
             )
-            .keyboardFocusRing(buttonShape)
-            .clickable(
+            .auroraClickable(
+                shape = buttonShape,
                 interactionSource = interactionSource,
-                indication = null,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

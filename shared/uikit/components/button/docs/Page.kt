@@ -1,39 +1,54 @@
 package ru.aequicor.uikit.pages.button
 
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.ButtonDemo
 import ru.aequicor.uikit.pages.motion.buttonPress
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
+    preview = {
+        var done by remember { mutableStateOf(false) }
+        val width = maxOf(AuroraStrings.Button.widestLabel(), AuroraStrings.Done.widestLabel()) + 32.dp
+        AuroraButton(if (done) AuroraStrings.Done.text else AuroraStrings.Button.text, { done = !done }, Modifier.width(width))
+    },
+    addedAt = kotlin.time.Instant.parse("2026-12-28T16:10:14.020724Z"),
     spec = Specification(
-        anatomy = Label("Контейнер, необязательная иконка слева и подпись.", "Container, optional leading icon and label."),
-        variants = Label("Основная кнопка, вторичное действие, прозрачная кнопка и кнопка с иконкой.", "Primary, secondary, ghost and leading icon."),
-        states = Label("Покой, наведение, фокус и нажатие.", "Idle, hover, focus and press."),
-        behavior = Label("Действие срабатывает при отпускании внутри кнопки. Уход отменяет нажатие.", "Release inside to invoke. Dragging away cancels the press."),
-        accessibility = Label("Подпись описывает действие. Иконка рядом с ней декоративная.", "The label names the action. The leading icon is decorative."),
-        keyboard = Label("Tab выбирает кнопку, Enter или пробел запускают действие.", "Tab to focus, Enter or Space to activate."),
+        usage = listOf(
+            UsageTopic(AuroraStrings.ButtonPriorityTitle, AuroraStrings.ButtonPriorityGuide, UsageExamples.ButtonPriorityExample),
+            UsageTopic(AuroraStrings.ButtonLabelTitle, AuroraStrings.ButtonLabelGuide, UsageExamples.ButtonLabelExample),
+        ),
+        anatomy = AuroraStrings.ButtonAnatomy,
+        variants = AuroraStrings.ButtonVariants,
+        states = AuroraStrings.ButtonStates,
+        sizing = ComponentSizing(
+            width = AuroraStrings.ButtonLayoutWidth,
+            height = AuroraStrings.ButtonLayoutHeight,
+            padding = AuroraStrings.ButtonLayoutPadding,
+        ),
+        behavior = AuroraStrings.ButtonBehavior,
+        accessibility = AuroraStrings.ButtonAccessibility,
+        keyboard = AuroraStrings.ButtonKeyboard,
         motion = buttonPress,
-        api = "text: String · onClick: () → Unit · style: AuroraButtonStyle = Primary · leadingIcon: ImageVector? = null",
+        api = listOf(
+            ApiParameter("text: String", AuroraStrings.ApiButtonText),
+            ApiParameter("onClick: () → Unit", AuroraStrings.ApiOnClick),
+            ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier, inOverview = false),
+            ApiParameter("style: AuroraButtonStyle = AuroraButtonStyle.Primary", AuroraStrings.ApiButtonStyle),
+            ApiParameter("leadingIcon: ImageVector? = null", AuroraStrings.ApiLeadingIcon),
+            ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions, inOverview = false),
+        ),
         tokens = listOf(Token.Primary, Token.Pill, Token.LabelText, Token.Fast, Token.Spring),
     ),
     related = listOf("icon-button"),
-    thumbnail = { MiniLabel(label(AuroraStrings.Button).text) },
     section = GallerySection.Components,
-    title = label(AuroraStrings.Button),
-    description = label(AuroraStrings.ButtonDescription),
+    title = AuroraStrings.Button,
+    codeName = "AuroraButton",
+    searchAliases = AuroraStrings.ButtonKeywords,
+    description = AuroraStrings.ButtonDescription,
     content = { ButtonDemo() },
-    snippet = { snippet },
 )
-
-private val snippet: String @Composable get() = """
-        AuroraButton(text = "${AuroraStrings.Primary.text}", onClick = { })
-        AuroraButton(text = "${AuroraStrings.Secondary.text}", onClick = { }, style = AuroraButtonStyle.Secondary)
-        AuroraButton(text = "${AuroraStrings.Ghost.text}", onClick = { }, style = AuroraButtonStyle.Ghost)
-        AuroraButton(
-            text = "${AuroraStrings.PlayDemo.text}",
-            onClick = { },
-            leadingIcon = AuroraIcons.Play,
-        )
-    """.trimIndent()

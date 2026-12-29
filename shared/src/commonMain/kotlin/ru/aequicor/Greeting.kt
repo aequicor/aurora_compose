@@ -1,9 +1,11 @@
 package ru.aequicor
 
+import ru.aequicor.uikit.tokens.GalleryLanguage
+
 class Greeting {
     private val platform = getPlatform()
 
-    fun greet(): String {
-        return sayHello(platform.name)
+    fun greet(language: GalleryLanguage = GalleryLanguage.English): String {
+        return sayHello(platform.name, language)
     }
 }

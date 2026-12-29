@@ -1,7 +1,6 @@
 package ru.aequicor.uikit.effects
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -13,9 +12,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.semantics.Role
-import ru.aequicor.uikit.primitives.keyboardFocusRing
 import ru.aequicor.uikit.motion.surfaceTint
+import ru.aequicor.uikit.motion.LocalMotionFrame
+import androidx.compose.ui.graphics.lerp
+import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
 
 /**
@@ -29,6 +29,11 @@ fun Modifier.hoverEffect(
     backgroundColor: Color = Color.Transparent,
     hoverColor: Color = Aurora.colors.surfaceInset,
 ): Modifier {
+    val frame = LocalMotionFrame.current
+    if (frame?.scenario == "hover") {
+        val start = if (backgroundColor.alpha == 0f) hoverColor.copy(alpha = 0f) else backgroundColor
+        return clip(shape).background(lerp(start, hoverColor, frame.progress))
+    }
     val hovered by interactionSource.collectIsHoveredAsState()
     // Color.Transparent is transparent *black*. Keep the visible endpoint's RGB
     // while fading so intermediate frames don't flash grey over a light surface.
@@ -55,6 +60,5 @@ fun Modifier.hoverAction(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     return hoverEffect(shape, source, backgroundColor, hoverColor)
-        .keyboardFocusRing(shape)
-        .clickable(source, indication = null, role = Role.Button, onClick = onClick)
+        .auroraClickable(shape, source, onClick = onClick)
 }

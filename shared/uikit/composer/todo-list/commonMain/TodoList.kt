@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.motion.RevealDetails
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraTheme
@@ -74,6 +75,7 @@ fun TodoList(
             Column(
                 modifier = Modifier
                     .heightIn(max = maxHeight)
+                    .smoothContentSize()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
             ) {

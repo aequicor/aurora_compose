@@ -1,15 +1,25 @@
 package ru.aequicor.uikit.pages.typography
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.TypographyDemo
+import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
-    thumbnail = { androidx.compose.material3.Text("Аа   Gg   42", style = ru.aequicor.uikit.theme.Aurora.typography.display) },
+    preview = {
+        val style = Aurora.typography.display
+        val sample = AuroraStrings.SampleGlyphs
+        Text(sample.text, Modifier.width(sample.widestLabel(style)), style = style, textAlign = TextAlign.Center)
+    },
     section = GallerySection.Design,
-    title = label(AuroraStrings.Typography),
-    description = label(AuroraStrings.TypographyDescription),
+    title = AuroraStrings.Typography,
+    searchAliases = AuroraStrings.TypographyKeywords,
+    description = AuroraStrings.TypographyDescription,
     content = { TypographyDemo() },
     snippet = { snippet },
 )

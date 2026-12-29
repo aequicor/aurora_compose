@@ -22,6 +22,10 @@ data class AuroraTypography(
     val caption: TextStyle,
     val code: TextStyle,
     val detail: TextStyle = body,
+    val fieldText: TextStyle = body,
+    val fieldLabel: TextStyle = label,
+    val fieldHeading: TextStyle = titleMedium,
+    val fieldNumber: TextStyle = code,
 ) {
     companion object {
         /** Heartbeat HbTypeScales and HbTypography, independent of window width. */

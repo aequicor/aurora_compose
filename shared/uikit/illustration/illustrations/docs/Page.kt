@@ -9,10 +9,11 @@ import ru.aequicor.uikit.illustrations.EmptyTasksIllustration
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
-    thumbnail = { EmptyTasksIllustration(Modifier.fillMaxWidth().height(80.dp)) },
+    preview = { EmptyTasksIllustration(Modifier.fillMaxWidth().height(80.dp)) },
     section = GallerySection.Illustration,
-    title = label(AuroraStrings.Illustrations),
-    description = label(AuroraStrings.IllustrationsDescription),
+    title = AuroraStrings.Illustrations,
+    searchAliases = AuroraStrings.IllustrationsKeywords,
+    description = AuroraStrings.IllustrationsDescription,
     content = { IllustrationsDemo() },
     snippet = { snippet },
 )

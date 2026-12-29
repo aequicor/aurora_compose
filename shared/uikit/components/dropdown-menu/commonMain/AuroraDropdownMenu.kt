@@ -6,14 +6,14 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,11 +65,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.motion.triggerInset
 import ru.aequicor.uikit.motion.triggerTransition
+import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraDepth
 import ru.aequicor.uikit.tokens.AuroraStrings
 
+
+internal val DropdownTriggerHeight = 40.dp
+internal val DropdownOffset = 6.dp
 
 enum class AuroraDropdownMenuSide {
     Top,
@@ -79,6 +87,12 @@ enum class AuroraDropdownMenuAlign {
     Start,
     Center,
     End,
+}
+
+enum class AuroraDropdownMenuTriggerStyle {
+    Outlined,
+    Borderless,
+    Underlined,
 }
 
 enum class AuroraDropdownMenuTone {
@@ -108,11 +122,12 @@ private val LocalDropdownRadioGroup = compositionLocalOf<RadioGroupContext> {
 }
 
 /**
- * Root of an animated dropdown menu, ported from the beUI motion dropdown.
+ * Root of an animated dropdown menu.
  *
  * [open] switches the menu to controlled mode; when it is null the menu keeps its own state
- * starting from [defaultOpen]. [reduceMotion] mirrors the reference's reduced-motion mode:
- * panels fade without scaling or sliding and the hover highlight jumps instead of gliding.
+ * starting from [defaultOpen]. When [reduceMotion] is enabled, panels fade without scaling or
+ * sliding and the hover highlight jumps instead of gliding. Escape restores the trigger's focus
+ * without a focus ring; subsequent Tab navigation shows the keyboard indicator again.
  */
 @Composable
 fun AuroraDropdownMenu(
@@ -125,7 +140,8 @@ fun AuroraDropdownMenu(
     val currentOnOpenChange by rememberUpdatedState(onOpenChange)
     val currentReduceMotion by rememberUpdatedState(reduceMotion)
     val scope = rememberCoroutineScope()
-    val state = remember { DropdownMenuRootState(open, defaultOpen, reduceMotion, scope) }
+    val focus = rememberFocusVisibility()
+    val state = remember(focus) { DropdownMenuRootState(open, defaultOpen, reduceMotion, scope, focus) }
     SideEffect {
         state.sync(open, currentOnOpenChange, currentReduceMotion)
     }
@@ -141,7 +157,7 @@ fun AuroraDropdownMenu(
             state.restoreTriggerFocusOnClose = false
             state.suppressTriggerFocusRestore = false
             if (shouldRestore) {
-                state.triggerFocus.restoringFocus(state.restoreFromPointer)
+                if (state.restoreFromPointer) state.triggerFocus.hideIndicator()
                 state.triggerFocusRequester.requestFocusCatching()
             }
         }
@@ -153,11 +169,29 @@ fun AuroraDropdownMenu(
 }
 
 /**
- * Pill trigger for [AuroraDropdownMenu]: hover tint, rotating chevron and a keyboard-only focus ring.
+ * Pill trigger for [AuroraDropdownMenu]. Set [outlined] to false to hide the resting border
+ * while keeping the fill, layout and keyboard focus indication.
  */
 @Composable
 fun AuroraDropdownMenuTrigger(
     text: String,
+    modifier: Modifier = Modifier,
+    disabled: Boolean = false,
+    outlined: Boolean = true,
+) {
+    AuroraDropdownMenuTrigger(
+        text = text,
+        style = if (outlined) AuroraDropdownMenuTriggerStyle.Outlined else AuroraDropdownMenuTriggerStyle.Borderless,
+        modifier = modifier,
+        disabled = disabled,
+    )
+}
+
+/** Underlined uses a single bottom edge across the label and chevron. */
+@Composable
+fun AuroraDropdownMenuTrigger(
+    text: String,
+    style: AuroraDropdownMenuTriggerStyle,
     modifier: Modifier = Modifier,
     disabled: Boolean = false,
 ) {
@@ -170,11 +204,28 @@ fun AuroraDropdownMenuTrigger(
     val focusVisible = root.triggerFocus.visible && !isOpen
     val focusManager = LocalFocusManager.current
 
-    val (containerColor, chevronRotation) = triggerTransition(isOpen, isHovered, disabled)
-    val shape = Aurora.shapes.pill
+    val underlined = style == AuroraDropdownMenuTriggerStyle.Underlined
+    val shape = if (underlined) RectangleShape else Aurora.shapes.pill
+    val hovered = isHovered && !disabled
+    val surface = if (underlined) {
+        colors.navigationHover.copy(alpha = if (hovered) colors.navigationHover.alpha else 0f)
+    } else {
+        if (hovered) colors.surfaceContainer.copy(alpha = 0.6f) else colors.surfaceContainer
+    }
+    val (containerColor, chevronRotation) = triggerTransition(isOpen, surface)
+    val edge = when (style) {
+        AuroraDropdownMenuTriggerStyle.Outlined -> Modifier.border(AuroraDepth.hairline, colors.border, shape)
+        AuroraDropdownMenuTriggerStyle.Borderless -> Modifier
+        AuroraDropdownMenuTriggerStyle.Underlined -> Modifier.drawBehind {
+            val thickness = AuroraDepth.hairline.toPx()
+            val y = size.height - thickness / 2
+            drawLine(colors.borderStrong, Offset(0f, y), Offset(size.width, y), thickness)
+        }
+    }
     val density = LocalDensity.current
-    val ringWidth = with(density) { 2.dp.toPx() }
-    val ringInset = with(density) { 1.dp.toPx() }
+    val width = Aurora.focus.ringWidth
+    val ringWidth = with(density) { width.toPx() }
+    val ringInset = ringWidth / 2f
 
     val openFromKeyboard = {
         if (!disabled) {
@@ -186,7 +237,11 @@ fun AuroraDropdownMenuTrigger(
             }
         }
     }
-    Row(
+    val startInset = triggerInset(if (underlined) Aurora.spacing.small else 21.dp)
+    val endInset = triggerInset(if (underlined) Aurora.spacing.small else 17.dp)
+    val chevronSize = 16.dp
+    Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .onGloballyPositioned { coords ->
                 root.triggerBounds = coords.boundsInWindow(clipBounds = false)
@@ -198,7 +253,7 @@ fun AuroraDropdownMenuTrigger(
                         color = colors.borderStrong,
                         topLeft = Offset(-ringInset, -ringInset),
                         size = Size(size.width + ringInset * 2, size.height + ringInset * 2),
-                        cornerRadius = CornerRadius(size.height / 2f + ringInset),
+                        cornerRadius = if (underlined) CornerRadius.Zero else CornerRadius(size.height / 2f + ringInset),
                         style = Stroke(width = ringWidth),
                     )
                 }
@@ -253,7 +308,7 @@ fun AuroraDropdownMenuTrigger(
                                 if (root.open) {
                                     root.setOpen(false, fromPointer = true)
                                 } else {
-                                    root.triggerFocus.restoringFocus(pointer = true)
+                                    root.triggerFocus.hideIndicator()
                                     root.triggerFocusRequester.requestFocusCatching()
                                 }
                             } else if (root.open) {
@@ -268,14 +323,17 @@ fun AuroraDropdownMenuTrigger(
             }
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, colors.border, shape)
-            .height(40.dp)
-            .padding(start = 21.dp, end = 17.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .then(edge)
+            .height(DropdownTriggerHeight),
     ) {
+        // A fixed-width trigger passes its available space to the label immediately.
+        // A wrapping trigger animates only the space between the insets and the chevron.
         Text(
             text = text,
+            modifier = Modifier
+                .padding(start = startInset, end = endInset + chevronSize + 6.dp)
+                .smoothContentSize()
+                .wrapContentHeight(),
             style = Aurora.typography.label,
             color = colors.textPrimary,
             maxLines = 1,
@@ -286,7 +344,10 @@ fun AuroraDropdownMenuTrigger(
             contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier
-                .size(16.dp)
+                .matchParentSize()
+                .wrapContentSize(Alignment.CenterEnd)
+                .padding(end = endInset)
+                .size(chevronSize)
                 .graphicsLayer { rotationZ = chevronRotation },
         )
     }
@@ -297,7 +358,7 @@ fun AuroraDropdownMenuContent(
     modifier: Modifier = Modifier,
     side: AuroraDropdownMenuSide = AuroraDropdownMenuSide.Bottom,
     align: AuroraDropdownMenuAlign = AuroraDropdownMenuAlign.Start,
-    sideOffset: Dp = 6.dp,
+    sideOffset: Dp = DropdownOffset,
     content: @Composable () -> Unit,
 ) {
     val root = LocalDropdownMenuRoot.current
@@ -617,7 +678,7 @@ fun AuroraDropdownMenuSubTrigger(
 @Composable
 fun AuroraDropdownMenuSubContent(
     modifier: Modifier = Modifier,
-    sideOffset: Dp = 6.dp,
+    sideOffset: Dp = DropdownOffset,
     content: @Composable () -> Unit,
 ) {
     val root = LocalDropdownMenuRoot.current

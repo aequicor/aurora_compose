@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,14 +26,18 @@ fun GalleryApp(
     modifier: Modifier = Modifier,
 ) {
     var route by remember {
-        mutableStateOf<GalleryRoute>(GalleryRoute.Component(initialComponentId))
+        mutableStateOf<GalleryRoute>(initialComponentId?.let { GalleryRoute.Component(it) } ?: GalleryRoute.Catalog())
     }
     var isDrawerOpen by remember { mutableStateOf(false) }
+    val search = remember { mutableStateOf("") }
     var rail by remember { mutableStateOf(false) }
-    var expandedSection by remember(route) {
-        val id = (route as? GalleryRoute.Component)?.id
-        mutableStateOf(id?.let { GalleryCatalog.find(it)?.section })
+    val expanded = remember { mutableStateSetOf<String>().apply { reveal(route) } }
+    fun navigate(next: GalleryRoute) {
+        expanded.reveal(next)
+        route = next
+        isDrawerOpen = false
     }
+    val openToken: (Token) -> Unit = { token -> navigate(GalleryRoute.Component(token.pageId, token)) }
     NavigationShellTemplate(
         rail = rail,
         onRailChange = { rail = it },
@@ -39,19 +45,19 @@ fun GalleryApp(
         onDrawerOpenChange = { isDrawerOpen = it },
         sidebar = { compact ->
             GallerySidebar(
+                searchState = search,
                 rail = !compact && rail,
                 onExpand = { rail = false },
-                expandedSection = expandedSection,
-                onSectionChange = { expandedSection = it },
+                expanded = expanded,
+                onExpandedChange = { key, open -> if (open) expanded.add(key) else expanded.remove(key) },
                 selectedRoute = route,
-                onNavigate = { nextRoute ->
-                    route = nextRoute
-                    isDrawerOpen = false
-                },
+                onNavigate = ::navigate,
             )
         },
         topBar = { compact ->
+            val current = (route as? GalleryRoute.Component)?.let { GalleryCatalog.find(it.id) }
             GalleryTopBar(
+                localizedTitle = current?.toolbarTitle,
                 compact = compact,
                 rail = rail,
                 onMenuClick = {
@@ -66,25 +72,44 @@ fun GalleryApp(
     ) { compact ->
         PageTransition(route) { currentRoute ->
             when (currentRoute) {
-                GalleryRoute.Catalog -> CatalogScreen(
-                    compact = compact,
-                    onOpenComponent = { componentId ->
-                        route = GalleryRoute.Component(componentId)
-                    },
-                )
+                is GalleryRoute.Catalog -> CompositionLocalProvider(LocalOpenToken provides openToken) {
+                    CatalogScreen(
+                        section = currentRoute.section,
+                        group = currentRoute.group,
+                        onOpenGroup = { navigate(GalleryRoute.Catalog(it.section, it)) },
+                        compact = compact,
+                        onOpenComponent = { navigate(GalleryRoute.Component(it)) },
+                    )
+                }
                 is GalleryRoute.Component -> if (GalleryCatalog.find(currentRoute.id) == null) {
                     Column {
-                        Text(Label("Страница не найдена", "Page not found").text)
-                        AuroraButton(AuroraStrings.Home.text, { route = GalleryRoute.Catalog })
+                        Text(AuroraStrings.PageNotFound.text)
+                        AuroraButton(AuroraStrings.Home.text, { navigate(GalleryRoute.Catalog()) })
                     }
                 } else WorkbenchScreen(
                     component = GalleryCatalog.requireById(currentRoute.id),
+                    targetToken = currentRoute.token,
+                    onSearch = { keyword ->
+                        search.value = keyword
+                        rail = false
+                        if (compact) isDrawerOpen = true
+                    },
+                    onOpenToken = openToken,
                     compact = compact,
                     onOpenComponent = { componentId ->
-                        route = GalleryRoute.Component(componentId)
+                        navigate(GalleryRoute.Component(componentId))
                     },
                 )
             }
         }
     }
+}
+
+// Following a link reveals its ancestors without closing any other branch.
+private fun MutableSet<String>.reveal(route: GalleryRoute) {
+    val page = (route as? GalleryRoute.Component)?.let { GalleryCatalog.find(it.id) }?.page
+    val catalog = route as? GalleryRoute.Catalog
+    val section = page?.section ?: catalog?.section ?: return
+    add(section.name)
+    (page?.group ?: catalog?.group)?.path?.forEach { add(it.key) }
 }

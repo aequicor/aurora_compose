@@ -1,11 +1,11 @@
 package ru.aequicor.uikit.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.primitives.FieldCore
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.FieldBorder
+import ru.aequicor.uikit.tokens.FieldFocus
 
 @Composable
 fun AuroraPlainTextArea(
@@ -16,8 +16,11 @@ fun AuroraPlainTextArea(
     placeholder: String = "",
     errorText: String? = null,
     enabled: Boolean = true,
+    border: FieldBorder = Aurora.focus.plainBorder,
+    focusIndicator: FieldFocus = Aurora.focus.fieldFocus,
 ) {
-    FieldCore(value, onValueChange, label, modifier, placeholder, errorText, enabled, singleLine = false) { _, input ->
-        Box(Modifier.padding(vertical = Aurora.spacing.small)) { input() }
-    }
+    FieldCore(
+        value, onValueChange, label, modifier, placeholder, errorText, enabled,
+        singleLine = false, border = border, focusIndicator = focusIndicator,
+    )
 }

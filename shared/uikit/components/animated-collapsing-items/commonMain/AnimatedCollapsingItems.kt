@@ -1,11 +1,9 @@
 package ru.aequicor.uikit.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -16,17 +14,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.*
-import ru.aequicor.uikit.primitives.keyboardFocusRing
+import ru.aequicor.uikit.primitives.auroraClickable
+import ru.aequicor.uikit.primitives.auroraSelectable
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
@@ -46,20 +46,56 @@ fun <T : Any> AnimatedCollapsingItems(
     rail: Boolean = false,
     showCount: Boolean = false,
     reduceMotion: Boolean = false,
+    onGroupClick: (() -> Unit)? = null,
+    groupSelected: Boolean = false,
     itemKey: (T) -> Any = { it },
 ) {
     var internalOpen by remember { mutableStateOf(defaultExpanded) }
-    val open = (expanded ?: internalOpen) && !rail && items.isNotEmpty()
+    CollapsingBranch(
+        title = title, icon = icon, items = items, itemKey = itemKey, modifier = modifier,
+        expanded = expanded ?: internalOpen,
+        onExpandedChange = {
+            if (expanded == null) internalOpen = it
+            onExpandedChange(it)
+        },
+        active = groupSelected || (selectedItem != null && selectedItem in items),
+        rail = rail, count = if (showCount) items.size else null, reduceMotion = reduceMotion,
+        onGroupClick = onGroupClick, groupSelected = groupSelected,
+    ) { item, itemModifier, enabled ->
+        CollapsingItem(itemLabel(item), item == selectedItem, enabled, reduceMotion, itemModifier) { onSelect(item) }
+    }
+}
+
+/** The gallery can render another disclosure in the same animated slot as a leaf. */
+@Composable
+internal fun <T : Any> CollapsingBranch(
+    title: String,
+    icon: ImageVector?,
+    items: List<T>,
+    itemKey: (T) -> Any,
+    modifier: Modifier,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    active: Boolean,
+    count: Int?,
+    onGroupClick: (() -> Unit)?,
+    groupSelected: Boolean,
+    rail: Boolean = false,
+    reduceMotion: Boolean = false,
+    parentOpen: Boolean = true,
+    content: @Composable (T, Modifier, Boolean) -> Unit,
+) {
+    val enabled = parentOpen && items.isNotEmpty()
+    val open = expanded && !rail && items.isNotEmpty()
     val header = remember { FocusRequester() }
-    val enabled = items.isNotEmpty()
-    val active = selectedItem != null && selectedItem in items
+    val nested = icon == null
+    val separateToggle = onGroupClick != null && !rail && items.isNotEmpty()
     val colors = Aurora.colors
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val state = if (open) AuroraStrings.Expanded.text else AuroraStrings.Collapsed.text
     fun change(next: Boolean) {
         if (!enabled || open == next) return
-        if (expanded == null) internalOpen = next
         onExpandedChange(next)
     }
     Column(modifier.fillMaxWidth()) {
@@ -76,7 +112,6 @@ fun <T : Any> AnimatedCollapsingItems(
                     },
                 )
                 .focusRequester(header)
-                .keyboardFocusRing(Aurora.shapes.pill)
                 .onPreviewKeyEvent {
                     if (!enabled || it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (it.key) {
@@ -85,6 +120,7 @@ fun <T : Any> AnimatedCollapsingItems(
                             true
                         }
                         Key.DirectionLeft -> {
+                            if (nested && !open) return@onPreviewKeyEvent false
                             change(false)
                             true
                         }
@@ -93,42 +129,56 @@ fun <T : Any> AnimatedCollapsingItems(
                 }
                 .semantics {
                     stateDescription = state
+                    if (onGroupClick != null) selected = groupSelected
                     if (rail) contentDescription = title
                     if (enabled) {
                         if (open) collapse { change(false); true } else expand { change(true); true }
                     }
                 }
-                .clickable(interactions, indication = null, enabled = enabled, role = Role.Button) { change(!open) }
-                .padding(horizontal = 12.dp),
+                .auroraClickable(Aurora.shapes.pill, interactions, enabled = enabled, role = Role.Button) {
+                    if (onGroupClick != null) onGroupClick() else change(!open)
+                }
+                .padding(start = 12.dp, end = if (separateToggle) 4.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (active || open) colors.primary else colors.textSecondary
-            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            if (icon != null) Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = if (enabled) ink else colors.textTertiary, modifier = Modifier.size(17.dp))
             }
             Box(Modifier.weight(1f).sidebarLabel(rail, reduceMotion)
                 .then(if (rail) Modifier.clearAndSetSemantics {} else Modifier)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(10.dp))
-                    Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = Aurora.typography.label.copy(fontWeight = FontWeight.Medium), color = ink)
-                    if (showCount) {
-                        Text(items.size.toString(), Modifier.padding(horizontal = 6.dp),
+                    if (!nested) Spacer(Modifier.width(10.dp))
+                    Text(title, Modifier.weight(1f), maxLines = if (nested) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                        style = (if (nested) Aurora.typography.bodySmall else Aurora.typography.label)
+                            .copy(fontWeight = FontWeight.Medium), color = ink)
+                    if (count != null) {
+                        Text(count.toString(), Modifier.padding(horizontal = 6.dp),
                             style = Aurora.typography.caption, color = colors.textTertiary)
                     }
-                    Icon(AuroraIcons.ChevronRight, null, tint = ink,
-                        modifier = Modifier.size(16.dp).disclosureIndicator(open, reduceMotion))
+                    val toggle = if (separateToggle) {
+                        val action = if (open) AuroraStrings.CollapseGroup.text else AuroraStrings.ExpandGroup.text
+                        Modifier.size(32.dp)
+                            .semantics { contentDescription = action.replace("{title}", title) }
+                            .then(if (enabled) Modifier.hoverAction(Aurora.shapes.pill) { change(!open) } else Modifier)
+                    } else Modifier
+                    Box(toggle, contentAlignment = Alignment.Center) {
+                        Icon(AuroraIcons.ChevronRight, null, tint = ink,
+                            modifier = Modifier.size(16.dp).disclosureIndicator(open, reduceMotion))
+                    }
                 }
             }
         }
         CollapsingGroup(open, reduceMotion) {
             val motion = this
             Column(
-                Modifier.fillMaxWidth().padding(top = 4.dp, start = 20.dp)
+                Modifier.fillMaxWidth()
+                    .then(if (reduceMotion) Modifier else Modifier.smoothContentSize())
+                    .padding(top = 4.dp, start = if (nested) 12.dp else 20.dp)
                     .drawBehind { drawLine(colors.border, Offset.Zero, Offset(0f, size.height), 1.dp.toPx()) }
-                    .padding(start = 13.dp)
+                    .padding(start = if (nested) 5.dp else 13.dp)
                     .then(if (!open) Modifier.clearAndSetSemantics {} else Modifier)
-                    .onPreviewKeyEvent {
+                    .onKeyEvent {
                         if (open && it.type == KeyEventType.KeyDown &&
                             (it.key == Key.DirectionLeft || it.key == Key.Escape)) {
                             header.requestFocus()
@@ -140,14 +190,7 @@ fun <T : Any> AnimatedCollapsingItems(
             ) {
                 items.forEachIndexed { index, item ->
                     key(itemKey(item)) {
-                        CollapsingItem(
-                            label = itemLabel(item),
-                            selected = item == selectedItem,
-                            enabled = open,
-                            reduced = reduceMotion,
-                            modifier = motion.item(index, items.size),
-                            onClick = { onSelect(item) },
-                        )
+                        content(item, motion.item(index, items.size), open && enabled)
                     }
                 }
             }
@@ -156,7 +199,7 @@ fun <T : Any> AnimatedCollapsingItems(
 }
 
 @Composable
-private fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, reduced: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, reduced: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = Aurora.colors
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -167,8 +210,7 @@ private fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, r
             .hoverEffect(Aurora.shapes.pill, source,
                 if (selected) colors.navigationSelected else Color.Transparent,
                 if (selected) colors.navigationSelectedHover else colors.navigationHover)
-            .keyboardFocusRing(Aurora.shapes.pill)
-            .selectable(selected, source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .auroraSelectable(selected, Aurora.shapes.pill, source, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

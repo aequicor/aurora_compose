@@ -487,6 +487,7 @@ internal class MenuLevelState(
         val key = event.key
         return when {
             key == Key.Escape || key == Key.Tab -> {
+                if (key == Key.Escape) root.triggerFocus.hideIndicator()
                 root.setOpen(
                     next = false,
                     focus = MenuFocusTarget.First,
@@ -633,6 +634,7 @@ internal class DropdownMenuRootState(
     defaultOpen: Boolean,
     reduceMotion: Boolean,
     val scope: CoroutineScope,
+    val triggerFocus: FocusVisibility,
 ) {
     var controlledOpen by mutableStateOf(controlledOpen)
     var internalOpen by mutableStateOf(defaultOpen)
@@ -647,7 +649,6 @@ internal class DropdownMenuRootState(
         private set
     var suppressTriggerFocusRestore by mutableStateOf(false)
 
-    val triggerFocus = FocusVisibility()
     val triggerFocusRequester = FocusRequester()
     val triggerInteraction: androidx.compose.foundation.interaction.MutableInteractionSource =
         androidx.compose.foundation.interaction.MutableInteractionSource()

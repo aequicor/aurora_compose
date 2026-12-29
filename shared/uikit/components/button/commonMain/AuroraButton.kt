@@ -1,9 +1,9 @@
 package ru.aequicor.uikit.components
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -24,9 +24,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ru.aequicor.uikit.motion.Press
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.effects.hoverEffect
-import ru.aequicor.uikit.primitives.keyboardFocusRing
+import ru.aequicor.uikit.motion.Press
+import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
 
 enum class AuroraButtonStyle {
@@ -42,10 +43,10 @@ fun AuroraButton(
     modifier: Modifier = Modifier,
     style: AuroraButtonStyle = AuroraButtonStyle.Primary,
     leadingIcon: ImageVector? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val colors = Aurora.colors
     val shapes = Aurora.shapes
-    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = Press.Standard.scale(isPressed)
     val containerColor = when (style) {
@@ -76,15 +77,17 @@ fun AuroraButton(
                     Modifier
                 },
             )
-            .keyboardFocusRing(shapes.pill, if (style == AuroraButtonStyle.Primary) colors.primaryContainer else colors.primary)
-            .clickable(
+            .auroraClickable(
+                shape = shapes.pill,
                 role = Role.Button,
                 interactionSource = interactionSource,
-                indication = null,
+                onPrimary = style == AuroraButtonStyle.Primary,
                 onClick = onClick,
             )
             .height(36.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .smoothContentSize(),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingIcon?.let {

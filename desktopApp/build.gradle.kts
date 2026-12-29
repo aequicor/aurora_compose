@@ -14,6 +14,7 @@ dependencies {
 
     implementation(libs.compose.uiToolingPreview)
 
+    testImplementation(libs.jna)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.compose.uiTest)
     testImplementation(compose.desktop.currentOs)

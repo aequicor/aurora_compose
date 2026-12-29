@@ -111,6 +111,6 @@ class KitHoverTest {
         checkFade(onNodeWithText("Без фона"), "dark-stage-ghost")
         runOnUiThread { entry.value = GalleryCatalog.requireById("icon-button") }
         waitForIdle()
-        checkFade(onNodeWithContentDescription("В избранное"), "dark-stage-icon")
+        checkFade(onNode(hasContentDescription("В избранное") and hasAnyAncestor(hasTestTag("live-preview"))), "dark-stage-icon")
     }
 }

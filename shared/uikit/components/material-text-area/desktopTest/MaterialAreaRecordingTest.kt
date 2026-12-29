@@ -16,6 +16,6 @@ class MaterialAreaRecordingTest {
         content = { AuroraMaterialTextArea("", {}, "Aurora", Modifier.padding(16.dp)) },
         measure = { mapOf("y" to onNodeWithText("Aurora", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top) },
     ) { frame ->
-        if (frame == 1) onNode(hasSetTextAction()).requestFocus()
+        if (frame == 1) onNode(hasSetTextAction()).performMouseInput { click() }
     }
 }

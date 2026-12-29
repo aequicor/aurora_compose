@@ -8,16 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
@@ -27,13 +26,12 @@ fun CatalogTemplate(
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
     compact: Boolean = false,
-    content: LazyGridScope.() -> Unit,
+    content: LazyListScope.() -> Unit,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
     val typography = Aurora.typography
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 300.dp),
+    LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = if (compact) spacing.large else spacing.screenPadding,
@@ -41,11 +39,10 @@ fun CatalogTemplate(
             top = spacing.large,
             bottom = spacing.extraExtraLarge,
         ),
-        horizontalArrangement = Arrangement.spacedBy(spacing.large),
         verticalArrangement = Arrangement.spacedBy(spacing.large),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.padding(bottom = spacing.medium)) {
+        item {
+            Column(Modifier.padding(bottom = spacing.medium).smoothContentSize()) {
                 Text(
                     text = title,
                     style = typography.display,

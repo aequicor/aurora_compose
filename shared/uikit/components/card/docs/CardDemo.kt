@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.gallery.demos
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,20 +19,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.AuroraBadge
 import ru.aequicor.uikit.components.AuroraCard
-import ru.aequicor.uikit.gallery.Label
-import ru.aequicor.uikit.motion.FadeDetails
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.motion.FadeDetails
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
-fun CardDemo(modifier: Modifier = Modifier, initiallyExpanded: Boolean = false) {
+fun CardDemo(
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
+    previewExpanded: Boolean? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    title: String = "AuroraCard",
+    padding: Int? = null,
+    clickable: Boolean = true,
+    compact: Boolean = false,
+) {
     val colors = Aurora.colors
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    var open by remember { mutableStateOf(initiallyExpanded) }
+    val expanded = previewExpanded ?: open
+    val toggle = { if (onExpandedChange == null) open = !open else onExpandedChange(!expanded) }
     AuroraCard(
-        onClick = { expanded = !expanded },
+        onClick = if (clickable) toggle else null,
+        interactionSource = interactionSource,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(Aurora.spacing.large),
+        contentPadding = PaddingValues(padding?.dp ?: if (compact) Aurora.spacing.medium else Aurora.spacing.large),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -50,12 +63,12 @@ fun CardDemo(modifier: Modifier = Modifier, initiallyExpanded: Boolean = false) 
             Spacer(Modifier.width(Aurora.spacing.medium))
             Column {
                 Text(
-                    text = "AuroraCard",
+                    text = title,
                     style = Aurora.typography.titleSmall,
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = if (expanded) Label("Свернуть", "Collapse").text else Label("Раскрыть", "Expand").text,
+                    text = if (expanded) AuroraStrings.Collapse.text else AuroraStrings.Expand.text,
                     style = Aurora.typography.caption,
                     color = colors.textTertiary,
                 )
@@ -65,13 +78,14 @@ fun CardDemo(modifier: Modifier = Modifier, initiallyExpanded: Boolean = false) 
             Column {
                 Spacer(Modifier.height(Aurora.spacing.medium))
                 Text(
-                    text = AuroraStrings.CardBody.text,
+                    text = if (compact) AuroraStrings.CardSubtitle.text else AuroraStrings.CardBody.text,
                     style = Aurora.typography.bodySmall,
                     color = colors.textSecondary,
                 )
                 Spacer(Modifier.height(Aurora.spacing.medium))
                 AuroraBadge(
                     text = AuroraStrings.Stable.text,
+                    modifier = badgeWidth(AuroraStrings.Stable),
                     containerColor = colors.success.copy(alpha = 0.15f),
                     contentColor = colors.success,
                 )

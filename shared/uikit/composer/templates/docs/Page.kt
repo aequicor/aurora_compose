@@ -6,10 +6,11 @@ import ru.aequicor.uikit.gallery.demos.TemplatesDemo
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
-    thumbnail = { TemplatesDemo() },
     section = GallerySection.Composer,
-    title = label(AuroraStrings.Templates),
-    description = label(AuroraStrings.TemplatesDescription),
+    title = AuroraStrings.Templates,
+    keywords = "CatalogTemplate DetailTemplate NavigationShellTemplate",
+    searchAliases = AuroraStrings.TemplatesKeywords,
+    description = AuroraStrings.TemplatesDescription,
     content = { TemplatesDemo() },
     snippet = { snippet },
 )
@@ -19,14 +20,10 @@ private val snippet: String @Composable get() = """
             title = "${AuroraStrings.CatalogTitle.text}",
             description = "${AuroraStrings.PickCard.text}",
         ) {
-            items(components) { component ->
-                ComponentCard(component = component, onClick = { })
-            }
+            item { CatalogCards(components, onOpenComponent) }
         }
 
         DetailTemplate(
-            title = component.title,
-            description = component.description,
             tabs = listOf("${AuroraStrings.PreviewTab.text}", "${AuroraStrings.CodeTab.text}"),
             selectedTabIndex = selectedTab,
             onTabSelected = { selectedTab = it },

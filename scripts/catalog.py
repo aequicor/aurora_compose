@@ -4,6 +4,7 @@ import argparse
 import re
 import sys
 import struct
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,13 +25,26 @@ def scaffold(root, group, slug):
     if any(p.name == slug for p in entries(root)):
         raise ValueError(f"{slug}: already exists. Compare behavior and ask before modifying.")
     template = (ROOT / "skills/catalog-component/templates/Page.kt.in").read_text()
+    prefix = "".join(word.capitalize() for word in slug.split("-"))
     page = template.replace("__PACKAGE__", slug.replace("-", "_")).replace(
-        "__SECTION__", GROUPS[group]).replace("__TITLE__", slug.replace("-", " ").title())
+        "__SECTION__", GROUPS[group]).replace("__PREFIX__", prefix)
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    added_at = f'    addedAt = kotlin.time.Instant.parse("{timestamp}"),\n' if group == "components" else ""
+    page = page.replace("__ADDED_AT__\n", added_at)
+    snippet = '' if group == "components" else '    snippet = { "TODO_USAGE" },\n'
+    page = page.replace("__STATIC_SNIPPET__\n", snippet)
     dest = root / group / slug
     dest.mkdir(parents=True, exist_ok=False)
     for directory in ("docs", "commonMain", "desktopTest"):
         (dest / directory).mkdir()
     (dest / "docs/Page.kt").write_text(page)
+    strings = dest / "strings"
+    strings.mkdir()
+    keys = re.findall(r"AuroraStrings\.(__PREFIX__\w+)", template)
+    for bundle in (ROOT / "shared/src/commonMain/strings").glob("*.properties"):
+        (strings / bundle.name).write_text("".join(
+            f"{key.replace('__PREFIX__', prefix)}=TODO_{bundle.stem.upper()}\n" for key in keys
+        ))
     return dest
 
 
@@ -42,15 +56,35 @@ CLICK_BORDER = re.compile(
     r"|\.border\s*\([^()]*\bif\s*\([^()]*\b(?:isPressed|pressed|active|selected|isSelected|focused|isFocused)\b",
     re.IGNORECASE,
 )
+EDITOR = ROOT / "shared/src/commonMain/kotlin/ru/aequicor/uikit/primitives/AuroraTextInput.kt"
+RAW_EDITOR = re.compile(
+    r"\b(?:BasicTextField|OutlinedTextField|TextField)\s*\("
+    r"|^\s*import\s+androidx\.compose\.(?:foundation\.text\.BasicTextField|material3?\.(?:Outlined)?TextField)\b",
+    re.M,
+)
+SYSTEM_BYPASSES = (
+    (r"\bindication\s*=\s*null\b", "inherit LocalIndication or use auroraClickable / auroraSelectable"),
+    (r"\bMaterialTheme\s*\.\s*(?:colorScheme|colors|typography|shapes)\b", "use the matching Aurora token"),
+    (r"\bColor\s*\(\s*0[xX][0-9a-fA-F_]{6,}", "move literal palette colors to Aurora.colors"),
+    (r"\bLocalIndication\s+provides\b", "keep the inherited AuroraTheme indication"),
+)
+
+
+def kotlin_code(source):
+    # Documentation snippets, string literals and comments are not runtime calls.
+    return re.sub(r'""".*?"""|"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', ' ', source, flags=re.S)
 
 
 def check_focus_rules(root):
     for path in root.rglob("*.kt"):
         if any(p.endswith("Test") for p in path.parts):
             continue
-        match = CLICK_BORDER.search(path.read_text())
-        if match:
-            yield f"{path}: click/selection border. Use keyboardFocusRing for keyboard navigation."
+        source = path.read_text()
+        code = kotlin_code(source)
+        if CLICK_BORDER.search(code):
+            yield f"{path}: click/selection border. Inherit keyboard focus from AuroraTheme."
+        if path != EDITOR and RAW_EDITOR.search(code):
+            yield f"{path}: use an Aurora field or AuroraTextInput to inherit the system input policy."
 
 
 def validate(root):
@@ -70,11 +104,18 @@ def validate(root):
         source = page.read_text()
         if "TODO_" in source or f"package ru.aequicor.uikit.pages.{slug.replace('-', '_')}\n" not in source:
             errors.append(f"{slug}: unfinished page or wrong package")
+        if group == "components" and not re.search(r"\baddedAt\s*=", source):
+            errors.append(f"{slug}: missing addedAt in docs/Page.kt")
         if group in ("components", "effects") and not list((folder / "commonMain").rglob("*.kt")):
             errors.append(f"{slug}: no implementation")
         for target in PLATFORMS:
             for file in (folder / target).rglob("*.kt"):
-                text = file.read_text()
+                text = kotlin_code(file.read_text())
+                if group in ("components", "composer"):
+                    for pattern, remedy in SYSTEM_BYPASSES:
+                        match = re.search(pattern, text)
+                        if match:
+                            errors.append(f"{file}: {match.group().strip()} — {remedy}")
                 if re.search(r"^import ru\.aequicor\.uikit\.(gallery|pages)\.", text, re.M):
                     errors.append(f"{file}: runtime depends on gallery")
                 if group != "motion" and re.search(r"androidx\.compose\.animation\.|\b(?:tween|spring|Animatable|animate\w*AsState)\s*\(", text):

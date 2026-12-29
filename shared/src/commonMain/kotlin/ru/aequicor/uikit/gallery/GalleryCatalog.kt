@@ -1,32 +1,33 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.runtime.Composable
+import ru.aequicor.uikit.primitives.SearchIndex
+import ru.aequicor.uikit.primitives.SearchTerms
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.GalleryLanguage
-import ru.aequicor.uikit.tokens.LocalGalleryLanguage
 
 typealias ComponentId = String
 
-data class Label(val ru: String, val en: String = ru) {
-    val text: String @Composable get() = if (LocalGalleryLanguage.current == GalleryLanguage.Russian) ru else en
-    init { require(ru.isNotBlank() && en.isNotBlank()) }
-}
+typealias Label = ru.aequicor.uikit.tokens.LocalizedString
 
-internal fun label(key: AuroraStrings) = Label(key.ru, key.en)
-
-enum class GallerySection(val nameLabel: Label) {
-    Design(Label("Дизайн-система", "Design System")),
-    Motion(Label("Анимации", "Motion")),
-    Effects(Label("Эффекты", "Effects")),
-    Components(Label("Компоненты", "Components")),
-    Icons(Label("Иконки", "Icons")),
-    Illustration(Label("Иллюстрации", "Illustration")),
-    Composer(Label("Композиции", "Composer"));
+enum class GallerySection(val nameLabel: Label, val searchAliases: Label) {
+    Design(AuroraStrings.DesignSystem, AuroraStrings.DesignSectionKeywords),
+    Components(AuroraStrings.Components, AuroraStrings.ComponentsSectionKeywords),
+    Composer(AuroraStrings.Composer, AuroraStrings.ComposerSectionKeywords),
+    Icons(AuroraStrings.Icons, AuroraStrings.IconsSectionKeywords),
+    Illustration(AuroraStrings.Illustration, AuroraStrings.IllustrationSectionKeywords),
+    Motion(AuroraStrings.MotionSection, AuroraStrings.MotionSectionKeywords),
+    Effects(AuroraStrings.Effects, AuroraStrings.EffectsSectionKeywords);
 
     val title: String @Composable get() = nameLabel.text
 }
 
-enum class Stage { Component, Input, Popup, Chat, Grid, Screen }
+internal val GallerySection.alphabetical: Boolean
+    get() = this == GallerySection.Components || this == GallerySection.Composer
+
+internal expect fun titleComparator(languageCode: String): Comparator<String>
+
+enum class Stage { Component, Input, Popup, Chat, Grid, Screen, Guide }
 
 enum class Token(val path: String) {
     Primary("colors.primary"), Surface("colors.surface"), Inset("colors.surfaceInset"),
@@ -34,7 +35,10 @@ enum class Token(val path: String) {
     FocusRing("depth.focusRing"), Border("colors.border"), Pill("shapes.pill"), Small("shapes.small"), Medium("shapes.medium"), Large("shapes.large"),
     Body("typography.body"), Caption("typography.caption"), LabelText("typography.label"),
     Gap("spacing.small"), Padding("spacing.large"), Fast("motion.fast"), Slow("motion.slow"),
-    Spring("motion.gentleSpring"), Menu("motion.menu"),
+    Spring("motion.gentleSpring"), Menu("motion.menu");
+
+    val pageId: ComponentId
+        get() = if (this == FocusRing) "elevation" else path.substringBefore('.')
 }
 
 data class MotionProfile(
@@ -44,49 +48,106 @@ data class MotionProfile(
     val usage: String,
 )
 
+data class ApiParameter(
+    val signature: String,
+    val description: AuroraStrings,
+    val inOverview: Boolean = true,
+) {
+    val name = signature.substringBefore(':').trim()
+    val type = signature.substringAfter(": ", "").substringBefore(" = ")
+    val defaultValue = signature.substringAfter(" = ", "").ifEmpty { null }
+
+    init { require(signature.isNotBlank()) }
+}
+
+data class ApiOverload(val name: String, val parameters: List<ApiParameter>) {
+    init { require(name.isNotBlank() && parameters.isNotEmpty()) }
+}
+
+data class ComponentSizing(
+    val width: Label,
+    val height: Label,
+    val padding: Label,
+    val margin: Label = AuroraStrings.NoOuterMargin,
+)
+
+class UsageExample internal constructor(
+    val preview: @Composable () -> Unit,
+    internal val code: @Composable (UsageValues) -> String,
+)
+
+data class UsageTopic(
+    val title: Label,
+    val body: Label,
+    val example: UsageExample,
+)
+
 data class Specification(
     val anatomy: Label,
     val variants: Label,
     val states: Label,
     val behavior: Label,
     val accessibility: Label,
-    val api: String,
+    val api: List<ApiParameter>,
     val tokens: List<Token>,
     val input: Label? = null,
     val keyboard: Label? = null,
     val placement: Label? = null,
     val motion: MotionProfile? = null,
-)
+    val overloads: List<ApiOverload> = emptyList(),
+    val parts: List<ApiOverload> = emptyList(),
+    val sizing: ComponentSizing? = null,
+    val usage: List<UsageTopic> = emptyList(),
+) {
+    val overviewProperties = api.filter { it.inOverview }
+}
 
 data class Page(
     val section: GallerySection,
     val title: Label,
     val description: Label,
     val content: @Composable () -> Unit,
-    val snippet: @Composable () -> String,
-    val thumbnail: (@Composable () -> Unit)? = null,
+    val snippet: (@Composable () -> String)? = null,
+    val preview: @Composable () -> Unit = content,
     val stage: Stage = Stage.Component,
     val setup: Boolean = false,
     val spec: Specification? = null,
+    val codeName: String? = null,
     val keywords: String = "",
+    val searchAliases: Label,
     val related: List<String> = emptyList(),
     val order: Int = 0,
+    val addedAt: kotlin.time.Instant? = null,
+    val group: GalleryGroup? = null,
+    /** Optional expanded sample used only to measure the space reserved in a group. */
+    val expandedPreview: (@Composable () -> Unit)? = null,
 ) {
     fun register(id: String) = ComponentSpec(id, this)
 }
 
 class ComponentSpec(val id: ComponentId, val page: Page, val motionSource: ComponentSpec? = null) {
     val section get() = page.section
+    val toolbarTitle: Label = if (section == GallerySection.Components && page.codeName != null) {
+        val name = page.codeName.removePrefix("Aurora")
+        Label { language ->
+            val title = page.title.resolve(language)
+            val identifier = if (title == name) page.codeName else name
+            "$title | $identifier"
+        }
+    } else page.title
     val title: String @Composable get() = page.title.text
     val description: String @Composable get() = page.description.text
     val content = page.content
-    val snippet = page.snippet
+    val snippet get() = requireNotNull(page.snippet) { "Component examples generate code in StatePreview" }
 
-    fun matches(query: String): Boolean {
-        val terms = listOf(id, page.title.ru, page.title.en, page.keywords,
-            section.nameLabel.ru, section.nameLabel.en).joinToString(" ").replace('-', ' ')
-        return query.trim().split(' ', '-').all { terms.contains(it, ignoreCase = true) }
-    }
+    fun matches(query: String, language: GalleryLanguage = GalleryLanguage.Default): Boolean =
+        if (GalleryCatalog.find(id) === this) this in GalleryCatalog.search(query, language)
+        else searchTerms(language).matches(query)
+
+    internal fun searchTerms(language: GalleryLanguage) = SearchTerms(
+        language, "$id ${page.codeName.orEmpty()} ${page.keywords}", page.title, page.searchAliases, section.nameLabel, section.searchAliases,
+        *page.group?.path.orEmpty().map { it.title }.toTypedArray(),
+    )
 }
 
 // A motion article is a view of a page. Its examples, measurements and recordings stay
@@ -97,11 +158,11 @@ internal fun ComponentSpec.motionArticle(): ComponentSpec? {
     val event = profile.title
     return ComponentSpec("motion-$id", page.copy(
         section = GallerySection.Motion,
-        title = Label("${page.title.ru} · ${event.ru}", "${page.title.en} · ${event.en}"),
-        keywords = "$id ${profile.scenarios.joinToString(" ")} анимация",
+        group = null,
+        title = Label { language -> "${page.title.resolve(language)} · ${event.resolve(language)}" },
+        keywords = "${page.keywords} ${profile.scenarios.joinToString(" ")}",
         description = profile.description,
         snippet = { profile.usage },
-        thumbnail = { MiniLabel(event.text, ru.aequicor.uikit.icons.AuroraIcons.Play) },
         related = listOf(id),
         setup = false,
         spec = null,
@@ -115,22 +176,55 @@ object GalleryCatalog {
         .also(::validateCatalog)
 
     private val index = components.associateBy { it.id }
+    // Keep registration order intact for authored sections and startup. Sort by the visible title.
+    private val displayOrders = GalleryLanguage.entries.associateWith { language ->
+        lazy {
+            val byTitle = compareBy<ComponentSpec, String>(titleComparator(language.code)) {
+                it.page.title.resolve(language)
+            }.thenBy { it.id }
+            components.groupBy { it.section }.flatMap { (section, pages) ->
+                if (section.alphabetical) pages.sortedWith(byTitle) else pages
+            }
+        }
+    }
+
+    internal fun displayOrder(language: GalleryLanguage) = displayOrders.getValue(language).value
+
+    private val searches = GalleryLanguage.entries.associateWith { language ->
+        lazy { SearchIndex(components, language, ComponentSpec::searchTerms) }
+    }
+
+    fun search(query: String, language: GalleryLanguage = GalleryLanguage.Default) =
+        if (query.isBlank()) components else searches.getValue(language).value.search(query)
+
     fun find(id: ComponentId) = index[id]
     fun requireById(id: ComponentId) = index.getValue(id)
     fun indexOf(id: ComponentId) = components.indexOfFirst { it.id == id }
+    fun byGroup(group: GalleryGroup) = components.filter { group in it.page.group?.path.orEmpty() }
     fun bySection(section: GallerySection) = components.filter { it.section == section }
 }
 
 internal fun validateCatalog(entries: List<ComponentSpec>) {
     val ids = entries.map { it.id }.toSet()
     require(ids.size == entries.size) { "Duplicate page ID" }
+    val groups = mutableMapOf<String, GalleryGroup>()
     for (entry in entries) {
         val id = entry.id
         val page = entry.page
+        for (group in page.group?.path.orEmpty()) {
+            require(group.section == page.section) { "$id: wrong section for ${group.key}" }
+            require(groups.getOrPut(group.key) { group } === group) { "$id: conflicting group ${group.key}" }
+        }
+        if (page.section == GallerySection.Components) {
+            requireNotNull(page.addedAt) { "$id: missing addedAt" }
+            require(!page.codeName.isNullOrBlank()) { "$id: missing public component name" }
+        } else {
+            requireNotNull(page.snippet) { "$id: missing usage example" }
+        }
         require(ids.containsAll(page.related)) { "$id: unknown related page ${page.related - ids}" }
         if (page.section == GallerySection.Components || page.section == GallerySection.Effects) requireNotNull(page.spec) { "$id: missing specification" }
         page.spec?.let { spec ->
-            require(spec.api.isNotBlank() && spec.tokens.isNotEmpty()) { "$id: API and tokens required" }
+            require(spec.api.isNotEmpty() && spec.tokens.isNotEmpty()) { "$id: API and tokens required" }
             if (page.stage == Stage.Input) require(spec.input != null && spec.keyboard != null) { "$id: text input behavior" }
             if (page.stage == Stage.Popup) require(spec.keyboard != null && spec.placement != null) { "$id: popup behavior" }
             spec.motion?.let { profile ->

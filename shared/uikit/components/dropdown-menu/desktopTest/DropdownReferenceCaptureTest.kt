@@ -11,6 +11,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -39,6 +40,10 @@ class DropdownReferenceCaptureTest {
         onNodeWithContentDescription("Light theme").performClick()
         onNodeWithText("Components").performClick()
         onAllNodesWithText("Dropdown Menu").onFirst().performScrollTo().performClick()
+        if (System.getenv("AURORA_BORDERLESS") == "1") {
+            onNodeWithTag("preview-state").performClick()
+            onNodeWithText("Borderless").performClick()
+        }
         val trigger = onNodeWithText("Options")
         trigger.performMouseInput {
             click(center)
@@ -52,6 +57,10 @@ class DropdownReferenceCaptureTest {
                 .encodeToData(EncodedImageFormat.PNG) ?: error("PNG encoding failed")
             File(output, "pass-$pass-$state.png").writeBytes(data.bytes)
 
+            val bounds = trigger.fetchSemanticsNode().boundsInRoot
+            File(output, "pass-$pass-$state-bounds.tsv").writeText(
+                listOf(bounds.left, bounds.top, bounds.right, bounds.bottom).joinToString("\t"),
+            )
             val labels = listOf(
                 "Options", "My account", "Profile", "⇧⌘P", "Billing", "⌘B",
                 "Settings", "⌘,", "Share", "View", "Status bar", "Compact rows",

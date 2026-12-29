@@ -26,6 +26,14 @@ fun auroraLightColors(): AuroraColors = AuroraColors(
     navigationSelectedHover = Color(0xFFE9E4EF),
     chatBackdrop = Color(0xFFEDF1EB),
     menuSurface = Color(0xFFFEFDFC),
+    fieldText = Color(0xFF192833),
+    fieldLabel = Color(0xFF536574),
+    fieldHint = Color(0xFF607281),
+    fieldFill = Color(0xFFF1F5F8),
+    fieldBorder = Color(0xFF81909C),
+    fieldDivider = Color(0xFFDCE3E8),
+    fieldAccent = Color(0xFF2355C4),
+    fieldChip = Color(0xFFEAF1FD),
 )
 
 /** Dark adaptation using Heartbeat-v2 HbColorPalettes.Dark and HbReferenceColors. */

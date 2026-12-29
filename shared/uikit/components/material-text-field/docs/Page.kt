@@ -1,15 +1,24 @@
 package ru.aequicor.uikit.pages.material_text_field
 
 import ru.aequicor.uikit.components.AuroraMaterialTextField
-import ru.aequicor.uikit.gallery.Label
+import ru.aequicor.uikit.gallery.FieldStyle
+import ru.aequicor.uikit.gallery.UsageExamples
+import ru.aequicor.uikit.gallery.UsageTopic
 import ru.aequicor.uikit.gallery.fieldPage
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = fieldPage(
-    title = Label("Поле Material", "Material Text Field"),
+    addedAt = kotlin.time.Instant.parse("2026-12-28T16:31:22.031332Z"),
+    title = AuroraStrings.MaterialField,
+    style = FieldStyle.Material,
     name = "AuroraMaterialTextField",
-    description = Label("Поле с заливкой, плавающей подписью и индикатором Material.", "Filled Material input with a floating label and an active indicator."),
+    description = AuroraStrings.MaterialDescription,
     multiline = false,
     motion = ru.aequicor.uikit.pages.motion.floatingLabel,
+    usage = listOf(
+        UsageTopic(AuroraStrings.MaterialLabelTitle, AuroraStrings.MaterialLabelGuide, UsageExamples.MaterialLabelExample),
+        UsageTopic(AuroraStrings.RequiredGuideTitle, AuroraStrings.RequiredGuideBody, UsageExamples.MaterialTextFieldRequiredGuideExample),
+    ),
     field = { value, change, label, modifier, hint, error, enabled ->
         AuroraMaterialTextField(value, change, label, modifier, hint, error, enabled)
     },

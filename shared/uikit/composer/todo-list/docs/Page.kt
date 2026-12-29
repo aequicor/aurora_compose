@@ -1,26 +1,51 @@
 package ru.aequicor.uikit.pages.todo_list
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import ru.aequicor.uikit.components.todo.*
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.TodoListDemo
 import ru.aequicor.uikit.pages.motion.completion
 import ru.aequicor.uikit.tokens.AuroraStrings
 
+@Composable
+private fun TodoPreview() {
+    TodoList(
+        title = AuroraStrings.TodoList.text,
+        items = listOf(
+            TodoItem("verify", AuroraStrings.Verify.text, TodoStatus.Completed),
+            TodoItem("deploy", AuroraStrings.Deploy.text),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 internal val page = Page(
+    preview = { TodoPreview() },
+    expandedPreview = { TodoPreview() },
     spec = Specification(
-        anatomy = Label("Заголовок, счётчик и строки задач.", "Header, counter and task rows."),
-        variants = Label("Открытый и свёрнутый список.", "Expanded and collapsed."),
-        states = Label("Ожидание, выполнение, завершение и отмена.", "Pending, in progress, completed and cancelled."),
-        behavior = Label("Нажмите на заголовок, чтобы свернуть список. Повтор запускает пример заново.", "Press the header to collapse. Replay restarts the example."),
-        accessibility = Label("Состояние задачи различимо по символу и подписи.", "Symbols and labels convey task state."),
+        anatomy = AuroraStrings.TodoAnatomy,
+        variants = AuroraStrings.TodoVariants,
+        states = AuroraStrings.TodoStates,
+        behavior = AuroraStrings.TodoBehavior,
+        accessibility = AuroraStrings.TodoAccessibility,
         motion = completion,
-        api = "title: String · items: List<TodoItem> · initiallyOpen: Boolean · collapseOnComplete: Boolean · maxHeight: Dp",
+        api = listOf(
+            ApiParameter("title: String", AuroraStrings.ApiTodoTitle),
+            ApiParameter("items: List<TodoItem>", AuroraStrings.ApiTodoItems),
+            ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+            ApiParameter("initiallyOpen: Boolean = true", AuroraStrings.ApiInitiallyOpen),
+            ApiParameter("collapseOnComplete: Boolean = true", AuroraStrings.ApiCollapseOnComplete),
+            ApiParameter("maxHeight: Dp = 248.dp", AuroraStrings.ApiTodoMaxHeight),
+        ),
         tokens = listOf(Token.Surface, Token.Border, Token.Large, Token.Slow),
     ),
-    thumbnail = { MiniPanel(tasks = true) },
     section = GallerySection.Composer,
-    title = label(AuroraStrings.TodoList),
-    description = label(AuroraStrings.TodoListDescription),
+    title = AuroraStrings.TodoList,
+    keywords = "TodoList TodoItem TodoStatus",
+    searchAliases = AuroraStrings.TodoKeywords,
+    description = AuroraStrings.TodoListDescription,
     content = { TodoListDemo() },
     snippet = { snippet },
     stage = Stage.Chat,

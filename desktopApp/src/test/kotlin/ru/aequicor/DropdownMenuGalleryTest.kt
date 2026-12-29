@@ -11,8 +11,12 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -71,7 +75,7 @@ class DropdownMenuGalleryTest {
             }
         }
         waitForIdle()
-        onNodeWithText("Выпадающее меню").assertExists()
+        onNodeWithTag("menu-trigger").assertTextEquals("Параметры").assertExists()
         val bg = onNodeWithTag("gallery-bg")
         val bgBounds = bg.fetchSemanticsNode().boundsInRoot
 
@@ -80,10 +84,10 @@ class DropdownMenuGalleryTest {
             waitForIdle()
             val name = mode.name.lowercase()
             save(captureToImage(), "gallery-$name-closed.png")
-            val anchor = onNodeWithText("Параметры")
+            val anchor = onNodeWithTag("menu-trigger").assertTextEquals("Параметры")
             anchor.performMouseInput { click(center) }
             waitForIdle()
-            onNodeWithText("Мой аккаунт").assertExists()
+            onNode(hasText("Мой аккаунт") and hasAnyAncestor(isPopup())).assertExists()
             onNodeWithText("Выйти").assertExists()
             save(captureToImage(), "gallery-$name-open.png")
             bg.performMouseInput {
@@ -91,7 +95,7 @@ class DropdownMenuGalleryTest {
             }
             waitForIdle()
             assertTrue(
-                onAllNodesWithText("Мой аккаунт").fetchSemanticsNodes().isEmpty(),
+                onAllNodes(hasText("Мой аккаунт") and hasAnyAncestor(isPopup())).fetchSemanticsNodes().isEmpty(),
                 "outside press closes menu in ${mode.name}",
             )
         }
@@ -107,13 +111,14 @@ class DropdownMenuGalleryTest {
         onNodeWithText("Components").performClick()
         onAllNodesWithText("Dropdown Menu").onFirst().performScrollTo().performClick()
         waitForIdle()
-        onNodeWithText("Options").assertExists()
-        onNodeWithText("Menus with a gliding highlight, submenus and full keyboard control.").assertExists()
+        onNodeWithTag("menu-trigger").assertTextEquals("Options").assertExists()
+        onNodeWithTag("toolbar-title").assertTextEquals("Dropdown Menu | DropdownMenu")
+        onNodeWithText(GalleryCatalog.requireById("dropdown-menu").page.description.en).assertExists()
         save(captureToImage(), "gallery-app-dropdown-closed.png")
 
-        onNodeWithText("Options").performClick()
+        onNodeWithTag("menu-trigger").assertTextEquals("Options").performClick()
         waitForIdle()
-        onNodeWithText("My account").assertExists()
+        onNode(hasText("My account") and hasAnyAncestor(isPopup())).assertExists()
         save(captureToImage(), "gallery-app-dropdown-open.png")
     }
 
@@ -126,16 +131,16 @@ class DropdownMenuGalleryTest {
         onNodeWithText("Components").performClick()
         onAllNodesWithText("Dropdown Menu").onFirst().performScrollTo().performClick()
         waitForIdle()
-        onNodeWithText("Options").assertExists()
+        onNodeWithTag("menu-trigger").assertTextEquals("Options").assertExists()
         save(captureToImage(), "gallery-wide-dropdown-closed.png")
         onNodeWithText("Code").performClick()
         waitForIdle()
         save(captureToImage(), "gallery-wide-code.png")
-        onNodeWithText("Preview").performClick()
+        onNodeWithText("Properties").performClick()
         waitForIdle()
-        onNodeWithText("Options").performClick()
+        onNodeWithTag("menu-trigger").assertTextEquals("Options").performClick()
         waitForIdle()
-        onNodeWithText("My account").assertExists()
+        onNode(hasText("My account") and hasAnyAncestor(isPopup())).assertExists()
         save(captureToImage(), "gallery-wide-dropdown-open.png")
     }
 

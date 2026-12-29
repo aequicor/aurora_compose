@@ -4,20 +4,20 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
-import ru.aequicor.uikit.theme.Aurora
+import androidx.compose.ui.unit.Dp
 
 private val TailwindEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 @Composable
-internal fun triggerTransition(isOpen: Boolean, isHovered: Boolean, disabled: Boolean): Pair<Color, Float> {
-    val colors = Aurora.colors
-    val triggerSurface = colors.surfaceContainer
+internal fun triggerInset(target: Dp): Dp {
+    val inset by animateDpAsState(target, tween(150, easing = TailwindEase), label = "dropdownTriggerInset")
+    return inset
+}
+
+@Composable
+internal fun triggerTransition(isOpen: Boolean, surface: Color): Pair<Color, Float> {
     val containerColor by animateColorAsState(
-        targetValue = if (isHovered && !disabled) {
-            triggerSurface.copy(alpha = 0.6f)
-        } else {
-            triggerSurface
-        },
+        targetValue = surface,
         animationSpec = tween(durationMillis = 150, easing = TailwindEase),
         label = "dropdownTriggerBackground",
     )
@@ -27,5 +27,6 @@ internal fun triggerTransition(isOpen: Boolean, isHovered: Boolean, disabled: Bo
         label = "dropdownTriggerChevron",
     )
 
-    return containerColor to chevronRotation
+    val frame = LocalMotionFrame.current
+    return containerColor to if (frame == null) chevronRotation else (frame.properties["alpha"] ?: 1f) * 180f
 }

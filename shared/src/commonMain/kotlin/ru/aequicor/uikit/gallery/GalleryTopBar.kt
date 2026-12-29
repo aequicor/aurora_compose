@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,15 +19,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.AuroraCompactButton
 import ru.aequicor.uikit.components.AuroraIconButton
+import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.ThemeMode
@@ -42,40 +48,61 @@ fun GalleryTopBar(
     onLanguageChange: (GalleryLanguage) -> Unit,
     modifier: Modifier = Modifier,
     rail: Boolean = false,
+    title: String? = null,
+    localizedTitle: Label? = null,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(spacing.headerHeight)
-            .background(colors.background)
+    BoxWithConstraints(
+        modifier.fillMaxWidth().background(colors.background)
             .padding(horizontal = if (compact) spacing.large else spacing.screenPadding),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        AuroraIconButton(
-            icon = when {
-                compact -> AuroraIcons.Menu
-                rail -> AuroraIcons.ChevronRight
-                else -> AuroraIcons.ChevronLeft
-            },
-            contentDescription = when {
-                compact -> AuroraStrings.OpenMenu.text
-                rail -> Label("Развернуть панель", "Expand sidebar").text
-                else -> Label("Свернуть панель", "Collapse sidebar").text
-            },
-            onClick = onMenuClick,
-            shape = Aurora.shapes.pill,
-        )
-        Spacer(Modifier.width(spacing.small))
-        BoxWithConstraints(Modifier.weight(1f)) {
-            BrandRow(showName = maxWidth >= 128.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(spacing.headerHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AuroraIconButton(
+                icon = when {
+                    compact -> AuroraIcons.Menu
+                    rail -> AuroraIcons.ChevronRight
+                    else -> AuroraIcons.ChevronLeft
+                },
+                contentDescription = when {
+                    compact -> AuroraStrings.OpenMenu.text
+                    rail -> AuroraStrings.ExpandSidebar.text
+                    else -> AuroraStrings.CollapseSidebar.text
+                },
+                onClick = onMenuClick,
+                shape = Aurora.shapes.pill,
+            )
+            Spacer(Modifier.width(spacing.small))
+            BoxWithConstraints(Modifier.weight(1f)) {
+                BrandRow(showName = maxWidth >= 144.dp)
+            }
+            LanguageRow(onLanguageChange, compact = this@BoxWithConstraints.maxWidth < 400.dp)
+            Spacer(Modifier.width(spacing.small))
+            Box(Modifier.width(1.dp).height(16.dp).background(colors.border))
+            Spacer(Modifier.width(spacing.small))
+            ThemeRow(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
         }
-        LanguageRow(onLanguageChange)
-        Spacer(Modifier.width(spacing.small))
-        Box(Modifier.width(1.dp).height(16.dp).background(colors.border))
-        Spacer(Modifier.width(spacing.small))
-        ThemeRow(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
+        val titleText = localizedTitle?.text ?: title
+        if (titleText != null) {
+            // Symmetric space keeps the title centered even when the two control groups differ.
+            val stacked = maxWidth < 880.dp
+            val side = if (stacked) 0.dp else 312.dp
+            val placement = if (stacked) Modifier.padding(top = spacing.headerHeight)
+                else Modifier.align(Alignment.Center).padding(horizontal = side)
+            val style = Aurora.typography.titleLarge.copy(fontWeight = FontWeight.Medium)
+            val minHeight = localizedTitle?.tallestLabel(style, maxWidth - side * 2) ?: 0.dp
+            Text(
+                text = titleText,
+                modifier = placement.fillMaxWidth().testTag("toolbar-title").semantics { heading() }
+                    .heightIn(min = minHeight).wrapContentHeight(),
+                style = style,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -109,13 +136,15 @@ private fun BrandRow(showName: Boolean) {
 }
 
 @Composable
-private fun LanguageRow(onLanguageChange: (GalleryLanguage) -> Unit) {
+private fun LanguageRow(onLanguageChange: (GalleryLanguage) -> Unit, compact: Boolean) {
     val current = LocalGalleryLanguage.current
+    val shortcuts = if (compact) listOf(GalleryLanguage.Russian, GalleryLanguage.English) else GalleryLanguage.entries
     Row(
         modifier = Modifier.selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.extraSmall),
     ) {
-        GalleryLanguage.entries.forEach { language ->
+        shortcuts.forEach { language ->
             val active = language == current
             AuroraCompactButton(
                 onClick = { onLanguageChange(language) },
@@ -128,6 +157,29 @@ private fun LanguageRow(onLanguageChange: (GalleryLanguage) -> Unit) {
                 },
             ) { tint ->
                 Text(language.code.uppercase(), style = Aurora.typography.caption, color = tint)
+            }
+        }
+        if (compact) {
+            val label = AuroraStrings.Language.text
+            Box {
+                AuroraDropdownMenu {
+                    AuroraDropdownMenuTrigger(
+                        text = if (current in shortcuts) "…" else current.code.uppercase(),
+                        style = AuroraDropdownMenuTriggerStyle.Underlined,
+                        modifier = Modifier.width(64.dp).testTag("language-menu").semantics {
+                            contentDescription = "$label, ${current.nativeName}"
+                        },
+                    )
+                    AuroraDropdownMenuContent(Modifier.width(180.dp), align = AuroraDropdownMenuAlign.End) {
+                        AuroraDropdownMenuRadioGroup(current.code, { code ->
+                            GalleryLanguage.fromCode(code)?.let(onLanguageChange)
+                        }) {
+                            for (language in GalleryLanguage.entries) {
+                                AuroraDropdownMenuRadioItem(language.nativeName, language.code, closeOnSelect = true)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

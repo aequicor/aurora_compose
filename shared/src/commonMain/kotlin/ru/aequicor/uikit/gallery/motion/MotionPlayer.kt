@@ -5,8 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.border
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,23 +14,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import aurora_compose.shared.generated.resources.Res
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import ru.aequicor.uikit.components.AuroraButton
+import ru.aequicor.uikit.components.AuroraIconButton
+import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.Label
+import ru.aequicor.uikit.gallery.widestLabel
 import ru.aequicor.uikit.effects.hoverAction
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal data class Sample(val ms: Int, val properties: Map<String, Float>)
 internal class Recording private constructor(
@@ -73,70 +79,136 @@ internal class Recording private constructor(
 }
 
 private fun scenarioTitle(name: String) = when (name) {
-    "cascade" -> Label("Раскрытие и сворачивание", "Expand and collapse")
-    "press-expand" -> Label("Нажатие, раскрытие и сворачивание", "Press, expand and collapse")
-    "press" -> Label("Нажатие и отпускание", "Press and release")
-    "open" -> Label("Открытие", "Open")
-    "close" -> Label("Закрытие", "Close")
-    "hover" -> Label("Наведение", "Hover")
-    "glide" -> Label("Подсветка", "Highlight")
-    "focus" -> Label("Фокус", "Focus")
-    "reopen" -> Label("Прерывание", "Reopen")
-    "reduced" -> Label("Меньше движения", "Reduced motion")
-    "complete" -> Label("Завершение задачи", "Complete a task")
-    else -> Label(name)
+    "cascade" -> AuroraStrings.ExpandCollapse
+    "press-expand" -> AuroraStrings.PressExpandCollapse
+    "press" -> AuroraStrings.PressRelease
+    "open" -> AuroraStrings.Open
+    "close" -> AuroraStrings.Close
+    "hover" -> AuroraStrings.Hover
+    "glide" -> AuroraStrings.Highlight
+    "focus" -> AuroraStrings.Focus
+    "reopen" -> AuroraStrings.Reopen
+    "reduced" -> AuroraStrings.ReducedMotion
+    "complete" -> AuroraStrings.CompleteTask
+    else -> Label { name }
 }
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
-internal fun MotionPlayer(id: String, scenarios: List<String>) {
-    var selected by remember(id) { mutableStateOf(scenarios.first()) }
+internal fun MotionPlayer(
+    id: String,
+    scenarios: List<String>,
+    playback: PreviewPlayback? = null,
+    expandedPreview: (@Composable () -> Unit)? = null,
+) {
+    val transport = playback ?: remember(id) { PreviewPlayback() }
+    val selected = transport.scenario ?: scenarios.first()
     val theme = if (Aurora.colors.isDark) "dark" else "light"
     val path = "files/kit/$id/motion/$selected-$theme"
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        scenarios.forEach { name ->
-            Choice(scenarioTitle(name).text, selected == name, Modifier.testTag("scenario-$name")) { selected = name }
-        }
-    }
-    key(path) {
-        var clip by remember { mutableStateOf<Pair<Recording, ImageBitmap>?>(null) }
-        var failed by remember { mutableStateOf(false) }
-        LaunchedEffect(path) {
-            try {
-                val info = Recording.parse(Res.readBytes("$path.tsv").decodeToString())
-                val image = Res.readBytes("$path.png").decodeToImageBitmap()
-                require(IntSize(image.width, image.height) == info.sheetSize)
-                clip = info to image
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                failed = true
-                println("Cannot load $path: $error")
+    @Composable
+    fun Scenarios() {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            scenarios.forEach { name ->
+                val title = scenarioTitle(name)
+                Choice(title.text, selected == name, Modifier.testTag("scenario-$name").width(title.widestLabel() + 18.dp)) {
+                    if (selected != name) transport.select(name)
+                }
             }
         }
-        if (failed) Text(Label("Запись недоступна", "Recording unavailable").text, color = Aurora.colors.danger)
-        clip?.let { (info, image) -> Playback(info, image) }
+    }
+    var failed by remember(path) { mutableStateOf(false) }
+    LaunchedEffect(path) {
+        if (transport.path == path) return@LaunchedEffect
+        try {
+            val info = Recording.parse(Res.readBytes("$path.tsv").decodeToString())
+            val image = Res.readBytes("$path.png").decodeToImageBitmap()
+            require(IntSize(image.width, image.height) == info.sheetSize)
+            transport.index = transport.index.coerceIn(info.frames.indices)
+            if (transport.frame != null) transport.frame = info.previewFrames(selected)[transport.index]
+            transport.path = path
+            transport.clip = info to image
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            failed = true
+            println("Cannot load $path: $error")
+        }
+    }
+    val data = transport.clip?.takeIf { transport.path == path }
+    val info = data?.first
+    val frames = remember(info, selected) { info?.previewFrames(selected).orEmpty() }
+    val thumbnails = remember(data, id) { data?.let { thumbnails(id, it.first, it.second) }.orEmpty() }
+    fun seek(i: Int) {
+        transport.playing = false
+        transport.index = i.coerceIn(frames.indices)
+        if (playback != null) playback.frame = frames[transport.index]
+    }
+    @Composable
+    fun Controls() {
+        if (expandedPreview == null || scenarios.size > 1) Scenarios()
+        when {
+            failed -> Text(AuroraStrings.RecordingUnavailable.text, color = Aurora.colors.danger)
+            data == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                Text(AuroraStrings.LoadingFrames.text, color = Aurora.colors.textSecondary)
+            }
+            else -> Playback(data.first, data.second, transport, playback == null, frames)
+        }
+    }
+    @Composable
+    fun Frames() {
+        if (info != null) Keyframes(info, thumbnails, transport.index, expandedPreview != null, ::seek)
+    }
+    if (expandedPreview != null) {
+        StoryboardWorkspace(expandedPreview, {
+            Column(Modifier.fillMaxWidth().testTag("motion-player"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Controls()
+            }
+        }, { Frames() })
+    } else {
+        Column(Modifier.fillMaxWidth().testTag("motion-player"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Controls()
+            Frames()
+        }
     }
 }
 
 @Composable
 private fun Choice(title: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = Aurora.colors
-    Text(title, style = Aurora.typography.label, color = if (active) colors.onPrimaryContainer else colors.textSecondary,
+    Text(title, style = Aurora.typography.label, textAlign = TextAlign.Center, color = if (active) colors.onPrimaryContainer else colors.textSecondary,
         modifier = modifier.semantics { selected = active }
-            .hoverAction(Aurora.shapes.small, if (active) colors.primaryContainer else colors.surfaceInset, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp))
+            .hoverAction(Aurora.shapes.small, if (active) colors.primaryContainer else Color.Transparent,
+                hoverColor = colors.navigationSelectedHover, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 8.dp))
+}
+
+private fun thumbnails(id: String, info: Recording, image: ImageBitmap): Map<Int, BitmapPainter> {
+    // Remove excess capture margins only from small-control thumbnails.
+    val crop = when (id) {
+        "icon-button" -> IntSize(64, 48)
+        "button" -> IntSize(116, 60)
+        else -> IntSize(info.width, info.height)
+    }
+    val size = IntSize(minOf(crop.width, info.width) * info.density, minOf(crop.height, info.height) * info.density)
+    val inset = IntOffset((info.pixels.width - size.width) / 2, (info.pixels.height - size.height) / 2)
+    return info.keyframes.associateWith { BitmapPainter(image, info.offset(it) + inset, size, filterQuality = FilterQuality.High) }
 }
 
 @Composable
-private fun Playback(info: Recording, image: ImageBitmap) {
+private fun Playback(
+    info: Recording,
+    image: ImageBitmap,
+    transport: PreviewPlayback,
+    inspectPixels: Boolean,
+    frames: List<ru.aequicor.uikit.motion.MotionFrame>,
+) {
     val colors = Aurora.colors
-    var index by remember { mutableIntStateOf(0) }
-    var playing by remember { mutableStateOf(false) }
-    var speed by remember { mutableFloatStateOf(0.25f) }
+    val index = transport.index
+    val speed = transport.speed
     val current = info.frames[index]
-    val unit = Label("мс", "ms").text
+    val unit = AuroraStrings.Milliseconds.text
     val painters = remember(image, info) {
+        if (!inspectPixels) return@remember emptyList()
         info.frames.indices.map { frame ->
             BitmapPainter(image, info.offset(frame), info.pixels, filterQuality = FilterQuality.Medium)
         }
@@ -144,82 +216,132 @@ private fun Playback(info: Recording, image: ImageBitmap) {
     val nativeWidth = with(LocalDensity.current) { info.pixels.width.toDp() }
     var actualPixels by remember { mutableStateOf(false) }
     val frameRatio = info.width.toFloat() / info.height
-    fun seek(i: Int) {
-        playing = false
-        index = i.coerceIn(info.frames.indices)
+    fun show(i: Int) {
+        transport.index = i.coerceIn(info.frames.indices)
+        if (!inspectPixels) transport.frame = frames[transport.index]
     }
-    LaunchedEffect(playing, speed) {
-        if (!playing) return@LaunchedEffect
+    fun seek(i: Int) {
+        transport.playing = false
+        show(i)
+    }
+    LaunchedEffect(info, transport.playing, speed) {
+        if (!transport.playing) return@LaunchedEffect
         val start = withFrameNanos { it }
         val from = info.frames[index].ms
-        while (playing) {
+        while (transport.playing) {
             val elapsed = from + (withFrameNanos { it } - start) / 1_000_000f * speed
-            index = info.nearest(elapsed)
-            if (elapsed >= info.duration) playing = false
+            show(info.nearest(elapsed))
+            if (elapsed >= info.duration) transport.playing = false
         }
     }
-    Column(Modifier.fillMaxWidth().testTag("motion-player").clip(Aurora.shapes.large)
-        .background(colors.surfaceInset).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Desktop · ${info.pixels.width} × ${info.pixels.height} px", style = Aurora.typography.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
-            Text("${current.ms} / ${info.duration} $unit", style = Aurora.typography.caption, modifier = Modifier.testTag("motion-time"))
-        }
-        Box(Modifier.fillMaxWidth().background(colors.background, Aurora.shapes.medium).padding(10.dp),
-            contentAlignment = Alignment.Center) {
-            val frame = if (actualPixels) Modifier.horizontalScroll(rememberScrollState()).width(nativeWidth)
-                else Modifier.widthIn(max = minOf(info.width.dp, nativeWidth)).fillMaxWidth()
-            Image(painters[index], null, frame.aspectRatio(frameRatio).testTag("motion-frame"))
-        }
-        val seekLabel = Label("Время анимации", "Animation time").text
-        Slider(value = current.ms.toFloat(), onValueChange = { seek(info.nearest(it)) },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel },
-            valueRange = 0f..info.duration.toFloat(),
-            colors = SliderDefaults.colors(thumbColor = colors.primary, activeTrackColor = colors.primary, inactiveTrackColor = colors.border))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val action = when {
-                playing -> Label("Пауза", "Pause")
-                index == info.frames.lastIndex -> Label("Повторить", "Replay")
-                else -> Label("Пуск", "Play")
-            }
-            AuroraButton(action.text, {
-                if (index == info.frames.lastIndex) index = 0
-                playing = !playing
-            }, modifier = Modifier.testTag("motion-play"))
-            for (rate in listOf(0.1f, 0.25f, 0.5f, 1f)) {
-                Choice(if (rate == 1f) "1×" else "$rate×", speed == rate) { speed = rate }
-            }
-            Choice(Label("Пиксель в пиксель", "Actual pixels").text, actualPixels, Modifier.testTag("motion-native")) {
-                actualPixels = !actualPixels
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            current.properties.forEach { (name, value) ->
-                val display = if (name == "travel" || name == "y" || name == "height" || name == "width") "${(value * 100).roundToInt() / 100f} dp"
-                    else "${(value * 1000).roundToInt() / 10f}%"
-                Text("$name  $display", style = Aurora.typography.code, color = colors.textSecondary)
-            }
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = 8.dp
-            val columns = (maxWidth / 150.dp).toInt().coerceIn(2, 5)
-            val rows = (info.keyframes.size + columns - 1) / columns
-            val perRow = (info.keyframes.size + rows - 1) / rows
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                info.keyframes.chunked(perRow).forEach { keys ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        for (i in keys) {
-                            Column(Modifier.weight(1f)
-                                .testTag("motion-key-$i")
-                                .semantics { selected = i == index }
-                                .hoverAction(Aurora.shapes.small, if (i == index) colors.primaryContainer else colors.background) { seek(i) }
-                                .padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Image(painters[i], null, Modifier.fillMaxWidth().heightIn(max = 120.dp).aspectRatio(frameRatio),
-                                    contentScale = ContentScale.Fit)
-                                Text("${info.frames[i].ms} $unit", style = Aurora.typography.caption)
-                            }
-                        }
-                        repeat(perRow - keys.size) { Spacer(Modifier.weight(1f)) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stackControls = maxWidth < 480.dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (inspectPixels) Column(Modifier.fillMaxWidth().border(1.dp, colors.border, Aurora.shapes.large).smoothContentSize()) {
+                Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
+                    val frame = if (actualPixels) Modifier.horizontalScroll(rememberScrollState()).width(nativeWidth)
+                        else Modifier.widthIn(max = minOf(info.width.dp, nativeWidth)).fillMaxWidth()
+                    Image(painters[index], null, frame.aspectRatio(frameRatio).testTag("motion-frame"))
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("${AuroraStrings.Desktop.text} · ${info.pixels.width} × ${info.pixels.height} px",
+                        style = Aurora.typography.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                    val nativeLabel = AuroraStrings.ActualPixels.text
+                    Choice(nativeLabel, actualPixels,
+                        Modifier.testTag("motion-native").semantics { contentDescription = nativeLabel }) {
+                        actualPixels = !actualPixels
                     }
+                }
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                maxItemsInEachRow = if (stackControls) 1 else 2,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                    val ended = index == info.frames.lastIndex
+                    val action = when {
+                        transport.playing -> AuroraStrings.Pause
+                        ended -> AuroraStrings.Replay
+                        else -> AuroraStrings.Play
+                    }
+                    Box(Modifier.width(108.dp)) {
+                        AuroraButton(action.text, {
+                            show(if (ended) 0 else index)
+                            transport.playing = !transport.playing
+                        }, modifier = Modifier.fillMaxWidth().testTag("motion-play"),
+                            leadingIcon = if (transport.playing || ended) null else AuroraIcons.Play)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    AuroraIconButton(AuroraIcons.ChevronLeft, AuroraStrings.PreviousFrame.text,
+                        { seek(index - 1) }, Modifier.testTag("motion-previous"))
+                    AuroraIconButton(AuroraIcons.ChevronRight, AuroraStrings.NextFrame.text,
+                        { seek(index + 1) }, Modifier.testTag("motion-next"))
+                    Text("${current.ms} / ${info.duration} $unit", style = Aurora.typography.caption,
+                        color = colors.textSecondary, modifier = Modifier.testTag("motion-time").padding(horizontal = 6.dp))
+                }
+                Row(Modifier.align(Alignment.CenterVertically).background(colors.navigationHover, Aurora.shapes.small),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (rate in listOf(0.1f, 0.25f, 0.5f, 1f)) {
+                        Choice(if (rate == 1f) "1×" else "$rate×", speed == rate) { transport.speed = rate }
+                    }
+                }
+            }
+            MotionTimeline(info, index, transport, ::seek)
+        }
+    }
+}
+
+@Composable
+private fun Keyframes(
+    info: Recording,
+    thumbnails: Map<Int, BitmapPainter>,
+    index: Int,
+    enlarged: Boolean,
+    seek: (Int) -> Unit,
+) {
+    val colors = Aurora.colors
+    val unit = AuroraStrings.Milliseconds.text
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = if (enlarged) 14.dp else 8.dp
+        val small = thumbnails.values.first().intrinsicSize.width <= 232f
+        val columns = when {
+            enlarged && small -> (maxWidth / 154.dp).toInt().coerceIn(2, 3)
+            enlarged -> (maxWidth / 232.dp).toInt().coerceIn(1, 3)
+            else -> (maxWidth / 150.dp).toInt().coerceIn(2, 5)
+        }
+        val rows = (info.keyframes.size + columns - 1) / columns
+        val perRow = (info.keyframes.size + rows - 1) / rows
+        val tileWidth = (maxWidth - gap * (perRow - 1)) / perRow - 8.dp
+        val intrinsic = thumbnails.values.first().intrinsicSize
+        val limit = if (!enlarged) 120.dp else if (small) 112.dp else 212.dp
+        val tileHeight = (tileWidth * (intrinsic.height / intrinsic.width)).coerceIn(44.dp, limit)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            info.keyframes.chunked(perRow).forEach { keys ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (i in keys) {
+                        val active = i == index
+                        val painter = thumbnails.getValue(i)
+                        Column(Modifier.weight(1f)
+                            .testTag("motion-key-$i")
+                            .semantics { selected = active }
+                            .hoverAction(Aurora.shapes.small, colors.surfaceInset) { seek(i) }
+                            .padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(painter, null, Modifier.fillMaxWidth()
+                                .heightIn(min = 44.dp, max = if (enlarged) 212.dp else 120.dp)
+                                .aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
+                                .clip(Aurora.shapes.extraSmall).background(colors.background),
+                                contentScale = ContentScale.Fit)
+                            Text("${info.frames[i].ms} $unit",
+                                style = Aurora.typography.caption.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
+                                color = if (active) colors.onPrimary else colors.textSecondary,
+                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp)
+                                    .background(if (active) colors.primary else Color.Transparent, Aurora.shapes.extraSmall)
+                                    .padding(vertical = 2.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    repeat(perRow - keys.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

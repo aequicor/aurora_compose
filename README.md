@@ -23,18 +23,52 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 
 ### GitHub Pages
 
-The web app (Wasm target) is published to GitHub Pages automatically on every push to `master` or `main`
-by the [deploy-web.yml](.github/workflows/deploy-web.yml) workflow.
+The [deploy-web.yml](.github/workflows/deploy-web.yml) workflow builds and tests the Wasm gallery on
+pull requests. Pushes to `master` or `main` also publish it. You can redeploy from **Actions → Deploy
+web app to GitHub Pages → Run workflow**. A failed build or browser check prevents deployment.
 
-To enable publishing for a repository, open **Settings → Pages** and set **Build and deployment → Source**
-to **GitHub Actions**. After the workflow finishes, the site is available at
-`https://<owner>.github.io/<repository>/`.
+For the first deployment:
 
-GitHub Pages can be very slow for large Wasm bundles, so the workflow also publishes the production
-assets to a `web-dist` branch and serves them through the jsDelivr CDN using an immutable commit URL.
-The generated `index.html` preloads the JS and both Wasm files in parallel and falls back to the
-GitHub Pages copy of the assets if jsDelivr is unavailable. To prepare a local production build the
-same way, run `node scripts/prepare-web-deploy.mjs webApp/build/dist/wasmJs/productionExecutable`.
+1. Open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+2. Push these changes to `master` or `main`, or run the workflow on the branch you want to publish.
+3. Wait for the `deploy` job. Its environment link opens the site. This repository's address is
+   [aequicor.github.io/aurora_compose](https://aequicor.github.io/aurora_compose/).
+
+No custom secret or backend is required; the workflow uses `GITHUB_TOKEN`. The distribution includes
+the gallery, fonts, icons, recordings and published agent skills. All local asset URLs are relative,
+so it works at `https://<owner>.github.io/<repository>/`, at an account site's root, or on a custom
+domain. Use a browser with Wasm GC support. The separate JS target remains available for local use.
+
+Build and verify the same production files locally (JDK 21, Node.js 20+ and Python 3.9+):
+
+```sh
+./gradlew :shared:checkAuroraPages :webApp:wasmJsBrowserDistribution --console=plain
+node --test scripts/prepare-web-deploy.test.mjs
+node scripts/prepare-web-deploy.mjs webApp/build/dist/wasmJs/productionExecutable
+npm ci --prefix scripts/web-tests
+npm exec --prefix scripts/web-tests -- playwright install chromium
+node scripts/web-tests/smoke.mjs webApp/build/dist/wasmJs/productionExecutable
+python3 -m http.server 8080 --directory webApp/build/dist/wasmJs/productionExecutable
+```
+
+Open `http://localhost:8080/`. Serve the files over HTTP; opening `index.html` directly cannot load
+Wasm resources. On Linux, use `playwright install --with-deps chromium` if browser system packages
+are missing. The smoke test runs headless, serves the production files under `/aurora_compose/`,
+and checks both Wasm files and their MIME types, Compose resources, language/theme changes, a
+320 px viewport and reloading saved settings. Screenshots and `results.json` go to
+`build/reports/web-smoke/`.
+
+By default all assets are served directly by GitHub Pages. To enable the existing jsDelivr
+acceleration, add the repository variable **Settings → Secrets and variables → Actions → Variables →
+WEB_ASSETS_CDN** with value `true`. The workflow publishes assets to the `web-dist` branch and uses
+an immutable commit URL after checking CDN availability. If that publication or availability check
+fails, the deployment uses Pages assets. This option needs permission to push the `web-dist` branch.
+The generated HTML also retries `webApp.js` locally if the CDN script fails to load; a later failure
+of an individual CDN Wasm request requires a redeployment with the CDN variable disabled.
+
+For a manual CDN build, append `--cdn-base https://cdn.example/path/` to the preparation command.
+The smoke test then also checks CDN asset paths and a blocked-CDN script fallback using a local
+mirror, without depending on the external CDN during browser tests.
 
 ---
 
@@ -49,9 +83,58 @@ If you face any issues, please report them on [YouTrack](https://youtrack.jetbra
 
 The sandbox lives in `shared/uikit`. One component or field variant owns one directory. Kotlin sources, docs and tests within it are separate source roots. `docs/Page.kt` is discovered by Gradle. The folder ID uses lower-case words separated by hyphens. The generated index lives under `shared/build/generated/aurora`.
 
+The gallery opens the newest entry in Components. `python3 scripts/catalog.py new components <id>` sets its UTC `addedAt` timestamp once. Preserve this value when updating an existing component. Select a sidebar heading to browse its grid, use the arrow to toggle the list, or select Home to browse all sections.
+
+Group related pages by sharing a `GalleryGroup(section, id, title)` and passing it to `Page(group = …)`. Use `parent.child(id, title)` for another level. Each child inherits the section and searchable path. Keep IDs unique among siblings and reuse the same group instance for all its pages. The sidebar and grid derive their hierarchy from the generated pages.
+
+For example, [Text fields](shared/src/commonMain/kotlin/ru/aequicor/uikit/gallery/FieldDocumentation.kt) groups single-line and multiline inputs by style. Outlined, Underlined and Plain share `FieldCore`. Material Classic uses a floating label. Configure the underline through `AuroraFocus.underlinedBorder`.
+
 - [Codex workflow](skills/catalog-component/SKILL.md) covers reference analysis, component creation, changes, transfer and visual checks.
 - [Button example](shared/uikit/components/button/docs/Page.kt) links the live example to its specification. Define all animation behavior in [Motion](shared/uikit/motion/motion/commonMain), then reference a shared [profile](shared/uikit/motion/motion/docs/Profiles.kt) from the page. The same measurements appear in Motion and on the originating page.
 - [Material text field](shared/uikit/components/material-text-field) and [outlined text area](shared/uikit/components/outlined-text-area) illustrate independent field variants. The [reader screen](shared/uikit/composer/reader-screen) accepts a browser slot and uses local sample content in the gallery.
+
+### Localization
+
+The gallery starts in Russian and remembers an explicit choice of Russian, English, Spanish, French, German or Portuguese. Catalog, icon and skill searches combine English with the selected language. You can mix words from both languages in one query. Identifiers stay searchable, and skill search also checks the original instruction text.
+
+Search, including suggestions in `AuroraSearchTextField`, tries literal matches first, then physical keyboard layout corrections, then one typo per word of four or more characters. It accepts a missing, extra or substituted character and swapped neighbors. A query can mix layouts and typos without changing the input. For example, `ryjgrf` finds `Кнопка` in Russian, and `игещт` finds `Button`. Search recognizes Russian and US keyboard positions, as well as French AZERTY and German QWERTZ when those languages are selected.
+
+Keep shared copy in [common strings](shared/src/commonMain/strings) and page-specific copy in `shared/uikit/<section>/<id>/strings`. Each UTF-8 file holds one `Key=value` per line. Use `\n` for a line break. The catalog scaffold creates the six files for a new page. Gradle checks key uniqueness and translation coverage and generates `AuroraStrings` for every target.
+
+Use the localized `<Prefix>Keywords` key for `Page.searchAliases`. Motion articles inherit the original page’s aliases. Pass the key itself to page metadata and read `AuroraStrings.Home.text` in Compose. Use `resolve(language)` outside Compose. Published skills supply their localized titles, summaries and `keywords-<language>` tags in the Markdown header so the original instructions can be copied verbatim.
+
+Before completing a UI Kit or translation change, check every component and its previews in every language listed in `GalleryLanguage.entries`. Switch languages in place at 320 and 1280 dp in both themes. Labels must remain fully readable. Keep dimensions stable or animate changes through Motion so nearby controls do not jump. Follow the [language checks](skills/catalog-component/SKILL.md#проверка-всех-языков) and repeat them after fixing any issues.
+
+### System defaults
+
+Set interaction rules, spacing, shapes and motion once on `AuroraTheme`. Nested themes inherit these values. Individual controls can override their own defaults. See **Design System → Focus and selection** for current values and live examples.
+
+```kotlin
+AuroraTheme(themeMode, focus = AuroraFocus(ringWidth = 3.dp)) {
+    Column {
+        AuroraOutlinedTextField(name, onNameChange, "Name")
+        AuroraButton("Save", onSave)
+    }
+}
+```
+
+Foundation `clickable` and `selectable` use the theme's keyboard indicator. Use `auroraClickable` or `auroraSelectable` for a custom shape. Build new editors with `AuroraTextInput` so Tab moves focus without changing field colors or inserting a tab.
+
+### Project UI skills
+
+**Design System → Agent skills** displays the repository instructions bundled by Gradle. For each new skill, keep its source in `skills/<id>/SKILL.md` and add the following fields to the existing YAML front matter. The opt-in flag publishes the full file in every kit build, including the web build. Keep private content out of published skills.
+
+```yaml
+metadata:
+  aurora-ui: "true"
+  aurora-order: "50"
+  title-ru: "Название"
+  title-en: "Title"
+  description-ru: "Когда использовать скил."
+  description-en: "When to use the skill."
+```
+
+Only the flag is required in metadata. The reader falls back to the directory ID and the skill's top-level `description`. Rebuild to refresh the list, descriptions and full text. The agent reads the same files when creating or importing components. See [the adaptation steps](skills/catalog-component/SKILL.md#адаптация-к-aurora).
 
 ### Verification
 

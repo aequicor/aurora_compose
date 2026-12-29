@@ -1,6 +1,27 @@
 ---
 name: browser-visual-test
 description: Проверяет визуальное соответствие интерфейса Compose Desktop публичному браузерному образцу при естественном масштабе. Применяется при переносе компонента по визуальному референсу.
+metadata:
+  aurora-ui: "true"
+  aurora-order: "30"
+  title-ru: "Сравнение с браузером"
+  title-en: "Browser comparison"
+  title-es: "Comparación en el navegador"
+  title-fr: "Comparaison dans le navigateur"
+  title-de: "Browservergleich"
+  title-pt: "Comparação no navegador"
+  keywords-en: "pixel diff baseline measurements regression"
+  keywords-ru: "пиксели различия эталон замеры регрессия"
+  keywords-es: "píxeles diferencias referencia mediciones regresión"
+  keywords-fr: "pixels différences référence mesures régression"
+  keywords-de: "Pixel Unterschiede Referenz Messungen Regression"
+  keywords-pt: "pixels diferenças referência medições regressão"
+  description-ru: "Сравнение размеров, шрифтов и цветов с эталоном в браузере."
+  description-en: "Measure the reference at 100% scale and compare rendered geometry, typography and colors."
+  description-es: "Mide la referencia al 100 % y compara la geometría, la tipografía y los colores."
+  description-fr: "Mesurez la référence à 100 % et comparez la géométrie, la typographie et les couleurs."
+  description-de: "Vorlage bei 100 % messen und Geometrie, Typografie und Farben vergleichen."
+  description-pt: "Meça a referência em 100 % e compare geometria, tipografia e cores."
 ---
 
 # Визуальный тест на реальной отрисовке

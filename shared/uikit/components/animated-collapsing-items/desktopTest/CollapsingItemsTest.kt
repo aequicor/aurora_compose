@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.components.AnimatedCollapsingItems
+import ru.aequicor.uikit.gallery.GalleryCatalog
+import ru.aequicor.uikit.gallery.initialComponentId
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.*
 import java.io.File
@@ -102,12 +104,21 @@ class CollapsingItemsTest {
         setContent { TestGallery() }
         val components = onNodeWithText("Components")
         components.performMouseInput { click() }
-        onNodeWithText("Animated Collapsing Items").performClick()
+        onNodeWithTag("catalog-Components").assertIsDisplayed()
+        onNodeWithTag("catalog-card-colors").assertDoesNotExist()
+        save("components-grid")
+        onNodeWithTag("catalog-card-animated-collapsing-items").performMouseInput { click() }
         save("expanded")
-        onNodeWithText("People").performClick()
-        onNodeWithText("Recent activity").assertDoesNotExist()
-        onNodeWithText("Tasks").performClick()
-        onNodeWithText("Today").performClick().assertIsSelected()
+        val preview = hasAnyAncestor(hasTestTag("live-preview"))
+        onNode(hasText("Tasks") and preview).performClick()
+        onNode(hasText("Recent activity") and preview).assertIsDisplayed()
+        onNode(hasText("Today") and preview).assertIsDisplayed()
+        onNodeWithTag("preview-state").assertTextEquals("Both expanded")
+        save("both-open")
+        onNode(hasText("People") and preview).performClick()
+        onNode(hasText("Recent activity") and preview).assertDoesNotExist()
+        onNodeWithTag("preview-state").assertTextEquals("Tasks expanded")
+        onNode(hasText("Today") and hasAnyAncestor(hasTestTag("live-preview"))).performClick().assertIsSelected()
         val search = onNodeWithTag("catalog-search")
         search.performTextInput("plain text")
         onNodeWithText("Plain Text Field").assertExists()
@@ -123,8 +134,11 @@ class CollapsingItemsTest {
         mainClock.advanceTimeBy(600)
         save("hint")
         motion.performClick()
+        onNodeWithTag("catalog-Motion").assertIsDisplayed()
         onAllNodesWithText("Motion principles").onFirst().assertIsDisplayed()
-        onNodeWithText("Dropdown Menu").assertDoesNotExist()
+        onNodeWithText("Dropdown Menu").assertExists()
+        onNodeWithContentDescription("Collapse group Components").assertExists()
+        onNodeWithContentDescription("Collapse group Motion").assertExists()
         onNodeWithContentDescription("Collapse sidebar").performClick()
         onNodeWithContentDescription("Search catalog").performClick()
         search.assertIsFocused()
@@ -134,14 +148,45 @@ class CollapsingItemsTest {
     }
 
     @Test
+    fun groupToggleIsIndependentOfNavigation() = runDesktopComposeUiTest(width = 1280, height = 920) {
+        setContent { TestGallery() }
+        val latest = GalleryCatalog.requireById(assertNotNull(initialComponentId))
+        val detail = onNodeWithTag("toolbar-title").assertTextEquals(latest.toolbarTitle.en)
+        detail.assertIsDisplayed()
+        onNodeWithContentDescription("Collapse group Components").performMouseInput { click() }
+        detail.assertIsDisplayed()
+        onNodeWithContentDescription("Expand group Components").assertExists()
+        val header = onNodeWithTag("section-Components").onChildAt(0)
+        header.requestFocus()
+        header.performKeyInput { pressKey(Key.Enter) }
+        val grid = onNodeWithTag("catalog-Components")
+        grid.assertIsDisplayed()
+        detail.assertDoesNotExist()
+        header.assertIsSelected().performKeyInput { pressKey(Key.Tab) }
+        onNodeWithContentDescription("Collapse group Components").assertIsFocused()
+            .performKeyInput { pressKey(Key.Spacebar) }
+        grid.assertIsDisplayed()
+        onNodeWithContentDescription("Expand group Components").performTouchInput { click() }
+        onNodeWithContentDescription("Collapse group Components").assertExists()
+        grid.performScrollToNode(hasTestTag("catalog-card-plain-text-field"))
+        onNodeWithTag("catalog-card-plain-text-field").performScrollTo().performClick()
+        onNode(hasText("Plain Text Field") and isSelected()).assertExists()
+        onNodeWithText("Home").performClick()
+        onNodeWithTag("catalog-all").assertIsDisplayed()
+    }
+
+    @Test
     fun drawerSelectionAndReopen() = runDesktopComposeUiTest(width = 390, height = 860) {
         setContent { TestGallery() }
         val menu = onNodeWithContentDescription("Open menu")
         menu.performTouchInput { click() }
         onNodeWithText("Components").performTouchInput { click() }
-        onNodeWithText("Animated Collapsing Items").performTouchInput { click() }
         onNodeWithTag("catalog-search").assertDoesNotExist()
-        onNodeWithText("People").assertExists()
+        onNodeWithTag("catalog-Components").assertIsDisplayed()
+        save("compact-grid")
+        onNodeWithTag("catalog-card-animated-collapsing-items").performTouchInput { click() }
+        onNodeWithTag("catalog-search").assertDoesNotExist()
+        onNode(hasText("People") and hasAnyAncestor(hasTestTag("live-preview"))).assertExists()
         menu.performClick()
         onAllNodesWithText("Animated Collapsing Items").onLast().assertIsSelected()
         save("compact")
@@ -163,6 +208,7 @@ class CollapsingItemsTest {
         save("unfold-mid")
         mainClock.autoAdvance = true
         onNodeWithContentDescription("Collapse sidebar").assertExists()
-        onAllNodesWithText("Todo List").onFirst().assertIsSelected()
+        val latest = GalleryCatalog.requireById(assertNotNull(initialComponentId))
+        onNode(hasText(latest.page.title.en) and isSelected()).assertExists()
     }
 }

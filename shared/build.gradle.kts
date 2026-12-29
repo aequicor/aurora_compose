@@ -62,6 +62,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        jvmMain.dependencies {
+            implementation(libs.jna)
+        }
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
         }
@@ -82,7 +85,143 @@ val kitEntries = file("uikit").listFiles().orEmpty()
     .flatMap { section -> section.listFiles().orEmpty().filter { it.isDirectory && !it.isHidden } }
     .sortedBy { it.name }
 
+// Generate strongly typed keys for both Compose and non-Compose clients (catalog search).
+// A missing translation must fail the build, even for a page that is never opened.
+abstract class GenerateAuroraStrings : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val bundles: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val languages = listOf("ru", "en", "es", "fr", "de", "pt")
+        val placeholder = Regex("""\{[a-zA-Z][a-zA-Z0-9]*}""")
+        val keys = sortedMapOf<String, List<String>>()
+        for ((directory, files) in bundles.files.groupBy { it.parentFile }) {
+            val translations = files.associate { file ->
+                val values = linkedMapOf<String, String>()
+                file.readLines().forEachIndexed { index, line ->
+                    if (line.isBlank() || line.startsWith("#")) return@forEachIndexed
+                    val key = line.substringBefore('=')
+                    val value = line.substringAfter('=', "")
+                    require(key.matches(Regex("[A-Z][A-Za-z0-9]*")) && value.isNotBlank() &&
+                        !value.startsWith("TODO_") && values.put(key, value) == null) {
+                        "$file:${index + 1} invalid or duplicate string $key"
+                    }
+                }
+                file.nameWithoutExtension to values
+            }
+            require(translations.keys == languages.toSet()) { "$directory requires $languages" }
+            for (key in translations.values.flatMap { it.keys }.toSet()) {
+                val values = languages.map { language ->
+                    requireNotNull(translations.getValue(language)[key]) { "$directory/$language.properties missing $key" }
+                }
+                require(values.map { text -> placeholder.findAll(text).map { it.value }.toSet() }.distinct().size == 1) {
+                    "$directory inconsistent placeholders for $key"
+                }
+                require(keys.put(key, values) == null) { "Duplicate Aurora string $key in $directory" }
+            }
+        }
+        fun quote(text: String) = "\"" + text.replace("\\", "\\\\").replace("\\\\n", "\\n")
+            .replace("\"", "\\\"").replace("$", "\\$") + "\""
+        val entries = keys.entries.joinToString(",\n") { (key, values) ->
+            val arguments = languages.zip(values).joinToString { (code, value) -> "$code = ${quote(value)}" }
+            "    $key(Translations($arguments))"
+        }
+        output.file("AuroraStrings.kt").get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("""
+                |package ru.aequicor.uikit.tokens
+                |
+                |enum class AuroraStrings(private val translations: Translations) : LocalizedString by translations {
+                |$entries
+                |}
+            """.trimMargin())
+        }
+    }
+}
+
+val generateAuroraStrings = tasks.register<GenerateAuroraStrings>("generateAuroraStrings") {
+    bundles.from(fileTree("src/commonMain") { include("strings/*.properties") })
+    bundles.from(fileTree("uikit") { include("*/*/strings/*.properties") })
+    output.set(layout.buildDirectory.dir("generated/aurora/strings"))
+}
+kotlin.sourceSets.getByName("commonMain").generatedKotlin.srcDir(generateAuroraStrings)
+
+// The examples are ordinary composable functions. Expose their bodies as localized
+// Kotlin snippets, so the documentation never needs a second copy of the implementation.
+abstract class GenerateUsageExamples : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val declaration = Regex("""(?ms)^@Composable\ninternal fun (\w+)\(\) \{\n(.*?)^\}""")
+        val localized = Regex("""\bAuroraStrings\.(\w+)\.text\b""")
+        // Match only explicit, single-line state bindings. Leave private state (e.g. passwords) alone.
+        val binding = Regex("""([ \t]*var (\w+) by remember(?:\(.*?\))? \{ mutable(?:Int)?StateOf(?:<.*?>)?\()(.*)(\) \})\.forCode\("(\w+)"\)""")
+        fun escape(value: String) = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
+        fun sourceText(value: String) = localized.replace(escape(value)) {
+            "\${AuroraStrings.${it.groupValues[1]}.text.kotlinLiteral()}"
+        }
+        val examples = sortedMapOf<String, String>()
+        for (file in sources.files) {
+            val source = file.readLines().joinToString("\n")
+            val pkg = source.lineSequence().first { it.startsWith("package ") }.removePrefix("package ").trim()
+            val matches = declaration.findAll(source).toList()
+            require(matches.isNotEmpty()) { "No standalone composable examples in $file" }
+            for (match in matches) {
+                val (name, body) = match.destructured
+                val bindings = mutableSetOf<String>()
+                val code = body.trimIndent().lines().joinToString("\\n") { line ->
+                    if (".forCode(" !in line) return@joinToString sourceText(line)
+                    val state = requireNotNull(binding.matchEntire(line)) { "Invalid binding in $name: $line" }
+                    val (prefix, key, initial, suffix, registered) = state.destructured
+                    require(key == registered && bindings.add(key)) { "Invalid or duplicate binding $registered in $name" }
+                    sourceText(prefix) + "\${values.literal(\"$key\") ?: \"${sourceText(initial)}\"}" + sourceText(suffix)
+                }
+                require(name !in examples) { "Duplicate usage example $name in $file" }
+                examples[name] = "    val $name = UsageExample({ $pkg.$name() }, { values -> \"$code\" })"
+            }
+        }
+        output.file("UsageExamples.kt").get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("""
+                |package ru.aequicor.uikit.gallery
+                |
+                |import ru.aequicor.uikit.tokens.AuroraStrings
+                |
+                |internal object UsageExamples {
+                |${examples.values.joinToString("\n")}
+                |}
+            """.trimMargin())
+        }
+    }
+}
+
+val generateUsageExamples = tasks.register<GenerateUsageExamples>("generateUsageExamples") {
+    sources.from(fileTree("uikit") { include("components/*/docs/Examples.kt") })
+    output.set(layout.buildDirectory.dir("generated/aurora/usage"))
+}
+kotlin.sourceSets.getByName("commonMain").generatedKotlin.srcDir(generateUsageExamples)
+
+// Only explicitly published project skills belong in the distributable UI kit.
+val uiSkills = rootProject.file("skills").listFiles().orEmpty()
+    .map { it.resolve("SKILL.md") }
+    .filter { file ->
+        if (!file.isFile) return@filter false
+        val lines = file.readLines()
+        lines.firstOrNull() == "---" && lines.drop(1).takeWhile { it != "---" }
+            .any { it.trim() == "aurora-ui: \"true\"" }
+    }
+    .sortedBy { it.parentFile.name }
+    .onEach { require(it.parentFile.name.matches(Regex("[a-z][a-z0-9-]*"))) }
+
 abstract class GenerateCatalog : DefaultTask() {
+    @get:Input abstract val skillIds: ListProperty<String>
     @get:Input abstract val ids: ListProperty<String>
     @get:OutputDirectory abstract val output: DirectoryProperty
 
@@ -92,10 +231,13 @@ abstract class GenerateCatalog : DefaultTask() {
             val pkg = id.replace('-', '_')
             "    ru.aequicor.uikit.pages.$pkg.page.register(\"$id\"),"
         }
+        val skills = skillIds.get().joinToString { "\"$it\"" }
         output.file("AuroraIndex.kt").get().asFile.apply {
             parentFile.mkdirs()
             writeText("""
                 |package ru.aequicor.uikit.gallery
+                |
+                |internal val projectSkillIds = listOf<String>($skills)
                 |
                 |internal fun generatedPages(): List<ComponentSpec> = listOf(
                 |$entries
@@ -118,12 +260,16 @@ for (entry in kitEntries) {
 }
 val generateAuroraCatalog = tasks.register<GenerateCatalog>("generateAuroraCatalog") {
     ids.set(kitEntries.map { it.name })
+    skillIds.set(uiSkills.map { it.parentFile.name })
     output.set(layout.buildDirectory.dir("generated/aurora/catalog"))
 }
 kotlin.sourceSets.getByName("commonMain").generatedKotlin.srcDir(generateAuroraCatalog)
 
 val collectAuroraAssets = tasks.register<Sync>("collectAuroraAssets") {
     from("src/commonMain/composeResources")
+    for (skill in uiSkills) {
+        from(skill) { into("files/skills/${skill.parentFile.name}") }
+    }
     for (entry in kitEntries) {
         from(entry.resolve("assets")) { into("files/kit/${entry.name}") }
     }
@@ -134,6 +280,11 @@ compose.resources {
 }
 
 tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+    // ApiDefaultsTest checks source expressions, including defaults that compile to identical bytecode.
+    inputs.files(fileTree("uikit") { include("*/*/commonMain/**/*.kt") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("src/commonMain/kotlin/ru/aequicor/uikit/theme/AuroraTheme.kt")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(layout.buildDirectory.file("aurora/tokens.tsv"))
 }
 

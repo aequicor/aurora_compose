@@ -24,6 +24,7 @@ enum class Press(val target: Float) {
 
     @Composable
     fun scale(pressed: Boolean): Float {
+        LocalMotionFrame.current?.properties?.get("scale")?.let { return it }
         val scale by animateFloatAsState(
             targetValue = if (pressed) target else 1f,
             animationSpec = Aurora.motion.gentleSpring,
@@ -37,7 +38,9 @@ enum class Press(val target: Float) {
 @Composable
 fun surfaceTint(target: Color): Color {
     val tint = animateColorAsState(
-        targetValue = target, animationSpec = tween(Aurora.motion.fast.toMillisInt()), label = "surfaceTint"
+        targetValue = target,
+        animationSpec = tween(Aurora.motion.fast.toMillisInt()),
+        label = "surfaceTint",
     )
     observeMotion("hover") { mapOf("luminance" to tint.value.luminance()) }
     return tint.value
@@ -49,6 +52,7 @@ fun surfaceTint(target: Color): Color {
  */
 @Composable
 fun Modifier.surfacePress(interactions: InteractionSource): Modifier {
+    val inspected = LocalMotionFrame.current?.properties?.get("scale")
     val scale = remember(interactions) { Animatable(1f) }
     val motion = Aurora.motion
     val target = Press.Surface.target
@@ -79,7 +83,7 @@ fun Modifier.surfacePress(interactions: InteractionSource): Modifier {
     return graphicsLayer {
         // Keep the header anchored as the bottom edge moves.
         transformOrigin = TransformOrigin(.5f, 0f)
-        scaleX = scale.value
-        scaleY = scale.value
+        scaleX = inspected ?: scale.value
+        scaleY = inspected ?: scale.value
     }
 }

@@ -5,20 +5,23 @@ on:
     branches:
       - master
       - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'production' }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # Optional web-dist CDN branch; PRs never publish.
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -32,11 +35,31 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      - name: Test deployment preparation
+        run: node --test scripts/prepare-web-deploy.test.mjs
+
       - name: Build web distribution
-        run: ./gradlew :webApp:wasmJsBrowserDistribution
+        run: ./gradlew :shared:checkAuroraPages :webApp:wasmJsBrowserDistribution --console=plain
+
+      - name: Prepare standalone Pages distribution
+        run: node scripts/prepare-web-deploy.mjs webApp/build/dist/wasmJs/productionExecutable
+
+      - name: Install browser smoke test
+        run: |
+          npm ci --prefix scripts/web-tests
+          npm exec --prefix scripts/web-tests -- playwright install --with-deps chromium
+
+      - name: Test production site under repository path
+        run: node scripts/web-tests/smoke.mjs webApp/build/dist/wasmJs/productionExecutable
 
       - name: Publish web assets to CDN branch
+        if: github.event_name != 'pull_request' && vars.WEB_ASSETS_CDN == 'true'
         id: publish-assets
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -56,6 +79,7 @@ jobs:
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Prepare fast CDN loading
+        if: steps.publish-assets.outcome == 'success'
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           ASSETS_COMMIT: ${{ steps.publish-assets.outputs.commit }}
@@ -79,17 +103,25 @@ jobs:
             node scripts/prepare-web-deploy.mjs "$dist"
           fi
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
+      - name: Test CDN loading and script fallback
+        if: steps.publish-assets.outcome == 'success'
+        run: node scripts/web-tests/smoke.mjs webApp/build/dist/wasmJs/productionExecutable
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: webApp/build/dist/wasmJs/productionExecutable
+          include-hidden-files: true
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

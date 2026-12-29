@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import ru.aequicor.uikit.gallery.motion.StoryboardHost
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraTheme
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
@@ -34,17 +35,19 @@ fun UIKitRoot(
                     .background(Aurora.colors.background)
                     .safeContentPadding(),
             ) {
-                GalleryApp(
-                    themeMode = themeMode,
-                    onThemeModeChange = {
-                        themeMode = it
-                        settings.saveTheme(it)
-                    },
-                    onLanguageChange = {
-                        language = it
-                        settings.saveLanguage(it)
-                    },
-                )
+                StoryboardHost(preferences) {
+                    GalleryApp(
+                        themeMode = themeMode,
+                        onThemeModeChange = {
+                            themeMode = it
+                            settings.saveTheme(it)
+                        },
+                        onLanguageChange = {
+                            language = it
+                            settings.saveLanguage(it)
+                        },
+                    )
+                }
             }
         }
     }

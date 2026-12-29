@@ -1,31 +1,82 @@
 package ru.aequicor.uikit.pages.icon_button
 
+import ru.aequicor.uikit.gallery.motion.rememberExampleValue
 import androidx.compose.runtime.*
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.pages.motion.compactPress
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
+    preview = {
+        var saved by remember { mutableStateOf(false) }
+        AuroraIconButton(AuroraIcons.Star, AuroraStrings.Favorite.text, { saved = !saved }, selected = saved)
+    },
+    addedAt = kotlin.time.Instant.parse("2026-12-28T16:10:19.081245Z"),
     spec = Specification(
-        anatomy = Label("Кнопка 32 dp и иконка 16 dp.", "32 dp button with a 16 dp icon."),
-        variants = Label("Обычная или выбранная.", "Default or selected."),
-        states = Label("Наведение, нажатие, клавиатурный фокус и выбор.", "Hover, pressed, keyboard focus and selection."),
-        behavior = Label("Нажмите на звезду, чтобы переключить выбор.", "Press the star to toggle selection."),
-        accessibility = Label("Задайте описание действия для вспомогательных технологий.", "Supply a meaningful action label."),
-        keyboard = Label("Tab показывает рамку фокуса. Enter активирует кнопку.", "Tab reveals focus. Enter activates the button."),
+        usage = listOf(
+            UsageTopic(AuroraStrings.IconToggleTitle, AuroraStrings.IconToggleGuide, UsageExamples.IconToggleExample),
+            UsageTopic(AuroraStrings.IconNameTitle, AuroraStrings.IconNameGuide, UsageExamples.IconNameExample),
+        ),
+        anatomy = AuroraStrings.IconButtonAnatomy,
+        variants = AuroraStrings.IconButtonVariants,
+        states = AuroraStrings.IconButtonStates,
+        sizing = ComponentSizing(
+            width = AuroraStrings.IconButtonLayoutWidth,
+            height = AuroraStrings.IconButtonLayoutHeight,
+            padding = AuroraStrings.IconButtonLayoutPadding,
+        ),
+        behavior = AuroraStrings.IconButtonBehavior,
+        accessibility = AuroraStrings.IconButtonAccessibility,
+        keyboard = AuroraStrings.IconButtonKeyboard,
         motion = compactPress,
-        api = "icon: ImageVector · contentDescription: String? · onClick: () → Unit · selected: Boolean = false · shape: Shape?",
+        api = listOf(
+            ApiParameter("icon: ImageVector", AuroraStrings.ApiButtonIcon),
+            ApiParameter("contentDescription: String?", AuroraStrings.ApiContentDescription),
+            ApiParameter("onClick: () → Unit", AuroraStrings.ApiOnClick),
+            ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier, inOverview = false),
+            ApiParameter("selected: Boolean = false", AuroraStrings.ApiIconSelected),
+            ApiParameter("shape: Shape? = null", AuroraStrings.ApiIconShape),
+            ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions, inOverview = false),
+        ),
         tokens = listOf(Token.Secondary, Token.Small, Token.Spring),
     ),
     related = listOf("button", "icons", "hover-effect"),
-    thumbnail = { androidx.compose.material3.Icon(AuroraIcons.Star, null, tint = ru.aequicor.uikit.theme.Aurora.colors.primary) },
     section = GallerySection.Components,
-    title = Label("Кнопка-иконка", "Icon Button"),
-    description = Label("Одно действие с графической подписью.", "A single action represented by an icon."),
+    title = AuroraStrings.IconButton,
+    codeName = "AuroraIconButton",
+    searchAliases = AuroraStrings.IconButtonKeywords,
+    description = AuroraStrings.IconButtonDescription,
     content = {
-        var saved by remember { mutableStateOf(false) }
-        AuroraIconButton(AuroraIcons.Star, Label("В избранное", "Favorite").text, { saved = !saved }, selected = saved)
+        var icon by rememberExampleValue("icon", "Star")
+        var description by rememberExampleValue<String?>("contentDescription", null)
+        val icons = mapOf("Star" to AuroraIcons.Star, "Check" to AuroraIcons.Check,
+            "Search" to AuroraIcons.Search, "Play" to AuroraIcons.Play)
+        val label = description ?: AuroraStrings.Favorite.text
+        var saved by rememberExampleValue("saved", false)
+        StatePreview(
+            saved,
+            listOf(false to AuroraStrings.IconButtonDefault, true to AuroraStrings.IconButtonSelected),
+            { saved = it },
+            code = {
+                """
+                    var selected by remember { mutableStateOf($saved) }
+                    AuroraIconButton(
+                        icon = AuroraIcons.$icon,
+                        contentDescription = ${label.kotlinLiteral()},
+                        onClick = { selected = !selected },
+                        selected = selected,
+                    )
+                """.trimIndent()
+            },
+            properties = {
+                PropertyChoice("icon", icon, icons.keys.map { it to it }) { icon = it }
+                PropertyText("contentDescription", label) { description = it }
+                PropertyToggle("selected", saved) { saved = it }
+            },
+        ) {
+            AuroraIconButton(icons.getValue(icon), label, { saved = !saved }, selected = saved)
+        }
     },
-    snippet = { """AuroraIconButton(AuroraIcons.Star, "Favorite", { saved = !saved }, selected = saved)""" },
 )

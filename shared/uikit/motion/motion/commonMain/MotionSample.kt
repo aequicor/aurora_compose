@@ -24,3 +24,14 @@ internal fun observeMotion(key: String, read: () -> Map<String, Float>) {
         onDispose { probe.detach(key) }
     }
 }
+
+/** Optional, scoped to the example being inspected. No gallery dependencies in kit code. */
+internal class MotionFrame(
+    val scenario: String,
+    val properties: Map<String, Float>,
+    val progress: Float,
+    val elapsedMs: Int,
+    val reversing: Boolean,
+)
+
+internal val LocalMotionFrame = androidx.compose.runtime.compositionLocalOf<MotionFrame?> { null }

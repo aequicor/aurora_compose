@@ -16,11 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.CompletionMark
 import ru.aequicor.uikit.motion.RollingCount
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.motion.disclosureRotation
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.theme.Aurora
@@ -41,7 +41,8 @@ internal fun TodoListHeader(
         modifier = modifier
             .fillMaxWidth()
             .hoverAction(Aurora.shapes.medium, onClick = onToggle)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .smoothContentSize(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HeaderIcon(isAllComplete = isAllComplete)
@@ -50,8 +51,6 @@ internal fun TodoListHeader(
             text = title,
             style = Aurora.typography.titleSmall,
             color = colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))

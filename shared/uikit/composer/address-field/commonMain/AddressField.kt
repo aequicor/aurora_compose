@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.components.AuroraIconButton
+import ru.aequicor.uikit.components.CompactButtonSize
 import ru.aequicor.uikit.components.AuroraOutlinedTextField
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 fun AddressField(
@@ -23,7 +25,9 @@ fun AddressField(
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
         verticalAlignment = Alignment.CenterVertically) {
         AuroraOutlinedTextField(value, onValueChange, label, Modifier.weight(1f),
-            placeholder = "https://example.org", errorText = invalidLabel.takeIf { invalid })
-        if (value.isNotEmpty()) AuroraIconButton(AuroraIcons.Close, clearLabel, { onValueChange("") })
+            placeholder = AuroraStrings.SampleAddress.text, errorText = invalidLabel.takeIf { invalid })
+        Box(Modifier.size(CompactButtonSize)) {
+            if (value.isNotEmpty()) AuroraIconButton(AuroraIcons.Close, clearLabel, { onValueChange("") })
+        }
     }
 }

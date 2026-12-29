@@ -53,6 +53,8 @@ internal fun Modifier.navigationPress(pressed: Boolean, reduced: Boolean): Modif
 
 @Composable
 internal fun Modifier.disclosureIndicator(expanded: Boolean, reduced: Boolean): Modifier {
+    val inspected = LocalMotionFrame.current?.properties?.get("reveal")
+    if (inspected != null) return graphicsLayer { rotationZ = 90f * inspected }
     val angle by animateFloatAsState(
         if (expanded) 90f else 0f,
         if (reduced) snap() else spring(stiffness = 600f, dampingRatio = 1.08866f),
@@ -63,21 +65,27 @@ internal fun Modifier.disclosureIndicator(expanded: Boolean, reduced: Boolean): 
 
 /** A single transition owns the parent and all its children, including reversals. */
 internal class CollapsingMotion(
-    private val transition: Transition<Boolean>,
+    private val transition: Transition<Boolean>?,
     private val reduced: Boolean,
 ) {
     @Composable
     fun item(index: Int, count: Int): Modifier {
-        val progress by transition.animateFloat(
+        val frame = LocalMotionFrame.current
+        val enterDelay = 35 + 45 * index.coerceAtMost(5)
+        val exitDelay = 25 * (count - index - 1).coerceAtMost(5)
+        val progress = if (frame != null && transition == null) {
+            if (frame.reversing) 1f - RevealEase.transform(((frame.elapsedMs - exitDelay) / 140f).coerceIn(0f, 1f))
+            else RevealEase.transform(((frame.elapsedMs - enterDelay) / 180f).coerceIn(0f, 1f))
+        } else requireNotNull(transition).animateFloat(
             transitionSpec = {
                 when {
                     reduced -> snap()
-                    targetState -> tween(180, 35 + 45 * index.coerceAtMost(5), RevealEase)
-                    else -> tween(140, 25 * (count - index - 1).coerceAtMost(5), RevealEase)
+                    targetState -> tween(180, enterDelay, RevealEase)
+                    else -> tween(140, exitDelay, RevealEase)
                 }
             },
             label = "item-$index",
-        ) { if (it) 1f else 0f }
+        ) { if (it) 1f else 0f }.value
         return Modifier.graphicsLayer {
             val value = progress.coerceIn(0f, 1f)
             alpha = value
@@ -90,6 +98,11 @@ internal class CollapsingMotion(
 
 @Composable
 internal fun CollapsingGroup(expanded: Boolean, reduced: Boolean, content: @Composable CollapsingMotion.() -> Unit) {
+    val inspected = LocalMotionFrame.current?.properties?.get("reveal")
+    if (inspected != null) {
+        if (inspected > 0f) RevealContent(inspected, reduced, CollapsingMotion(null, reduced), content)
+        return
+    }
     val transition = updateTransition(expanded, label = "group")
     val reveal by transition.animateFloat(
         transitionSpec = {
@@ -100,19 +113,27 @@ internal fun CollapsingGroup(expanded: Boolean, reduced: Boolean, content: @Comp
     observeMotion("collapse") { mapOf("reveal" to reveal) }
     if (expanded || transition.currentState || transition.isRunning) {
         val motion = remember(transition, reduced) { CollapsingMotion(transition, reduced) }
-        Box(
-            Modifier.graphicsLayer {
-                clip = true
-                shape = RevealShape
-            }.layout { measurable, constraints ->
-                val child = measurable.measure(constraints)
-                val fraction = if (reduced) 1f else reveal.coerceIn(0f, 1f)
-                layout(child.width, (child.height * fraction).roundToInt()) {
-                    child.placeRelativeWithLayer(0, 0) {
-                        alpha = reveal.coerceIn(0f, 1f)
-                    }
+        RevealContent(reveal, reduced, motion, content)
+    }
+}
+
+@Composable
+private fun RevealContent(
+    reveal: Float, reduced: Boolean, motion: CollapsingMotion,
+    content: @Composable CollapsingMotion.() -> Unit,
+) {
+    Box(
+        Modifier.graphicsLayer {
+            clip = true
+            shape = RevealShape
+        }.layout { measurable, constraints ->
+            val child = measurable.measure(constraints)
+            val fraction = if (reduced) 1f else reveal.coerceIn(0f, 1f)
+            layout(child.width, (child.height * fraction).roundToInt()) {
+                child.placeRelativeWithLayer(0, 0) {
+                    alpha = reveal.coerceIn(0f, 1f)
                 }
             }
-        ) { motion.content() }
-    }
+        }
+    ) { motion.content() }
 }

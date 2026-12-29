@@ -12,6 +12,7 @@ import ru.aequicor.uikit.tokens.toMillisInt
 @Composable
 internal fun strikeThrough(isCompleted: Boolean): Float {
     val motion = Aurora.motion
+    LocalMotionFrame.current?.properties?.get("strike")?.let { return if (isCompleted) it else 0f }
     val strikeProgress by animateFloatAsState(
         targetValue = if (isCompleted) 1f else 0f,
         animationSpec = tween(

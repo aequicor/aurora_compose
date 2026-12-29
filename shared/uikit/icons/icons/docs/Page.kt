@@ -2,12 +2,16 @@ package ru.aequicor.uikit.pages.icons
 
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.IconsDemo
+import ru.aequicor.uikit.gallery.demos.IconsPreview
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
+    preview = { IconsPreview() },
     section = GallerySection.Icons,
-    title = label(AuroraStrings.Icons),
-    description = label(AuroraStrings.IconsDescription),
+    title = AuroraStrings.Icons,
+    keywords = "AuroraIcons",
+    searchAliases = AuroraStrings.IconsKeywords,
+    description = AuroraStrings.IconsDescription,
     content = { IconsDemo() },
     snippet = { snippet },
     stage = Stage.Grid,

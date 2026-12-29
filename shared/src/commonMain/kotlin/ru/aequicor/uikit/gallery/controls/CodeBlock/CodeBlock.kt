@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,9 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import ru.aequicor.uikit.gallery.highlightedKotlin
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
@@ -31,22 +35,15 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 fun CodeBlock(
     code: String,
     modifier: Modifier = Modifier,
-    language: String = "Kotlin",
+    language: String = AuroraStrings.Kotlin.text,
     maxLines: Int = Int.MAX_VALUE,
+    highlightKotlin: Boolean = false,
 ) {
     val colors = Aurora.colors
     val shapes = Aurora.shapes
-    val clipboard = LocalClipboardManager.current
-    var isCopied by remember { mutableStateOf(false) }
     val frameShape = shapes.rounded(24.dp)
     val contentShape = shapes.rounded(16.dp)
     val frameColor = if (colors.isDark) colors.surfaceContainer else colors.surfaceInset
-    LaunchedEffect(isCopied) {
-        if (isCopied) {
-            delay(1500)
-            isCopied = false
-        }
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -71,15 +68,7 @@ fun CodeBlock(
                     color = colors.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
-                AuroraIconButton(
-                    icon = if (isCopied) AuroraIcons.Check else AuroraIcons.Copy,
-                    contentDescription = AuroraStrings.Copy.text,
-                    onClick = {
-                        clipboard.setText(AnnotatedString(code))
-                        isCopied = true
-                    },
-                    shape = shapes.pill,
-                )
+                CopyButton(code)
             }
             Box(
                 Modifier
@@ -87,15 +76,41 @@ fun CodeBlock(
                     .height(1.dp)
                     .background(colors.border),
             )
+            val style = Aurora.typography.code
+            val viewport = if (maxLines == Int.MAX_VALUE) Modifier else {
+                val height = with(LocalDensity.current) { style.lineHeight.toDp() * maxLines }
+                Modifier.heightIn(max = height).verticalScroll(rememberScrollState())
+            }
             Text(
-                text = code.trimIndent(),
-                maxLines = maxLines,
-                style = Aurora.typography.code,
+                text = if (highlightKotlin) highlightedKotlin(code.trimIndent()) else AnnotatedString(code.trimIndent()),
+                style = style,
                 color = colors.textPrimary,
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .then(viewport),
             )
         }
     }
+}
+
+@Composable
+internal fun CopyButton(text: String, label: String = AuroraStrings.Copy.text) {
+    val clipboard = LocalClipboardManager.current
+    var isCopied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(isCopied) {
+        if (isCopied) {
+            delay(1500)
+            isCopied = false
+        }
+    }
+    AuroraIconButton(
+        icon = if (isCopied) AuroraIcons.Check else AuroraIcons.Copy,
+        contentDescription = label,
+        onClick = {
+            clipboard.setText(AnnotatedString(text))
+            isCopied = true
+        },
+        shape = Aurora.shapes.pill,
+    )
 }

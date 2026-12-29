@@ -16,8 +16,8 @@ class HoverEffectTest {
     @Test
     fun shapesShareHoverWithoutChangingSelection() = runDesktopComposeUiTest(width = 1200, height = 910) {
         setContent { TestGallery() }
-        onNodeWithText("Effects").assertIsDisplayed().performClick()
-        onNodeWithText("Hover effect").performScrollTo().performClick()
+        onNodeWithText("Effects").performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag("catalog-card-hover-effect").performClick()
         for (name in listOf("Circle", "Tile", "Pill")) {
             val target = onNodeWithContentDescription(name)
             val before = target.captureToImage().toPixelMap()
@@ -35,7 +35,10 @@ class HoverEffectTest {
         val image = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
         File("build/visual-check").apply { mkdirs() }.resolve("hover-effect.png")
             .writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        onNodeWithText("Open in Motion →").assertDoesNotExist()
+        onNodeWithTag("storyboard-expand").performScrollTo().performClick()
         onNodeWithText("Open in Motion →").performScrollTo().performClick()
+        onNodeWithTag("storyboard-overlay").assertDoesNotExist()
         onNodeWithTag("scenario-hover").assertExists()
         onNodeWithTag("motion-player").performScrollTo().assertIsDisplayed()
     }

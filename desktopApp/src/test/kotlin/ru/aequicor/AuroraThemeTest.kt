@@ -54,10 +54,10 @@ class AuroraThemeTest {
                     assertEquals(FontWeight.Normal, style.fontWeight, label)
                     assertEquals(color, style.color, label)
                 }
-                checkText("Типографика", 22, 28, colors.textPrimary)
+                checkText("Крупный заголовок", 22, 28, colors.textPrimary)
                 checkText("Заголовок раздела", 18, 24, colors.textPrimary)
                 checkText("Заголовок панели", 15, 20, colors.textPrimary)
-                checkText("Стили текста от крупного заголовка до подписи.", 15, 22, colors.textSecondary)
+                onNodeWithText("Стили текста от крупного заголовка до подписи.").assertDoesNotExist()
                 checkText("Основной текст для описаний и пояснений", 15, 22, colors.textSecondary)
                 checkText("Пример", 14, 20, colors.textPrimary)
                 checkText("Подпись и метаданные", 12, 16, colors.textTertiary)

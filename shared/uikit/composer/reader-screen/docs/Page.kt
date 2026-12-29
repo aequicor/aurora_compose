@@ -13,13 +13,22 @@ import ru.aequicor.uikit.composer.*
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.illustrations.*
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
-    thumbnail = { AuroraBanner(Modifier.fillMaxSize()) },
+    preview = {
+        ReaderScreen(
+            AuroraStrings.Journal.text, ReaderState.Ready,
+            modifier = Modifier.height(168.dp),
+            loading = "", error = "", retry = "", onRetry = {}, illustration = {},
+            webView = { AuroraBanner(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) },
+        )
+    },
     section = GallerySection.Composer,
-    title = Label("Экран с WebView", "WebView screen"),
-    description = Label("В этом примере WebView заменён локальной статьёй. Проверьте загрузку и повтор после ошибки.",
-        "A local article stands in for a WebView. Try loading and retrying after an error."),
+    title = AuroraStrings.ReaderScreen,
+    keywords = "ReaderScreen",
+    searchAliases = AuroraStrings.ReaderKeywords,
+    description = AuroraStrings.ReaderDescription,
     stage = Stage.Screen,
     content = { ReaderDemo() },
     snippet = { """
@@ -44,30 +53,27 @@ private fun ReaderDemo() {
         }
     }
     Column(Modifier.fillMaxSize().padding(8.dp)) {
-        AuroraTabs(listOf(Label("Загрузка", "Loading").text, Label("Статья", "Article").text,
-            Label("Ошибка", "Error").text), state.ordinal, {
+        val tabs = listOf(AuroraStrings.Loading, AuroraStrings.Article, AuroraStrings.Error)
+        AuroraTabs(tabs.map { it.text }, state.ordinal, {
             retrying = false
             state = ReaderState.entries[it]
-        })
+        }, labelWidths = tabs.map { it.widestLabel() }, compact = true)
         ReaderScreen(
-            Label("Журнал Aurora", "Aurora journal").text, state,
-            Label("Загружаем статью…", "Loading article…").text,
-            Label("Статья недоступна", "Article unavailable").text,
-            Label("Повторить", "Retry").text,
+            AuroraStrings.Journal.text, state,
+            AuroraStrings.LoadingArticle.text,
+            AuroraStrings.ArticleUnavailable.text,
+            AuroraStrings.Retry.text,
             { retrying = true; state = ReaderState.Loading },
             illustration = { EmptyTasksIllustration(Modifier.size(158.dp, 112.dp)) },
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 AuroraBanner(Modifier.fillMaxWidth().height(172.dp))
-                Text(Label("Как устроено движение", "Designing motion").text, style = Aurora.typography.display)
+                Text(AuroraStrings.ArticleTitle.text, style = Aurora.typography.display)
                 for (block in listOf(
-                    Label("Короткое изменение цвета подтверждает нажатие. Для перехода между экранами глазу нужно больше времени.",
-                        "A quick color change confirms a tap. A transition between screens needs more time to follow."),
-                    Label("Если меню закрыть и тут же открыть, панель продолжит движение из текущей точки.",
-                        "When you close and immediately reopen a menu, it continues from its current position."),
-                    Label("При уменьшенном движении можно сохранить изменение прозрачности и убрать перемещение.",
-                        "Reduced motion can preserve fading while avoiding translation."),
+                    AuroraStrings.ArticleTiming,
+                    AuroraStrings.ArticleMenu,
+                    AuroraStrings.ArticleMotion,
                 )) Text(block.text, style = Aurora.typography.body)
             }
         }

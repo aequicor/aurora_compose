@@ -56,16 +56,18 @@ fun NavigationShellTemplate(
                 true
             } else false
         }.focusRequester(shellFocus).focusable()
-        if (isCompact) {
-            Box(Modifier.fillMaxSize().then(shortcuts)) {
-                Column(Modifier.fillMaxSize()) {
-                    topBar(true)
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        content(true)
+        // Keep the same page in composition when the sidebar becomes a drawer.
+        Column(Modifier.fillMaxSize().then(shortcuts)) {
+            topBar(isCompact)
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                if (!isCompact) {
+                    Box(Modifier.width(sidebarWidth(rail, spacing.sidebarWidth)).fillMaxHeight()) {
+                        sidebar(false)
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    content(isCompact)
+                    if (isCompact) {
                         ScrimTransition(isDrawerOpen) {
                             Box(
                                 Modifier
@@ -79,33 +81,7 @@ fun NavigationShellTemplate(
                                     },
                             )
                         }
-                        DrawerTransition(isDrawerOpen) {
-                            sidebar(true)
-                        }
-                    }
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().then(shortcuts)) {
-                topBar(false)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    Box(
-                        Modifier
-                            .width(sidebarWidth(rail, spacing.sidebarWidth))
-                            .fillMaxHeight(),
-                    ) {
-                        sidebar(false)
-                    }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
-                        content(false)
+                        DrawerTransition(isDrawerOpen) { sidebar(true) }
                     }
                 }
             }

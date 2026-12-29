@@ -1,20 +1,33 @@
 package ru.aequicor.uikit.pages.__PACKAGE__
 
 import ru.aequicor.uikit.gallery.*
+import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
+__ADDED_AT__
     section = GallerySection.__SECTION__,
-    title = Label("__TITLE__"),
-    description = Label("TODO_RU", "TODO_EN"),
-    content = { /* TODO_EXAMPLE */ },
-    snippet = { "TODO_USAGE" },
+    title = AuroraStrings.__PREFIX__Title,
+    codeName = "Aurora__PREFIX__",
+    description = AuroraStrings.__PREFIX__Description,
+    searchAliases = AuroraStrings.__PREFIX__Keywords,
+    content = { /* TODO_EXAMPLE: StatePreview with properties and code generated from the same state */ },
+    related = listOf(/* TODO_RELATED */),
+    preview = { /* TODO_LIVE_COMPONENT */ },
+__STATIC_SNIPPET__
     spec = Specification(
-        anatomy = Label("TODO_RU", "TODO_EN"),
-        variants = Label("TODO_RU", "TODO_EN"),
-        states = Label("TODO_RU", "TODO_EN"),
-        behavior = Label("TODO_RU", "TODO_EN"),
-        accessibility = Label("TODO_RU", "TODO_EN"),
-        api = "TODO_API",
+        anatomy = AuroraStrings.__PREFIX__Anatomy,
+        variants = AuroraStrings.__PREFIX__Variants,
+        states = AuroraStrings.__PREFIX__States,
+        sizing = ComponentSizing(
+            width = AuroraStrings.__PREFIX__LayoutWidth,
+            height = AuroraStrings.__PREFIX__LayoutHeight,
+            padding = AuroraStrings.__PREFIX__LayoutPadding,
+        ),
+        behavior = AuroraStrings.__PREFIX__Behavior,
+        accessibility = AuroraStrings.__PREFIX__Accessibility,
+        api = listOf(
+            ApiParameter("TODO_SIGNATURE", AuroraStrings.__PREFIX__ApiParameter),
+        ),
         tokens = listOf(/* TODO_TOKENS */),
     ),
 )

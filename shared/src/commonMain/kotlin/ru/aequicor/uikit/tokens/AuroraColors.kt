@@ -29,6 +29,14 @@ data class AuroraColors(
     val navigationSelectedHover: Color = navigationSelected,
     val chatBackdrop: Color = background,
     val menuSurface: Color = background,
+    val fieldText: Color = textPrimary,
+    val fieldLabel: Color = textSecondary,
+    val fieldHint: Color = textSecondary,
+    val fieldFill: Color = surfaceInset,
+    val fieldBorder: Color = borderStrong,
+    val fieldDivider: Color = border,
+    val fieldAccent: Color = primary,
+    val fieldChip: Color = primaryContainer,
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
 }

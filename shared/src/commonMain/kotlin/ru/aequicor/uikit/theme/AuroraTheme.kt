@@ -1,5 +1,7 @@
 package ru.aequicor.uikit.theme
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -10,11 +12,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import aurora_compose.shared.generated.resources.Res
 import aurora_compose.shared.generated.resources.golos_text
+import aurora_compose.shared.generated.resources.inter_medium
+import aurora_compose.shared.generated.resources.inter_regular
+import aurora_compose.shared.generated.resources.inter_semibold
+import aurora_compose.shared.generated.resources.jetbrains_mono_regular
 import org.jetbrains.compose.resources.Font
 import ru.aequicor.getPlatform
+import ru.aequicor.uikit.primitives.AuroraIndication
+import ru.aequicor.uikit.primitives.FocusNavigation
+import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.tokens.AuroraColors
+import ru.aequicor.uikit.tokens.AuroraFocus
 import ru.aequicor.uikit.tokens.AuroraMotion
 import ru.aequicor.uikit.tokens.AuroraShapes
 import ru.aequicor.uikit.tokens.AuroraSpacing
@@ -22,12 +33,15 @@ import ru.aequicor.uikit.tokens.AuroraTypography
 import ru.aequicor.uikit.tokens.auroraDarkColors
 import ru.aequicor.uikit.tokens.auroraLightColors
 
+internal expect val systemFieldFont: FontFamily?
+
 val LocalAuroraColors = staticCompositionLocalOf { auroraLightColors() }
 val LocalAuroraTypography = staticCompositionLocalOf {
     AuroraTypography.heartbeat(FontFamily.SansSerif, getPlatform().usesTouchLayout)
 }
 val LocalAuroraSpacing = staticCompositionLocalOf { AuroraSpacing() }
 val LocalAuroraShapes = staticCompositionLocalOf { AuroraShapes() }
+val LocalAuroraFocus = staticCompositionLocalOf { AuroraFocus() }
 val LocalAuroraMotion = staticCompositionLocalOf { AuroraMotion() }
 
 object Aurora {
@@ -43,6 +57,9 @@ object Aurora {
     val shapes: AuroraShapes
         @Composable @ReadOnlyComposable get() = LocalAuroraShapes.current
 
+    val focus: AuroraFocus
+        @Composable @ReadOnlyComposable get() = LocalAuroraFocus.current
+
     val motion: AuroraMotion
         @Composable @ReadOnlyComposable get() = LocalAuroraMotion.current
 }
@@ -50,6 +67,10 @@ object Aurora {
 @Composable
 fun AuroraTheme(
     themeMode: ThemeMode,
+    focus: AuroraFocus = LocalAuroraFocus.current,
+    motion: AuroraMotion = LocalAuroraMotion.current,
+    shapes: AuroraShapes = LocalAuroraShapes.current,
+    spacing: AuroraSpacing = LocalAuroraSpacing.current,
     content: @Composable () -> Unit,
 ) {
     val colors = when (themeMode) {
@@ -57,17 +78,40 @@ fun AuroraTheme(
         ThemeMode.AuroraDark -> auroraDarkColors()
     }
     val golos = golosText()
-    val typography = remember(golos) { AuroraTypography.heartbeat(golos, getPlatform().usesTouchLayout) }
+    val fields = systemFieldFont ?: FontFamily(
+        Font(Res.font.inter_regular), Font(Res.font.inter_medium, FontWeight.Medium),
+        Font(Res.font.inter_semibold, FontWeight.SemiBold),
+    )
+    val mono = FontFamily(Font(Res.font.jetbrains_mono_regular))
+    val typography = remember(golos, fields, mono) {
+        val base = AuroraTypography.heartbeat(golos, getPlatform().usesTouchLayout)
+        base.copy(
+            fieldText = base.body.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 24.sp),
+            fieldLabel = base.label.copy(fontFamily = fields, fontSize = 14.sp, lineHeight = 20.sp,
+                fontWeight = FontWeight(550)),
+            fieldHeading = base.titleMedium.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 22.sp,
+                letterSpacing = (-0.55).sp, fontWeight = FontWeight.SemiBold),
+            fieldNumber = base.code.copy(fontFamily = mono, fontFeatureSettings = "zero", fontSize = 12.sp, lineHeight = 18.sp),
+        )
+    }
+    val parent = LocalFocusNavigation.current
+    val navigation = parent ?: remember { FocusNavigation() }
     CompositionLocalProvider(
+        LocalFocusNavigation provides navigation,
+        LocalAuroraFocus provides focus,
+        LocalIndication provides remember { AuroraIndication() },
         LocalAuroraColors provides colors,
         LocalAuroraTypography provides typography,
-        LocalAuroraSpacing provides AuroraSpacing(),
-        LocalAuroraShapes provides AuroraShapes(),
-        LocalAuroraMotion provides AuroraMotion(),
+        LocalAuroraSpacing provides spacing,
+        LocalAuroraShapes provides shapes,
+        LocalAuroraMotion provides motion,
         LocalContentColor provides colors.textPrimary,
         LocalTextStyle provides typography.body,
     ) {
-        content()
+        // Observe the originating event once, even when Tab moves across nested themes.
+        if (parent == null) {
+            Box(navigation.observer, propagateMinConstraints = true) { content() }
+        } else content()
     }
 }
 

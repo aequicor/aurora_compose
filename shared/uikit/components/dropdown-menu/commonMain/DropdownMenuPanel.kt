@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -74,11 +76,16 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.PanelTransitionState
+import ru.aequicor.uikit.motion.LocalMotionFrame
 import ru.aequicor.uikit.motion.PopMark
 import ru.aequicor.uikit.motion.glideHighlight
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.motion.radioMark
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
+
+/** Inline hosts provide layout space for a panel without creating a popup window. */
+internal val LocalInlineMenu = staticCompositionLocalOf { false }
 
 internal val DropdownPanelPadding = 9.dp
 private val MenuPanelHorizontalInset = DropdownPanelPadding
@@ -120,13 +127,27 @@ internal fun MenuPanelHost(
     onOutsideDismiss: (() -> Unit)?,
     content: @Composable () -> Unit,
 ) {
-    val transition = popupTransition(open, instant, reduceMotion) {
+    val inline = LocalInlineMenu.current
+    val frame = LocalMotionFrame.current
+    val transition = if (frame != null) remember { PanelTransitionState() } else popupTransition(open, instant, reduceMotion) {
         level.prepareForOpen()
         level.placementState.reset()
-        if (level.parent == null) level.root.keyRouter.setActive(level)
+        if (!inline && level.parent == null) level.root.keyRouter.setActive(level)
     }
 
-    if (!transition.present) return
+    val present = if (frame != null) open else transition.present
+    if (!present) return
+    if (inline) {
+        // Reserve space with the panel transition, without clipping its shadow or
+        // creating a focusable popup outside the host.
+        val inlineLayout = Modifier.layout { measurable, constraints ->
+            val panel = measurable.measure(constraints)
+            val height = if (frame != null) sideOffsetPx + panel.height else ((sideOffsetPx + panel.height) * transition.alpha.value).roundToInt()
+            layout(panel.width, height) { panel.placeRelative(0, sideOffsetPx) }
+        }
+        MenuPanelSurface(level, transition, inlineLayout.then(panelModifier), content)
+        return
+    }
 
     val placementState = level.placementState
     val positionProvider = remember(placementState) {
@@ -330,6 +351,8 @@ private fun MenuPanelSurface(
     level.verticalPaddingPx = with(density) { DropdownPanelPadding.toPx() }.roundToInt()
     val shape = RoundedCornerShape(MenuPanelCornerRadius)
 
+    val inline = LocalInlineMenu.current
+    val frame = LocalMotionFrame.current
     val activeEntry = level.activeEntry
     val targetRect = activeEntry
         ?.takeIf { it.enabled }
@@ -337,7 +360,11 @@ private fun MenuPanelSurface(
     val glide = level.glide
     val reduceMotion = level.root.reduceMotion
     val highlight = glideHighlight(targetRect, glide, reduceMotion)
-    val showHighlight = targetRect != null
+    val inspected = if (frame?.scenario == "glide") {
+        val shift = with(density) { frame.properties.getValue("y").dp.toPx() }
+        level.itemBounds.values.minByOrNull { it.top }?.translate(Offset(0f, shift))
+    } else null
+    val showHighlight = inspected != null || targetRect != null
     val highlightTone = activeEntry?.tone ?: AuroraDropdownMenuTone.Default
     val parentLevel = level.parent
     val isSubPanel = parentLevel != null
@@ -354,17 +381,23 @@ private fun MenuPanelSurface(
                     pivotFractionY = placement?.originYFraction ?: 0f,
                 )
                 val direction = placement?.sideDirection() ?: Offset(0f, -1f)
-                translationX = transition.travel.value * direction.x
-                translationY = transition.travel.value * direction.y
-                scaleX = transition.scale.value
-                scaleY = transition.scale.value
-                alpha = if (placement == null) 0f else transition.alpha.value
+                val travel = if (frame != null) (frame.properties["travel"] ?: 0f).dp.toPx() else transition.travel.value
+                translationX = travel * direction.x
+                translationY = travel * direction.y
+                scaleX = if (frame == null) transition.scale.value else frame.properties["scale"] ?: 1f
+                scaleY = scaleX
+                alpha = when {
+                    frame != null -> frame.properties["alpha"] ?: 1f
+                    !inline && placement == null -> 0f
+                    else -> transition.alpha.value
+                }
             }
             .defaultMinSize(minWidth = 192.dp)
             .dropShadow(shape, MenuShadow)
             .background(colors.menuSurface, shape)
             .border(1.dp, colors.border, shape)
             .clip(shape)
+            .then(if (inline || level.root.reduceMotion) Modifier else Modifier.smoothContentSize())
             .then(
                 if (!isSubPanel) {
                     Modifier.onPreviewKeyEvent { event -> level.root.keyRouter.handleKey(event) }
@@ -428,8 +461,8 @@ private fun MenuPanelSurface(
                                 }
                                 drawRoundRect(
                                     color = color,
-                                    topLeft = Offset(highlight.x.value, highlight.y.value),
-                                    size = Size(highlight.width.value, highlight.height.value),
+                                    topLeft = inspected?.topLeft ?: Offset(highlight.x.value, highlight.y.value),
+                                    size = inspected?.size ?: Size(highlight.width.value, highlight.height.value),
                                     cornerRadius = CornerRadius(MenuItemCornerRadius.toPx()),
                                 )
                             }
@@ -586,7 +619,7 @@ internal fun MenuItemRow(
             if (shortcut != null) {
                 AuroraDropdownMenuShortcut(
                     text = shortcut,
-                    modifier = Modifier.padding(start = 16.dp),
+                    modifier = Modifier.padding(start = Aurora.spacing.extraSmall),
                 )
             }
             if (trailing != null) {

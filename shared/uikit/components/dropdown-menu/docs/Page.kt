@@ -1,81 +1,202 @@
 package ru.aequicor.uikit.pages.dropdown_menu
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.gallery.*
-import ru.aequicor.uikit.pages.motion.popup
 import ru.aequicor.uikit.gallery.demos.DropdownMenuDemo
+import ru.aequicor.uikit.gallery.demos.DropdownMenuSettings
+import ru.aequicor.uikit.gallery.motion.LocalPlayback
+import ru.aequicor.uikit.gallery.motion.rememberExampleValue
+import ru.aequicor.uikit.pages.motion.popup
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
+    preview = { DropdownMenuDemo(modifier = Modifier) },
+    addedAt = kotlin.time.Instant.parse("2026-12-28T16:10:14.021685Z"),
     spec = Specification(
-        anatomy = Label("Триггер, панель, группы пунктов, разделители и подменю.", "Trigger, panel, groups, dividers and submenus."),
-        variants = Label("Действие, флажок, одиночный выбор и вложенная группа.", "Action, checkbox, single selection and submenu."),
-        states = Label("Закрыто, открыто, активный пункт, выбранное значение, недоступный пункт.", "Closed, open, active, checked and disabled."),
-        behavior = Label("Откройте меню и наведите на «Поделиться». Переход через зазор к подменю сохраняет его открытым. Нажатие вне меню закрывает его.", "Open and hover Share. Moving across the gap keeps the submenu open. Clicking outside dismisses it."),
-        accessibility = Label("Триггер сообщает состояние раскрытия. После закрытия с клавиатуры фокус возвращается к нему.", "The trigger exposes expansion and receives focus after keyboard dismissal."),
-        keyboard = Label("Enter открывает меню. ↑ и ↓ выбирают пункт, → открывает подменю, ← возвращает назад. Escape закрывает слой.", "Enter opens, ↑ and ↓ move, → enters a submenu, ← goes back. Escape dismisses a layer."),
-        placement = Label("Отступ 6 dp. У края окна панель меняет сторону и ограничивает высоту.", "6 dp gap. Panels flip and limit their height near window edges."),
+        usage = menuTopics(),
+        parts = menuParts(),
+        anatomy = AuroraStrings.MenuAnatomy,
+        variants = AuroraStrings.MenuVariants,
+        states = AuroraStrings.MenuStates,
+        sizing = ComponentSizing(
+            width = AuroraStrings.MenuLayoutWidth,
+            height = AuroraStrings.MenuLayoutHeight,
+            padding = AuroraStrings.MenuLayoutPadding,
+        ),
+        behavior = AuroraStrings.MenuBehavior,
+        accessibility = AuroraStrings.MenuAccessibility,
+        keyboard = AuroraStrings.MenuKeyboard,
+        placement = AuroraStrings.MenuPlacement,
         motion = popup,
-        api = "open: Boolean? · defaultOpen: Boolean · onOpenChange: (Boolean) → Unit · reduceMotion: Boolean · content: @Composable () → Unit",
-        tokens = listOf(Token.Surface, Token.Border, Token.Large, Token.Menu),
+        api = listOf(
+            ApiParameter("open: Boolean? = null", AuroraStrings.ApiMenuOpen),
+            ApiParameter("defaultOpen: Boolean = false", AuroraStrings.ApiMenuDefaultOpen),
+            ApiParameter("onOpenChange: (Boolean) → Unit = {}", AuroraStrings.ApiMenuOnOpenChange),
+            ApiParameter("reduceMotion: Boolean = false", AuroraStrings.ApiReduceMotion, inOverview = false),
+            ApiParameter("content: @Composable () → Unit", AuroraStrings.ApiMenuContent),
+        ),
+        overloads = listOf(
+            ApiOverload("AuroraDropdownMenuTrigger", listOf(
+                ApiParameter("text: String", AuroraStrings.ApiTriggerText),
+                ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+                ApiParameter("disabled: Boolean = false", AuroraStrings.ApiTriggerDisabled),
+                ApiParameter("outlined: Boolean = true", AuroraStrings.ApiTriggerOutlined),
+            )),
+            ApiOverload("AuroraDropdownMenuTrigger", listOf(
+                ApiParameter("text: String", AuroraStrings.ApiTriggerText),
+                ApiParameter("style: AuroraDropdownMenuTriggerStyle", AuroraStrings.ApiTriggerStyle),
+                ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+                ApiParameter("disabled: Boolean = false", AuroraStrings.ApiTriggerDisabled),
+            )),
+        ),
+        tokens = listOf(Token.Surface, Token.Border, Token.Large, Token.Menu, Token.Pill, Token.LabelText, Token.Gap),
     ),
     related = listOf("button"),
-    thumbnail = { MiniLabel(AuroraStrings.Options.text, ru.aequicor.uikit.icons.AuroraIcons.ChevronDown) },
     section = GallerySection.Components,
-    title = label(AuroraStrings.DropdownMenu),
-    description = label(AuroraStrings.DropdownMenuDescription),
-    content = { DropdownMenuDemo() },
-    snippet = { snippet },
+    title = AuroraStrings.DropdownMenu,
+    codeName = "AuroraDropdownMenu",
+    keywords = "AuroraDropdownMenuTrigger AuroraDropdownMenuItem",
+    searchAliases = AuroraStrings.DropdownKeywords,
+    description = AuroraStrings.DropdownMenuDescription,
+    content = {
+        var state by rememberExampleValue("state", MenuState())
+        val settings by rememberExampleValue("menuSettings", DropdownMenuSettings())
+        var customText by rememberExampleValue<String?>("text", null)
+        val text = customText ?: AuroraStrings.Options.text
+        val frame = LocalPlayback.current?.frame
+        val shown = if (frame == null) state else MenuState(
+            open = frame.properties["alpha"] != 0f,
+            style = state.style,
+        )
+        StatePreview(if (shown.disabled) MenuState(disabled = true) else shown, listOf(
+            MenuState() to AuroraStrings.MenuClosed,
+            MenuState(open = true) to AuroraStrings.MenuOpen,
+            MenuState(style = AuroraDropdownMenuTriggerStyle.Borderless) to AuroraStrings.Borderless,
+            MenuState(open = true, style = AuroraDropdownMenuTriggerStyle.Borderless) to AuroraStrings.OpenBorderless,
+            MenuState(style = AuroraDropdownMenuTriggerStyle.Underlined) to AuroraStrings.Underlined,
+            MenuState(open = true, style = AuroraDropdownMenuTriggerStyle.Underlined) to AuroraStrings.OpenUnderlined,
+            MenuState(disabled = true) to AuroraStrings.Disabled,
+        ), { state = it }, title = AuroraStrings.Mode, code = {
+            menuCode(text, shown, settings)
+        }, properties = {
+            PropertyText("text", text) { customText = it }
+            PropertyChoice("style", shown.style, AuroraDropdownMenuTriggerStyle.entries.map { it to it.name }) {
+                state = shown.copy(style = it)
+            }
+            PropertyToggle("disabled", shown.disabled) { state = shown.copy(disabled = it, open = false) }
+        }) {
+            DropdownMenuDemo(
+                modifier = Modifier,
+                triggerText = customText,
+                settings = settings,
+                open = shown.open,
+                onOpenChange = { state = shown.copy(open = it) },
+                disabled = shown.disabled,
+                style = shown.style,
+            )
+        }
+    },
     setup = true,
     stage = Stage.Popup,
 )
 
-private val snippet: String @Composable get() = """
-        var statusBar by remember { mutableStateOf(true) }
-        var panel by remember { mutableStateOf("bottom") }
+private data class MenuState(
+    val open: Boolean = false,
+    val style: AuroraDropdownMenuTriggerStyle = AuroraDropdownMenuTriggerStyle.Outlined,
+    val disabled: Boolean = false,
+)
 
-        AuroraDropdownMenu {
-            AuroraDropdownMenuTrigger(text = "${AuroraStrings.Options.text}")
-            AuroraDropdownMenuContent(modifier = Modifier.width(224.dp)) {
-                AuroraDropdownMenuLabel(text = "${AuroraStrings.Account.text}")
-                AuroraDropdownMenuItem(
-                    text = "${AuroraStrings.Profile.text}",
-                    onClick = { },
-                    leadingIcon = AuroraIcons.User,
-                    shortcut = "⇧⌘P",
+@Composable
+private fun menuCode(text: String, state: MenuState, settings: DropdownMenuSettings) = """
+    var open by remember { mutableStateOf(${state.open}) }
+    AuroraDropdownMenu(open = open, onOpenChange = { open = it }) {
+        AuroraDropdownMenuTrigger(
+            text = ${text.kotlinLiteral()},
+            style = AuroraDropdownMenuTriggerStyle.${state.style.name},
+            disabled = ${state.disabled},
+        )
+        var statusBar by remember { mutableStateOf(${settings.statusBar}) }
+        var compact by remember { mutableStateOf(${settings.compact}) }
+        var panel by remember { mutableStateOf(${settings.panel.kotlinLiteral()}) }
+        AuroraDropdownMenuContent(modifier = Modifier.width(224.dp)) {
+            AuroraDropdownMenuLabel(text = ${AuroraStrings.Account.text.kotlinLiteral()})
+            AuroraDropdownMenuItem(
+                text = ${AuroraStrings.Profile.text.kotlinLiteral()},
+                onClick = {},
+                leadingIcon = AuroraIcons.User,
+                shortcut = "⇧⌘P",
+            )
+            AuroraDropdownMenuItem(
+                text = ${AuroraStrings.Billing.text.kotlinLiteral()},
+                onClick = {},
+                leadingIcon = AuroraIcons.CreditCard,
+                shortcut = "⌘B",
+            )
+            AuroraDropdownMenuItem(
+                text = ${AuroraStrings.Settings.text.kotlinLiteral()},
+                onClick = {},
+                leadingIcon = AuroraIcons.Settings,
+                shortcut = "⌘,",
+            )
+            AuroraDropdownMenuSub {
+                AuroraDropdownMenuSubTrigger(
+                    text = ${AuroraStrings.Share.text.kotlinLiteral()},
+                    leadingIcon = AuroraIcons.Share,
                 )
-                AuroraDropdownMenuSub {
-                    AuroraDropdownMenuSubTrigger(
-                        text = "${AuroraStrings.Share.text}",
-                        leadingIcon = AuroraIcons.Share,
+                AuroraDropdownMenuSubContent(modifier = Modifier.widthIn(min = 192.dp).width(IntrinsicSize.Max)) {
+                    AuroraDropdownMenuItem(
+                        text = ${AuroraStrings.Email.text.kotlinLiteral()},
+                        onClick = {},
+                        leadingIcon = AuroraIcons.Mail,
                     )
-                    AuroraDropdownMenuSubContent(modifier = Modifier.widthIn(min = 192.dp).width(IntrinsicSize.Max)) {
-                        AuroraDropdownMenuItem(text = "${AuroraStrings.Email.text}", onClick = { })
-                        AuroraDropdownMenuItem(text = "${AuroraStrings.CopyLink.text}", onClick = { })
-                    }
+                    AuroraDropdownMenuItem(
+                        text = ${AuroraStrings.Message.text.kotlinLiteral()},
+                        onClick = {},
+                        leadingIcon = AuroraIcons.MessageSquare,
+                    )
+                    AuroraDropdownMenuItem(
+                        text = ${AuroraStrings.CopyLink.text.kotlinLiteral()},
+                        onClick = {},
+                        leadingIcon = AuroraIcons.Link,
+                    )
                 }
-                AuroraDropdownMenuSeparator()
-                AuroraDropdownMenuLabel(text = "${AuroraStrings.View.text}")
-                AuroraDropdownMenuCheckboxItem(
-                    text = "${AuroraStrings.StatusBar.text}",
-                    checked = statusBar,
-                    onCheckedChange = { statusBar = it },
-                )
-                AuroraDropdownMenuSeparator()
-                AuroraDropdownMenuRadioGroup(
-                    value = panel,
-                    onValueChange = { panel = it },
-                ) {
-                    AuroraDropdownMenuRadioItem(text = "${AuroraStrings.Bottom.text}", value = "bottom")
-                    AuroraDropdownMenuRadioItem(text = "${AuroraStrings.Right.text}", value = "right")
-                }
-                AuroraDropdownMenuSeparator()
-                AuroraDropdownMenuItem(
-                    text = "${AuroraStrings.Logout.text}",
-                    onClick = { },
-                    leadingIcon = AuroraIcons.LogOut,
-                    tone = AuroraDropdownMenuTone.Destructive,
+            }
+            AuroraDropdownMenuSeparator()
+            AuroraDropdownMenuLabel(text = ${AuroraStrings.View.text.kotlinLiteral()})
+            AuroraDropdownMenuCheckboxItem(
+                text = ${AuroraStrings.StatusBar.text.kotlinLiteral()},
+                checked = statusBar,
+                onCheckedChange = { statusBar = it },
+            )
+            AuroraDropdownMenuCheckboxItem(
+                text = ${AuroraStrings.CompactRows.text.kotlinLiteral()},
+                checked = compact,
+                onCheckedChange = { compact = it },
+            )
+            AuroraDropdownMenuSeparator()
+            AuroraDropdownMenuLabel(text = ${AuroraStrings.Panel.text.kotlinLiteral()})
+            AuroraDropdownMenuRadioGroup(
+                value = panel,
+                onValueChange = { panel = it },
+            ) {
+                AuroraDropdownMenuRadioItem(text = ${AuroraStrings.Bottom.text.kotlinLiteral()}, value = "bottom")
+                AuroraDropdownMenuRadioItem(text = ${AuroraStrings.Right.text.kotlinLiteral()}, value = "right")
+                AuroraDropdownMenuRadioItem(
+                    text = ${AuroraStrings.Hidden.text.kotlinLiteral()},
+                    value = "hidden",
+                    disabled = true,
                 )
             }
+            AuroraDropdownMenuSeparator()
+            AuroraDropdownMenuItem(
+                text = ${AuroraStrings.Logout.text.kotlinLiteral()},
+                onClick = {},
+                leadingIcon = AuroraIcons.LogOut,
+                shortcut = "⇧⌘Q",
+                tone = AuroraDropdownMenuTone.Destructive,
+            )
         }
-    """.trimIndent()
+    }
+""".trimIndent()

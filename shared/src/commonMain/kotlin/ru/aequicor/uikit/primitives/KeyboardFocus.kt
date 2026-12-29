@@ -1,72 +1,87 @@
 package ru.aequicor.uikit.primitives
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraDepth
 
-/**
- * Actual focus and its visual indicator are independent. Desktop can stay in
- * Keyboard mode during a mouse press, including a click on an already focused item.
- */
+private val KeyEvent.isTabNavigation: Boolean
+    get() = key == Key.Tab && !isCtrlPressed && !isAltPressed && !isMetaPressed
+
+/** The key event belongs to the old target. Its destination must see the same input mode. */
 @Stable
-internal class FocusVisibility {
-    var focused by mutableStateOf(false)
-        private set
-    // A popup can restore focus from a different input context. Prefer the
-    // originating event when known, otherwise use the platform's input mode.
-    private var fromPointer by mutableStateOf<Boolean?>(null)
+internal class FocusNavigation {
+    var keyboard by mutableStateOf<Boolean?>(null)
 
-    val visible: Boolean
-        @Composable get() = focused && when (fromPointer) {
-            true -> false
-            false -> true
-            null -> LocalInputModeManager.current.inputMode == InputMode.Keyboard
-        }
-
-    fun restoringFocus(pointer: Boolean) { fromPointer = pointer }
-
-    // Observe before the target, without consuming input or clearing focus.
     val observer = Modifier
         .pointerInput(this) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                fromPointer = true
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                } while (event.changes.any { it.pressed })
-                if (!focused) fromPointer = null
+            awaitPointerEventScope {
+                while (true) {
+                    if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) {
+                        keyboard = false
+                    }
+                }
             }
         }
-        .onFocusChanged {
-            focused = it.isFocused
-            if (!focused) fromPointer = null
-        }
-        .onPreviewKeyEvent {
-            if (it.type == KeyEventType.KeyDown && it.key == Key.Tab) fromPointer = false
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.isTabNavigation) keyboard = true
             false
         }
+}
+
+internal val LocalFocusNavigation = staticCompositionLocalOf<FocusNavigation?> { null }
+
+@Composable
+internal fun rememberFocusVisibility(): FocusVisibility {
+    val navigation = LocalFocusNavigation.current
+    return remember(navigation) { FocusVisibility(navigation) }
+}
+
+@Stable
+internal class FocusVisibility(shared: FocusNavigation?) {
+    private val navigation = shared ?: FocusNavigation()
+    var focused by mutableStateOf(false)
+        private set
+
+    val visible: Boolean
+        @Composable get() = focused && (navigation.keyboard
+            ?: (LocalInputModeManager.current.inputMode == InputMode.Keyboard))
+
+    /** Keep actual focus; the next Tab or Shift+Tab makes its indicator visible again. */
+    fun hideIndicator() { navigation.keyboard = false }
+
+    val observer = (if (shared == null) navigation.observer else Modifier)
+        .onFocusChanged { focused = it.isFocused }
+}
+
+/** Intercept before an editor can insert a tab. Preserve Enter, text editing and OS shortcuts. */
+@Composable
+internal fun Modifier.fieldNavigation(): Modifier {
+    val manager = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        if (!event.isTabNavigation) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown) {
+            manager.moveFocus(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+        }
+        true
+    }
 }
 
 /** Attach before clickable, selectable or focusable. Static borders belong to the surface itself. */
 @Composable
 fun Modifier.keyboardFocusRing(shape: Shape, color: Color = Aurora.colors.primary): Modifier {
-    val focus = remember { FocusVisibility() }
+    val focus = rememberFocusVisibility()
     val observed = then(focus.observer)
-    return if (focus.visible) observed.border(AuroraDepth.focusRing, color, shape) else observed
+    return if (focus.visible) observed.border(Aurora.focus.ringWidth, color, shape) else observed
 }

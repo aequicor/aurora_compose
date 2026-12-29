@@ -60,7 +60,7 @@ class FocusPolicyTest {
     }
 
     @Test
-    fun textEditingKeepsInitialOutlineUntilKeyboardNavigation() = runDesktopComposeUiTest(width = 380, height = 300) {
+    fun textEditingKeepsInitialOutlineAcrossKeyboardNavigation() = runDesktopComposeUiTest(width = 380, height = 300) {
         setContent {
             AuroraTheme(ThemeMode.AuroraLight) {
                 Column(Modifier.fillMaxSize().background(Aurora.colors.background).padding(20.dp),
@@ -85,11 +85,11 @@ class FocusPolicyTest {
         val keyboardButton = next.captureToImage().toPixelMap()
         next.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
         field.assertIsFocused()
-        assertNotEquals(initial, edge(), "Tab must still show the focus ring")
+        assertEquals(initial, edge(), "Shift+Tab must preserve the resting field border")
         snapshot("field-keyboard")
         field.performMouseInput { click(center) }
         field.assertIsFocused()
-        assertEquals(initial, edge(), "Clicking an already focused field must hide the keyboard ring")
+        assertEquals(initial, edge(), "Clicking an already focused field must preserve the border")
         next.performMouseInput { click(center) }
         mainClock.advanceTimeBy(500)
         val clicked = next.captureToImage().toPixelMap()
@@ -123,15 +123,25 @@ class FocusPolicyTest {
         menu.performKeyInput { pressKey(Key.Enter) }
         onNodeWithText("Select").performKeyInput { pressKey(Key.Escape) }
         menu.assertIsFocused()
+        snapshot("menu-pointer-escape")
+        assertEquals(idle, outerEdge(), "Escape must preserve the pointer focus appearance")
+        menu.performKeyInput { pressKey(Key.Tab) }
+        menu.assertIsFocused()
+        menu.performKeyInput { pressKey(Key.Enter) }
+        onNodeWithText("Select").performKeyInput { pressKey(Key.Escape) }
+        menu.assertIsFocused()
         snapshot("menu-keyboard")
+        assertEquals(idle, outerEdge(), "Escape must also hide the keyboard focus ring")
+        menu.performKeyInput { pressKey(Key.Tab) }
+        menu.assertIsFocused()
         assertNotEquals(idle, outerEdge())
     }
 
     @Test
     fun designRuleIsDiscoverableAndInteractive() = runDesktopComposeUiTest(width = 1220, height = 880) {
         setContent { TestGallery() }
-        onNodeWithText("Design System").performClick()
-        onNodeWithText("Focus and selection").performClick()
+        onNodeWithText("Design System").performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag("catalog-card-focus").performScrollTo().performClick()
         onNodeWithText("Select").performMouseInput { click() }
         onNodeWithText("Selected").assertIsDisplayed()
         onNodeWithText("Name").assertExists()

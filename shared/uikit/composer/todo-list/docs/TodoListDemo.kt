@@ -21,6 +21,7 @@ import ru.aequicor.uikit.components.todo.TodoItem
 import ru.aequicor.uikit.components.todo.TodoList
 import ru.aequicor.uikit.components.todo.TodoStatus
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.motion.LocalMotionFrame
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
@@ -34,7 +35,9 @@ fun TodoListDemo(modifier: Modifier = Modifier) {
     )
     var restartTrigger by remember { mutableIntStateOf(0) }
     var stepIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(restartTrigger) {
+    val frame = LocalMotionFrame.current
+    LaunchedEffect(restartTrigger, frame != null) {
+        if (frame != null) return@LaunchedEffect
         while (true) {
             stepIndex = 0
             while (stepIndex <= tasks.size) {
@@ -46,6 +49,7 @@ fun TodoListDemo(modifier: Modifier = Modifier) {
     }
     val items = tasks.mapIndexed { index, task ->
         when {
+            frame != null -> if (index == 0 && frame.progress > 0f) task.copy(status = TodoStatus.Completed) else task
             index < stepIndex - 1 -> task.copy(status = TodoStatus.Completed)
             index == stepIndex - 1 -> {
                 val progress = when (task.id) {
