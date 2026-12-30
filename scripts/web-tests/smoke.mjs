@@ -203,9 +203,59 @@ async function checkFractionalScale(browser, deviceScaleFactor) {
       const after = await page.screenshot({ clip });
       assert.ok(before.equals(after), `Sidebar resampled at DPR ${deviceScaleFactor}, width ${1280 + delta}`);
     }
+    await checkPinchZoom(page);
   } finally {
     await page.close();
   }
+}
+
+async function checkPinchZoom(page) {
+  const client = await page.context().newCDPSession(page);
+  const brand = page.getByText('Aurora UI Kit', { exact: true });
+  const canvas = page.locator('canvas');
+  const initialWidth = await canvas.getAttribute('width');
+  const zoom = async scale => {
+    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: scale });
+    await page.waitForFunction(s => Math.abs(visualViewport.scale - s) < 0.001, scale);
+    await paint(page);
+  };
+  const originalClip = await brand.boundingBox();
+  const before = await page.screenshot({ clip: originalClip });
+  // This crosses the backing-resolution limit without changing the canvas size.
+  await zoom(2);
+  await zoom(3);
+  const clip = await brand.boundingBox();
+  const png = await page.screenshot();
+  const { rows, repeats } = await page.evaluate(async ({ encoded, clip }) => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    // A full screenshot includes the visual zoom. The DOM bounds do not.
+    const scale = devicePixelRatio * visualViewport.scale;
+    const width = Math.round(clip.width * scale);
+    const height = Math.round(clip.height * scale);
+    const ctx = new OffscreenCanvas(width, height).getContext('2d');
+    ctx.drawImage(bitmap, -Math.round(clip.x * scale), -Math.round(clip.y * scale));
+    bitmap.close();
+    const { data } = ctx.getImageData(0, 0, width, height);
+    let rows = 0;
+    let repeats = 0;
+    const stride = width * 4;
+    for (let i = stride; i < data.length; i += stride) {
+      const row = data.subarray(i, i + stride);
+      if (!row.some(v => v < 128)) continue;
+      rows++;
+      if (row.every((v, x) => v === data[i - stride + x])) repeats++;
+    }
+    return { rows, repeats };
+  }, { encoded: png.toString('base64'), clip });
+  assert.ok(rows > 20 && repeats === 0, `Pinch zoom repeated ${repeats} of ${rows} text rows`);
+  await zoom(2);
+  await zoom(1);
+  // visualViewport.scale can settle before Compose restores the backing buffer.
+  await page.locator(`canvas[width="${initialWidth}"]`).waitFor();
+  await paint(page);
+  assert.ok(before.equals(await page.screenshot({ clip: originalClip })), 'Text changed after resetting pinch zoom');
+  await client.detach();
 }
 
 async function snapshot(page, name) {

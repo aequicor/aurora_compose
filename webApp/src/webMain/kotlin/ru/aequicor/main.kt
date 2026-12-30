@@ -7,9 +7,13 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.ComposeViewport
+import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.math.ceil
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
+import org.w3c.dom.events.EventTarget
 import ru.aequicor.uikit.theme.preloadAuroraFonts
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -33,6 +37,7 @@ private fun MatchCanvasPixels() {
         val originalWidth = style?.width.orEmpty()
         val originalHeight = style?.height.orEmpty()
         val originalTransform = style?.transform.orEmpty()
+        val originalRendering = style?.imageRendering.orEmpty()
         if (style != null && size.width > 0 && size.height > 0) {
             val width = size.width / density
             val height = size.height / density
@@ -45,10 +50,28 @@ private fun MatchCanvasPixels() {
                 style.transform = "scale(${width / layoutWidth}, ${height / layoutHeight})"
             }
         }
+        // The browser can keep magnifying after Compose stops increasing its
+        // backing resolution. At that point density and size no longer change.
+        val viewport = visualViewport()
+        fun updateSampling() {
+            val displayDensity = window.devicePixelRatio.toFloat() * viewportScale()
+            style?.imageRendering = if (displayDensity > density) "auto" else "pixelated"
+        }
+        val onZoom: (Event) -> Unit = { updateSampling() }
+        updateSampling()
+        viewport?.addEventListener("resize", onZoom)
         onDispose {
+            viewport?.removeEventListener("resize", onZoom)
+            style?.imageRendering = originalRendering
             style?.width = originalWidth
             style?.height = originalHeight
             style?.transform = originalTransform
         }
     }
 }
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun visualViewport(): EventTarget? = js("window.visualViewport || null")
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun viewportScale(): Float = js("window.visualViewport ? window.visualViewport.scale : 1")

@@ -11,9 +11,6 @@ body:has(> svg) {
     align-content: center;
 }
 
-/* Skia antialiases glyphs at device resolution. When the viewport ends
-   between pixels, avoid filtering the finished frame a second time. */
 compose-component {
     transform-origin: 0 0;
-    image-rendering: pixelated;
 }
