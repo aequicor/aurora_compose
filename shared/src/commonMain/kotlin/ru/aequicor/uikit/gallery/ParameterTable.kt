@@ -3,6 +3,7 @@ package ru.aequicor.uikit.gallery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,7 +17,6 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.RevealDetails
 import ru.aequicor.uikit.motion.smoothContentSize
-import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 

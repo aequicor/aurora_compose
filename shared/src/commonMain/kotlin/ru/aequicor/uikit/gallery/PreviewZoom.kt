@@ -26,14 +26,12 @@ import androidx.compose.ui.window.DialogProperties
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
-import ru.aequicor.uikit.primitives.CanvasOverlay
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 internal fun PreviewZoom(size: DpSize, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val colors = Aurora.colors
-    CanvasOverlay()
     var scale by remember { mutableIntStateOf(2) }
     val close = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

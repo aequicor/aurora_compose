@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import ru.aequicor.uikit.primitives.LocalCanvasText
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
@@ -39,10 +38,7 @@ internal fun RevealDetails(isOpen: Boolean, content: @Composable () -> Unit) {
             animationSpec = tween(motion.normal.toMillisInt(), easing = motion.exitEasing),
         ) + fadeOut(tween(motion.fast.toMillisInt())),
     ) {
-        val moving = transition.currentState != EnterExitState.Visible || transition.targetState != EnterExitState.Visible
-        CompositionLocalProvider(LocalCanvasText provides (moving || LocalCanvasText.current)) {
-            content()
-        }
+        content()
     }
 }
 

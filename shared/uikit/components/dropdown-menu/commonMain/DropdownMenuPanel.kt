@@ -16,8 +16,8 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -82,9 +82,6 @@ import ru.aequicor.uikit.motion.glideHighlight
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.motion.radioMark
 import ru.aequicor.uikit.motion.smoothContentSize
-import ru.aequicor.uikit.primitives.GalleryText as Text
-import ru.aequicor.uikit.primitives.LocalMenuTextAlpha
-import ru.aequicor.uikit.primitives.MenuTextLayer
 import ru.aequicor.uikit.theme.Aurora
 
 /** Inline hosts provide layout space for a panel without creating a popup window. */
@@ -94,7 +91,7 @@ internal val DropdownPanelPadding = 9.dp
 private val MenuPanelHorizontalInset = DropdownPanelPadding
 
 private val MenuItemCornerRadius = 8.dp
-private val MenuPanelShape = RoundedCornerShape(16.dp)
+private val MenuPanelCornerRadius = 16.dp
 private val MenuShadow = Shadow(
     radius = 24.dp,
     spread = (-8).dp,
@@ -208,17 +205,12 @@ internal fun MenuPanelHost(
             sideOffsetPx = sideOffsetPx,
             submenuState = submenuState,
         ) {
-            MenuTextLayer(MenuPanelShape, opacity = {
-                if (placementState.placement == null) 0f else transition.alpha.value
-            }) { mask ->
-                MenuPanelSurface(
-                    level = level,
-                    transition = transition,
-                    panelModifier = panelModifier,
-                    textMask = mask,
-                    content = content,
-                )
-            }
+            MenuPanelSurface(
+                level = level,
+                transition = transition,
+                panelModifier = panelModifier,
+                content = content,
+            )
         }
     }
 }
@@ -353,12 +345,11 @@ private fun MenuPanelSurface(
     transition: PanelTransitionState,
     panelModifier: Modifier,
     content: @Composable () -> Unit,
-    textMask: Modifier = Modifier,
 ) {
     val colors = Aurora.colors
     val density = LocalDensity.current
     level.verticalPaddingPx = with(density) { DropdownPanelPadding.toPx() }.roundToInt()
-    val shape = MenuPanelShape
+    val shape = RoundedCornerShape(MenuPanelCornerRadius)
 
     val inline = LocalInlineMenu.current
     val frame = LocalMotionFrame.current
@@ -445,9 +436,10 @@ private fun MenuPanelSurface(
                 }
             },
     ) {
-        // Track the transformed viewport, not the scrollable list inside it.
         Box(
-            modifier = Modifier.fillMaxWidth().then(textMask).verticalScroll(level.scrollState),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(level.scrollState),
         ) {
             Box(
                 modifier = Modifier
@@ -509,7 +501,6 @@ internal fun MenuItemRow(
     val currentOnLeave = rememberUpdatedState(onLeave)
     val currentOnClick = rememberUpdatedState(onClick)
 
-    val rowAlpha = if (disabled) 0.5f else 1f
     val isActive = level.activeEntry === entry
     LaunchedEffect(isActive) {
         if (isActive) {
@@ -538,7 +529,7 @@ internal fun MenuItemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = rowAlpha }
+                .graphicsLayer { alpha = if (disabled) 0.5f else 1f }
                 .onGloballyPositioned { coords ->
                     coordsHolder.coords = coords
                     level.updateItemLayout(entry, coords)
@@ -617,21 +608,19 @@ internal fun MenuItemRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-            CompositionLocalProvider(LocalMenuTextAlpha provides rowAlpha) {
-                Text(
-                    text = text,
-                    style = Aurora.typography.label,
-                    color = textColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+            Text(
+                text = text,
+                style = Aurora.typography.label,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (shortcut != null) {
+                AuroraDropdownMenuShortcut(
+                    text = shortcut,
+                    modifier = Modifier.padding(start = Aurora.spacing.extraSmall),
                 )
-                if (shortcut != null) {
-                    AuroraDropdownMenuShortcut(
-                        text = shortcut,
-                        modifier = Modifier.padding(start = Aurora.spacing.extraSmall),
-                    )
-                }
             }
             if (trailing != null) {
                 Box(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +25,6 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.*
-import ru.aequicor.uikit.primitives.GalleryText as Text
-import ru.aequicor.uikit.primitives.LocalCanvasText
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.auroraSelectable
 import ru.aequicor.uikit.theme.Aurora
@@ -148,26 +147,24 @@ internal fun <T : Any> CollapsingBranch(
             }
             Box(Modifier.weight(1f).sidebarLabel(rail, reduceMotion)
                 .then(if (rail) Modifier.clearAndSetSemantics {} else Modifier)) {
-                CompositionLocalProvider(LocalCanvasText provides (rail || LocalCanvasText.current)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (!nested) Spacer(Modifier.width(10.dp))
-                        Text(title, Modifier.weight(1f), maxLines = if (nested) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-                            style = (if (nested) Aurora.typography.bodySmall else Aurora.typography.label)
-                                .copy(fontWeight = FontWeight.Medium), color = ink)
-                        if (count != null) {
-                            Text(count.toString(), Modifier.padding(horizontal = 6.dp),
-                                style = Aurora.typography.caption, color = colors.textTertiary)
-                        }
-                        val toggle = if (separateToggle) {
-                            val action = if (open) AuroraStrings.CollapseGroup.text else AuroraStrings.ExpandGroup.text
-                            Modifier.size(32.dp)
-                                .semantics { contentDescription = action.replace("{title}", title) }
-                                .then(if (enabled) Modifier.hoverAction(Aurora.shapes.pill) { change(!open) } else Modifier)
-                        } else Modifier
-                        Box(toggle, contentAlignment = Alignment.Center) {
-                            Icon(AuroraIcons.ChevronRight, null, tint = ink,
-                                modifier = Modifier.size(16.dp).disclosureIndicator(open, reduceMotion))
-                        }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!nested) Spacer(Modifier.width(10.dp))
+                    Text(title, Modifier.weight(1f), maxLines = if (nested) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                        style = (if (nested) Aurora.typography.bodySmall else Aurora.typography.label)
+                            .copy(fontWeight = FontWeight.Medium), color = ink)
+                    if (count != null) {
+                        Text(count.toString(), Modifier.padding(horizontal = 6.dp),
+                            style = Aurora.typography.caption, color = colors.textTertiary)
+                    }
+                    val toggle = if (separateToggle) {
+                        val action = if (open) AuroraStrings.CollapseGroup.text else AuroraStrings.ExpandGroup.text
+                        Modifier.size(32.dp)
+                            .semantics { contentDescription = action.replace("{title}", title) }
+                            .then(if (enabled) Modifier.hoverAction(Aurora.shapes.pill) { change(!open) } else Modifier)
+                    } else Modifier
+                    Box(toggle, contentAlignment = Alignment.Center) {
+                        Icon(AuroraIcons.ChevronRight, null, tint = ink,
+                            modifier = Modifier.size(16.dp).disclosureIndicator(open, reduceMotion))
                     }
                 }
             }

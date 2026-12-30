@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.tokens.GalleryLanguage
 
@@ -12,7 +13,7 @@ interface GalleryPreferences {
 @Composable
 internal expect fun rememberGalleryPreferences(): GalleryPreferences
 
-internal expect fun setDocumentLanguage(code: String)
+internal expect fun updateGalleryDocument(language: String, background: Color)
 
 /** Only explicit choices are stored. */
 internal class GallerySettings(private val preferences: GalleryPreferences) {

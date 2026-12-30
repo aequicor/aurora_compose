@@ -36,31 +36,40 @@ data class AuroraTypography(
             mono: FontFamily,
             platformStyle: PlatformTextStyle? = null,
         ): AuroraTypography {
-            val base = heartbeat(inter, touch = false).body.copy(platformStyle = platformStyle)
+            val base = heartbeat(inter, touch = false, platformStyle = platformStyle).body
             fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
                 base.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
             val reading = style(16, 24)
             val label = style(14, 20, FontWeight.Medium)
+            // With these font metrics, centering all extra leading puts headings
+            // and code 1–2 device pixels below the browser baseline.
+            val raisedBaseline = LineHeightStyle(LineHeightStyle.Alignment(.25f), LineHeightStyle.Trim.None)
             return AuroraTypography(
                 display = style(24, 32, FontWeight.SemiBold),
-                titleLarge = style(18, 24, FontWeight.SemiBold),
+                titleLarge = style(18, 24, FontWeight.SemiBold).copy(lineHeightStyle = raisedBaseline),
                 titleMedium = style(16, 22, FontWeight.SemiBold),
-                titleSmall = style(15, 20, FontWeight.Medium),
+                titleSmall = style(15, 20, FontWeight.Medium).copy(lineHeightStyle = raisedBaseline),
                 bodyLarge = reading,
                 body = reading,
                 detail = reading,
                 bodySmall = style(14, 20),
                 label = label,
                 caption = style(13, 18).copy(fontFeatureSettings = "tnum"),
-                code = style(16, 24, FontWeight.Medium).copy(fontFamily = mono),
+                code = style(16, 24, FontWeight.Medium).copy(fontFamily = mono, lineHeightStyle = raisedBaseline),
                 shortcutSymbols = inter,
                 buttonLabel = style(16, 22, FontWeight.Medium),
             )
         }
 
         /** Heartbeat HbTypeScales and HbTypography, independent of window width. */
-        fun heartbeat(golos: FontFamily, touch: Boolean): AuroraTypography {
+        fun heartbeat(golos: FontFamily, touch: Boolean): AuroraTypography = heartbeat(golos, touch, null)
+
+        internal fun heartbeat(
+            golos: FontFamily,
+            touch: Boolean,
+            platformStyle: PlatformTextStyle?,
+        ): AuroraTypography {
             fun style(size: Int, line: Int, family: FontFamily = golos) = TextStyle(
                 fontFamily = family,
                 fontWeight = FontWeight.Normal,
@@ -70,6 +79,7 @@ data class AuroraTypography(
                 letterSpacing = 0.sp,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                 shadow = Shadow.None,
+                platformStyle = platformStyle,
             )
 
             val readingBody = if (touch) style(16, 24) else style(15, 22)

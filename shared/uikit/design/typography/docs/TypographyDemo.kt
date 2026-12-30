@@ -1,13 +1,13 @@
 package ru.aequicor.uikit.gallery.demos
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.gallery.typeValue
 import ru.aequicor.uikit.gallery.tokenTarget
-import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 

@@ -45,134 +45,155 @@ async function paint(page) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-async function checkBrowserText(page, dark) {
-  const brand = page.locator('.aurora-text').filter({ hasText: /^Aurora UI Kit$/ });
-  await brand.waitFor({ state: 'visible' });
-  const result = await brand.evaluate(async (node) => {
-    await document.fonts.ready;
-    const style = getComputedStyle(node);
-    const fonts = [...document.fonts].filter((font) => font.status === 'loaded');
-    return {
-      inter: style.fontFamily.includes('AuroraInter') && fonts.some((font) => font.family === 'AuroraInter'),
-      color: style.color,
-      hiddenFromA11y: node.getAttribute('aria-hidden'),
-      pointerEvents: getComputedStyle(node.parentElement).pointerEvents,
-    };
-  });
-  // The canvas owns semantics and input. Only the visible glyphs belong to HTML.
-  assert.deepEqual(result, {
-    inter: true, color: dark ? 'rgb(255, 255, 255)' : 'rgb(16, 17, 20)',
-    hiddenFromA11y: 'true', pointerEvents: 'none',
-  });
+// Compose exposes invisible semantics to screen readers. Use those bounds to
+// inspect the actual pixels in the screenshot, including the editable glyphs.
+async function inkPixels(page, clip, rgb) {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async ({ encoded, rgb }) => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const { width, height } = bitmap;
+    const context = new OffscreenCanvas(width, height).getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const { data } = context.getImageData(0, 0, width, height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (rgb.every((channel, c) => Math.abs(channel - data[i + c]) <= 8)) count++;
+    }
+    return count;
+  }, { encoded: png.toString('base64'), rgb });
+}
+
+async function checkInk(page, clip, rgb, minPixels = 10) {
+  // A popup's semantics can appear while its Compose fade is still in progress.
+  let count;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    count = await inkPixels(page, clip, rgb);
+    if (count >= minPixels) return;
+    await paint(page);
+  }
+  assert.fail(`Only ${count} ink pixels near ${rgb} in ${JSON.stringify(clip)}`);
+}
+
+async function checkCanvasText(page, dark) {
+  const brand = page.getByText('Aurora UI Kit', { exact: true });
+  await brand.waitFor();
+  assert.equal(await page.locator('canvas').count(), 1);
+  assert.equal(await page.locator('compose-component').evaluate(el => el.textContent.trim()), '',
+    'Unexpected visible text outside the Compose canvas');
+  assert.equal(await brand.evaluate(el => getComputedStyle(el.closest('[role="presentation"]')).opacity), '0');
+  const clip = await brand.boundingBox();
+  await checkInk(page, clip, dark ? [255, 255, 255] : [16, 17, 20], 100);
+}
+
+async function clickCenter(page, locator) {
+  const { x, y, width, height } = await locator.boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
 }
 
 async function checkDropdownText(page) {
-  // Popup rectangles may change. The text container and its mask must stay mounted.
-  const brand = page.locator('.aurora-text').filter({ hasText: /^Aurora UI Kit$/ });
-  const node = await brand.elementHandle();
-  const mask = await page.locator('#aurora-popup-mask').elementHandle();
-  const layer = await node.evaluateHandle(el => el.parentElement.parentElement);
-  const geometry = () => layer.evaluate(el => ({
-    connected: el.isConnected, width: el.clientWidth, height: el.clientHeight,
-    mask: getComputedStyle(el).maskImage,
-  }));
-  const initial = await geometry();
-  assert.match(initial.mask, /#aurora-popup-mask/);
-  assert.equal(await mask.evaluate(el => el.querySelectorAll('rect[rx]').length), 0);
-  const before = await brand.screenshot();
-  await page.mouse.click(1204, 156); // State selector in the property editor.
-  await page.waitForFunction(() => {
-    const panel = document.querySelector('#aurora-popup-mask rect[rx]');
-    return panel && Number(panel.getAttribute('width')) > 0 && Number(panel.getAttribute('opacity')) === 1;
-  });
-  const menu = page.locator('.aurora-menu-layer');
-  const item = menu.locator('.aurora-menu-label').filter({ hasText: /^Все$/ });
-  await item.waitFor({ state: 'visible' });
-  assert.equal(await menu.getAttribute('aria-hidden'), 'true');
-  assert.equal(await item.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
-  assert.match(await item.evaluate(el => getComputedStyle(el).fontFamily), /AuroraInter/);
-  assert.ok(await item.evaluate(el => el.firstElementChild.getBoundingClientRect().width > 0));
-  assert.deepEqual(await geometry(), initial);
-  assert.ok(await mask.evaluate(el => el.isConnected), 'Opening the selector replaced the mask');
-  assert.ok(await node.evaluate(el => el.isConnected), 'Opening the selector replaced the HTML brand');
-  assert.ok(before.equals(await brand.screenshot()), 'Opening the selector changed the rendered text');
+  const brand = await page.getByText('Aurora UI Kit', { exact: true }).boundingBox();
+  const before = await page.screenshot({ clip: brand });
+  const item = page.getByRole('radio', { name: 'Все', exact: true });
+  await clickCenter(page, page.locator('#preview-state'));
+  await item.waitFor();
+  await paint(page);
+  assert.ok(before.equals(await page.screenshot({ clip: brand })), 'Opening the menu changed text behind it');
+  const bounds = await item.boundingBox();
+  await checkInk(page, { ...bounds, width: 68 }, [16, 17, 20]);
+  await checkCanvasText(page, false);
   await page.keyboard.press('Escape');
-  await page.locator('#aurora-popup-mask rect[rx]').waitFor({ state: 'detached' });
-  await menu.waitFor({ state: 'detached' });
-  assert.ok(await mask.evaluate(el => el.isConnected), 'Closing the selector removed the mask');
-  assert.deepEqual(await geometry(), initial);
-  assert.ok(before.equals(await brand.screenshot()), 'Closing the selector changed the rendered text');
+  await item.waitFor({ state: 'detached' });
+  await paint(page);
+  assert.ok(before.equals(await page.screenshot({ clip: brand })), 'Closing the menu changed text behind it');
 }
 
 async function checkBrowserInput(page) {
-  // The gallery search stays mounted as results change. Exercise real editing
-  // and verify that the visible HTML follows the Compose selection.
-  const search = page.locator('.aurora-editor').filter({ hasText: /^Aurora 42$/ });
-  await page.mouse.click(105, 93);
-  await page.locator('.compose-backing-field:focus').waitFor({ state: 'attached' });
+  const search = page.locator('#catalog-search');
+  await clickCenter(page, search);
+  const backing = page.locator('.compose-backing-field:focus');
+  await backing.waitFor({ state: 'attached' });
+  assert.equal(await backing.evaluate(el => getComputedStyle(el).color), 'rgba(0, 0, 0, 0)');
   await paint(page);
   await page.keyboard.insertText('Aurora 42');
-  await search.waitFor({ state: 'visible' });
-  assert.equal(await search.getAttribute('aria-hidden'), 'true');
-  assert.equal(await search.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+  await search.filter({ hasText: /^Aurora 42$/ }).waitFor();
+  await paint(page);
   const field = await search.boundingBox();
   const centerY = field.y + field.height / 2;
-  const canvas = page.locator('canvas').first();
-  const cursor = () => canvas.evaluate(node => getComputedStyle(node).cursor);
+  const canvas = page.locator('canvas');
+  const cursor = () => canvas.evaluate(el => getComputedStyle(el).cursor);
   assert.equal(await cursor(), 'text');
-  await page.mouse.move(field.x + field.width + 16, centerY); // Center of the 32 px clear slot.
+  const clear = await page.getByRole('button', { name: 'Очистить', exact: true }).first().boundingBox();
+  await page.mouse.move(clear.x + clear.width / 2, centerY);
   await paint(page);
   assert.equal(await cursor(), 'pointer');
-  await page.locator('.compose-backing-field:focus').waitFor({ state: 'attached' });
+  await backing.waitFor({ state: 'attached' });
   await page.mouse.move(105, centerY);
   await paint(page);
   assert.equal(await cursor(), 'text');
+  await checkInk(page, { x: field.x + 36, y: field.y + 6, width: 60, height: field.height - 12 }, [16, 17, 20], 25);
   await page.keyboard.press('Shift+ArrowLeft');
   await paint(page);
   await page.keyboard.insertText('Я');
-  await page.locator('.aurora-editor').filter({ hasText: /^Aurora 4Я$/ }).waitFor({ state: 'visible' });
+  await search.filter({ hasText: /^Aurora 4Я$/ }).waitFor();
   await page.keyboard.press('ControlOrMeta+a');
   await paint(page);
   await page.keyboard.press('Backspace');
-  await page.waitForFunction(() => [...document.querySelectorAll('.aurora-editor')].some(node => {
-    const rect = node.getBoundingClientRect();
-    return rect.left < 240 && rect.top < 110 && !node.textContent;
-  }));
+  await search.filter({ hasText: /^$/ }).waitFor();
 
-  // Navigate through the search results. HTML glyphs must not intercept the click.
-  await page.keyboard.insertText('Текстовая область Material');
-  const title = page.locator('.aurora-text:not(.aurora-editor)').filter({ hasText: /^Текстовая\s*область\s*Material$/ });
-  await title.waitFor({ state: 'visible' });
-  const bounds = await title.boundingBox();
-  await page.mouse.click(bounds.x + 5, bounds.y + 8);
-  await page.locator('.aurora-text').filter({ hasText: /\| MaterialTextArea$/ }).waitFor({ state: 'visible' });
-  const editor = await page.waitForFunction(() => {
-    const field = [...document.querySelectorAll('.aurora-editor')].find(node => {
-      const r = node.getBoundingClientRect();
-      return r.left > 272 && r.left < 840 && r.top < 200 && getComputedStyle(node).visibility === 'visible';
-    });
-    if (field) {
-      const r = field.getBoundingClientRect();
-      return { x: r.left + 8, y: r.top + 8 };
-    }
-  });
-  const { x, y } = await editor.jsonValue();
-  await page.mouse.click(x, y);
-  const backing = page.locator('div.compose-backing-field:focus');
+  const title = 'Текстовая область Material';
+  await page.keyboard.insertText(title);
+  const result = page.getByRole('button', { name: title, exact: true });
+  await result.waitFor();
+  await clickCenter(page, result);
+  await page.locator('#toolbar-title').filter({ hasText: /\| MaterialTextArea$/ }).waitFor();
+  const area = page.getByRole('textbox', { name: 'Описание', exact: true }).first();
+  await area.waitFor();
+  await clickCenter(page, area);
   await backing.waitFor({ state: 'attached' });
   await paint(page);
   await page.keyboard.insertText('Строка');
-  await page.locator('.aurora-editor').filter({ hasText: /^Строка$/ }).first().waitFor({ state: 'visible' });
+  await area.filter({ hasText: /^Строка$/ }).waitFor();
   await page.keyboard.press('Enter');
   await backing.filter({ hasText: /^Строка\n$/ }).waitFor({ state: 'attached' });
   await paint(page);
   await page.keyboard.insertText('Line 2');
-  await page.waitForFunction(() => [...document.querySelectorAll('.aurora-editor')].some(node =>
-    node.children.length === 2 && node.firstElementChild.textContent === 'Строка' &&
-    node.lastElementChild.textContent === 'Line 2'));
+  await area.filter({ hasText: /^Строка\nLine 2$/ }).waitFor();
+  await paint(page);
+  const { x, y } = await area.boundingBox();
+  for (const top of [24, 48]) {
+    await checkInk(page, { x: x + 16, y: y + top, width: 44, height: 24 }, [16, 21, 28]);
+  }
   await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('canvas').waitFor({ state: 'visible' });
-  await checkBrowserText(page, false);
+  await canvas.waitFor();
+  await checkCanvasText(page, false);
+}
+
+async function checkFractionalScale(browser, deviceScaleFactor) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor });
+  try {
+    await page.goto(`${origin}${prefix}`, { waitUntil: 'networkidle' });
+    await checkCanvasText(page, false);
+    // The sidebar stays at a fixed position. These widths exercise all
+    // four possible quarter-pixel offsets of the backing buffer.
+    const clip = { x: 12, y: 128, width: 240, height: 296 };
+    const before = await page.screenshot({ clip });
+    for (const delta of [1, 2, 3]) {
+      await page.setViewportSize({ width: 1280 + delta, height: 900 + delta });
+      await paint(page);
+      const canvas = page.locator('canvas');
+      const [dx, dy] = await canvas.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return [rect.width * devicePixelRatio - el.width, rect.height * devicePixelRatio - el.height];
+      });
+      assert.ok(Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05, `Canvas stretched at DPR ${deviceScaleFactor}`);
+      const after = await page.screenshot({ clip });
+      assert.ok(before.equals(after), `Sidebar resampled at DPR ${deviceScaleFactor}, width ${1280 + delta}`);
+    }
+  } finally {
+    await page.close();
+  }
 }
 
 async function snapshot(page, name) {
@@ -225,7 +246,7 @@ try {
       assert.equal(await page.title(), 'Aurora UI Kit');
       await page.waitForFunction(() => document.documentElement.lang === 'ru');
       await snapshot(page, `${mode}-light-1280-ru`);
-      await checkBrowserText(page, false);
+      await checkCanvasText(page, false);
       await checkDropdownText(page);
       await checkBrowserInput(page);
 
@@ -242,7 +263,7 @@ try {
       await page.mouse.click(1232, 28); // Dark theme
       await page.waitForFunction(() => localStorage.getItem('aurora.gallery.theme') === 'dark');
       await snapshot(page, `${mode}-dark-1280-en`);
-      await checkBrowserText(page, true);
+      await checkCanvasText(page, true);
       await page.setViewportSize({ width: 320, height: 900 });
       await snapshot(page, `${mode}-dark-320-en`);
       await page.setViewportSize({ width: 1280, height: 900 });
@@ -254,6 +275,13 @@ try {
       assert.ok(new Set(wasm.map((r) => r.url)).size >= 2, 'Both app and Skiko Wasm must load');
       assert.ok(wasm.every((r) => r.type?.startsWith('application/wasm')), 'Wasm MIME must support streaming');
       assert.ok(responses.some((r) => new URL(r.url).pathname.includes('/composeResources/')), 'Compose resources must load');
+      for (const face of ['aurora_screen', 'aurora_screen_mono']) {
+        assert.ok(responses.some(r => r.status === 200 && new URL(r.url).pathname.endsWith(`/font/${face}.ttf`)),
+          `Missing Compose font ${face}`);
+      }
+      if (mode === 'pages') {
+        for (const dpr of [1.25, 1.75]) await checkFractionalScale(browser, dpr);
+      }
       if (mode === 'cdn-unavailable') {
         assert.ok(responses.some((r) => r.url === `${origin}${prefix}webApp.js`), 'Local script fallback must run');
         assert.ok(wasm.every((r) => r.url.startsWith(origin)), 'Fallback must load local Wasm');

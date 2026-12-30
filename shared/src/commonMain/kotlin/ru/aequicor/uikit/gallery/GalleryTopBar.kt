@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +33,6 @@ import ru.aequicor.uikit.components.AuroraCompactButton
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.icons.AuroraIcons
-import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.tokens.AuroraStrings

@@ -2,6 +2,7 @@ package ru.aequicor.uikit.gallery
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.gallery.templates.CatalogTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
-import ru.aequicor.uikit.primitives.GalleryText as Text
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage

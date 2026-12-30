@@ -21,6 +21,18 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
   - Wasm target (faster, modern browsers): `./gradlew :webApp:wasmJsBrowserDevelopmentRun`
   - JS target (slower, supports older browsers): `./gradlew :webApp:jsBrowserDevelopmentRun`
 
+### Text rendering
+
+Compose draws all visible text, including editable values, code and menus. On Desktop the theme
+uses the platform's font hinting and fractional glyph positions. Web uses two variable fonts
+derived from the bundled Inter and JetBrains Mono. Their `GRAD` axis adjusts stroke thickness
+without moving carets or changing line breaks. The canvas matches the physical pixel grid at
+fractional browser zoom.
+
+The generated web fonts are checked in. If the source faces change, follow the instructions in
+[`scripts/prepare-screen-fonts.py`](scripts/prepare-screen-fonts.py) to regenerate them.
+The [font license](shared/src/commonMain/composeResources/files/aurora-screen-ofl.txt) ships with the gallery.
+
 ### GitHub Pages
 
 The [deploy-web.yml](.github/workflows/deploy-web.yml) workflow builds and tests the Wasm gallery on

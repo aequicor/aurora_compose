@@ -11,81 +11,9 @@ body:has(> svg) {
     align-content: center;
 }
 
-@font-face {
-    font-family: AuroraInter;
-    font-weight: 400;
-    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_regular.ttf") format("truetype");
-    font-display: swap;
-}
-
-@font-face {
-    font-family: AuroraInter;
-    font-weight: 500;
-    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_medium.ttf") format("truetype");
-    font-display: swap;
-}
-
-@font-face {
-    font-family: AuroraInter;
-    font-weight: 600;
-    src: url("./composeResources/aurora_compose.shared.generated.resources/font/inter_semibold.ttf") format("truetype");
-    font-display: swap;
-}
-
-@font-face {
-    font-family: AuroraMono;
-    font-weight: 400;
-    src: url("./composeResources/aurora_compose.shared.generated.resources/font/jetbrains_mono_regular.ttf") format("truetype");
-    font-display: swap;
-}
-
-@font-face {
-    font-family: AuroraMono;
-    font-weight: 500;
-    src: url("./composeResources/aurora_compose.shared.generated.resources/font/jetbrains_mono_medium.ttf") format("truetype");
-    font-display: swap;
-}
-
-/* Input, focus, selection and semantics stay with the Compose controls below. */
-.aurora-text, div:has(> .aurora-text) {
-    pointer-events: none;
-    user-select: none;
-}
-
-.aurora-text {
-    position: relative;
-    white-space: pre;
-    text-align: left;
-}
-
-/* Align the SVG and the HTML interop layer with the same viewport origin. */
-.aurora-popup-defs {
-    position: absolute;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-}
-
-compose-component:has(> .aurora-popup-defs) > div:has(> div > .aurora-text) {
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    mask: url("#aurora-popup-mask");
-}
-
-.aurora-menu-layer {
-    position: absolute;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    user-select: none;
-}
-
-.aurora-menu-label {
-    position: absolute;
-    white-space: pre;
-    text-align: left;
-    transform-origin: top left;
+/* Skia antialiases glyphs at device resolution. When the viewport ends
+   between pixels, avoid filtering the finished frame a second time. */
+compose-component {
+    transform-origin: 0 0;
+    image-rendering: pixelated;
 }

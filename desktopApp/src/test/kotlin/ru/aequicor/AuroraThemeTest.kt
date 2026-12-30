@@ -9,6 +9,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.FontRasterizationSettings
+import androidx.compose.ui.text.FontSmoothing
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -23,10 +26,12 @@ import ru.aequicor.uikit.tokens.auroraLightColors
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AuroraThemeTest {
+    @OptIn(ExperimentalTextApi::class)
     @Test
     fun desktopTextUsesHeartbeatScaleInBothModes() = runDesktopComposeUiTest(width = 1100, height = 850) {
         val mode = mutableStateOf(ThemeMode.AuroraLight)
@@ -53,6 +58,10 @@ class AuroraThemeTest {
                     assertEquals(line.sp, style.lineHeight, label)
                     assertEquals(FontWeight.Normal, style.fontWeight, label)
                     assertEquals(color, style.color, label)
+                    val raster = assertNotNull(style.platformStyle?.paragraphStyle?.fontRasterizationSettings, label)
+                    assertEquals(FontRasterizationSettings.PlatformDefault.hinting, raster.hinting, label)
+                    assertTrue(raster.subpixelPositioning, label)
+                    assertTrue(raster.smoothing != FontSmoothing.None, label)
                 }
                 checkText("Крупный заголовок", 22, 28, colors.textPrimary)
                 checkText("Заголовок раздела", 18, 24, colors.textPrimary)

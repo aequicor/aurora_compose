@@ -3,6 +3,7 @@ package ru.aequicor.uikit.gallery
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -21,4 +22,4 @@ internal actual fun rememberGalleryPreferences(): GalleryPreferences {
     }
 }
 
-internal actual fun setDocumentLanguage(code: String): Unit = Unit
+internal actual fun updateGalleryDocument(language: String, background: Color): Unit = Unit

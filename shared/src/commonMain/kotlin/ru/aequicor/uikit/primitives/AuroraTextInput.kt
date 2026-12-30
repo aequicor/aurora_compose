@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
@@ -125,16 +124,11 @@ internal fun AuroraTextInput(
 ) {
     val colors = Aurora.colors
     val focus = rememberFocusVisibility()
-    val style = textStyle.copy(color = when {
-        !enabled -> colors.textTertiary
-        fieldStyle -> colors.fieldText
-        else -> colors.textPrimary
-    })
-    val layer = LocalBrowserText.current
-    val layout = if (layer != null) remember { mutableStateOf<TextLayoutResult?>(null) } else null
-    // During IME composition the editor also paints the active composition range.
-    val html = layer != null && !layer.useCanvas && value.composition == null
-    val maxLines = if (singleLine) 1 else 6
+    if (!singleLine && focus.focused && value.selection.collapsed &&
+        value.selection.end == value.text.length && value.text.endsWith('\n')
+    ) {
+        PreserveTrailingBreak()
+    }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -148,28 +142,19 @@ internal fun AuroraTextInput(
         enabled = enabled,
         singleLine = singleLine,
         minLines = minLines,
-        // The browser decoration scrolls the editor and its HTML glyphs together.
-        maxLines = if (layer != null && !singleLine) Int.MAX_VALUE else maxLines,
+        maxLines = if (singleLine) 1 else 6,
         visualTransformation = transformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        textStyle = if (html) style.copy(color = Color.Transparent) else style,
-        onTextLayout = { layout?.value = it },
+        textStyle = textStyle.copy(color = when {
+            !enabled -> colors.textTertiary
+            fieldStyle -> colors.fieldText
+            else -> colors.textPrimary
+        }),
         cursorBrush = SolidColor(colors.textPrimary),
-        decorationBox = { editor ->
-            if (layer == null || layout == null) {
-                decoration(focus, editor)
-            } else {
-                decoration(focus) {
-                    layer.Editor(
-                        layout, style, singleLine, maxLines, value.selection.end,
-                        atTrailingBreak = !singleLine && focus.focused && value.selection.collapsed &&
-                            value.selection.end == value.text.length && value.text.endsWith('\n'),
-                        showText = html,
-                        editor = editor,
-                    )
-                }
-            }
-        },
+        decorationBox = { editor -> decoration(focus, editor) },
     )
 }
+
+@Composable
+internal expect fun PreserveTrailingBreak()

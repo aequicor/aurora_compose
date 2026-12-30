@@ -3,7 +3,6 @@ package ru.aequicor.uikit.motion
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
-import ru.aequicor.uikit.primitives.LocalCanvasText
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
@@ -21,10 +20,7 @@ internal fun <T> PageTransition(route: T, content: @Composable (T) -> Unit) {
         },
         label = "galleryRoute",
     ) { currentRoute ->
-        val moving = transition.currentState != EnterExitState.Visible || transition.targetState != EnterExitState.Visible
-        CompositionLocalProvider(LocalCanvasText provides (moving || LocalCanvasText.current)) {
-            content(currentRoute)
-        }
+        content(currentRoute)
     }
 }
 

@@ -26,13 +26,14 @@ fun UIKitRoot(
     val settings = remember(preferences) { GallerySettings(preferences) }
     var themeMode by remember(settings) { mutableStateOf(settings.theme()) }
     var language by remember(settings) { mutableStateOf(settings.language()) }
-    LaunchedEffect(language) { setDocumentLanguage(language.code) }
     CompositionLocalProvider(LocalGalleryLanguage provides language) {
         AuroraTheme(themeMode = themeMode) {
+            val background = Aurora.colors.background
+            LaunchedEffect(language, background) { updateGalleryDocument(language.code, background) }
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(Aurora.colors.background)
+                    .background(background)
                     .safeContentPadding(),
             ) {
                 StoryboardHost(preferences) {

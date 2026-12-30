@@ -2,6 +2,7 @@ package ru.aequicor.uikit.gallery
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import java.util.prefs.Preferences
 
 @Composable
@@ -20,4 +21,4 @@ internal class DesktopPreferences(node: String) : GalleryPreferences {
     }
 }
 
-internal actual fun setDocumentLanguage(code: String): Unit = Unit
+internal actual fun updateGalleryDocument(language: String, background: Color): Unit = Unit

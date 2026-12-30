@@ -13,13 +13,13 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import aurora_compose.shared.generated.resources.Res
 import aurora_compose.shared.generated.resources.golos_text
 import aurora_compose.shared.generated.resources.inter_medium
 import aurora_compose.shared.generated.resources.inter_regular
 import aurora_compose.shared.generated.resources.inter_semibold
-import aurora_compose.shared.generated.resources.jetbrains_mono_medium
 import aurora_compose.shared.generated.resources.jetbrains_mono_regular
 import org.jetbrains.compose.resources.Font
 import ru.aequicor.getPlatform
@@ -34,8 +34,6 @@ import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraTypography
 import ru.aequicor.uikit.tokens.auroraDarkColors
 import ru.aequicor.uikit.tokens.auroraLightColors
-
-internal expect val systemFieldFont: FontFamily?
 
 val LocalAuroraColors = staticCompositionLocalOf { auroraLightColors() }
 val LocalAuroraTypography = staticCompositionLocalOf {
@@ -80,28 +78,23 @@ fun AuroraTheme(
         ThemeMode.AuroraDark -> auroraDarkColors()
     }
     val platform = remember { getPlatform() }
-    val fields = systemFieldFont ?: FontFamily(
-        Font(Res.font.inter_regular), Font(Res.font.inter_medium, FontWeight.Medium),
-        Font(Res.font.inter_semibold, FontWeight.SemiBold),
-    )
-    val uiFont = if (platform.isWeb) fields else golosText()
-    val mono = if (platform.isWeb) FontFamily(
-        Font(Res.font.jetbrains_mono_regular),
-        Font(Res.font.jetbrains_mono_medium, FontWeight.Medium),
-    ) else FontFamily(Font(Res.font.jetbrains_mono_regular))
-    val typography = remember(uiFont, fields, mono) {
+    val fonts = platformFonts(themeMode.isDark)
+    val uiFont = if (platform.isWeb) fonts.fields else golosText()
+    val typography = remember(uiFont, fonts) {
         val base = if (platform.isWeb) {
-            AuroraTypography.browser(uiFont, mono, webTextStyle)
+            AuroraTypography.browser(uiFont, fonts.mono, fonts.rasterization)
         } else {
-            AuroraTypography.heartbeat(uiFont, platform.usesTouchLayout)
+            AuroraTypography.heartbeat(uiFont, platform.usesTouchLayout, fonts.rasterization)
         }
         base.copy(
-            fieldText = base.body.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 24.sp),
-            fieldLabel = base.label.copy(fontFamily = fields, fontSize = 14.sp, lineHeight = 20.sp,
-                fontWeight = FontWeight(550)),
-            fieldHeading = base.titleMedium.copy(fontFamily = fields, fontSize = 16.sp, lineHeight = 22.sp,
+            fieldText = base.body.copy(fontFamily = fonts.fields, fontSize = 16.sp, lineHeight = 24.sp,
+                letterSpacing = fonts.fieldTextSpacing),
+            fieldLabel = base.label.copy(fontFamily = fonts.fields, fontSize = 14.sp, lineHeight = 20.sp,
+                letterSpacing = fonts.fieldLabelSpacing, fontWeight = FontWeight(550)),
+            fieldHeading = base.titleMedium.copy(fontFamily = fonts.fields, fontSize = 16.sp, lineHeight = 22.sp,
                 letterSpacing = (-0.55).sp, fontWeight = FontWeight.SemiBold),
-            fieldNumber = base.code.copy(fontFamily = mono, fontWeight = FontWeight.Normal, fontFeatureSettings = "zero", fontSize = 12.sp, lineHeight = 18.sp),
+            fieldNumber = base.body.copy(fontFamily = fonts.mono, fontSize = 12.sp, lineHeight = 18.sp,
+                fontWeight = FontWeight.Normal, fontFeatureSettings = "zero"),
         )
     }
     val parent = LocalFocusNavigation.current
@@ -125,7 +118,30 @@ fun AuroraTheme(
     }
 }
 
-internal expect val webTextStyle: PlatformTextStyle?
+internal data class PlatformFonts(
+    val fields: FontFamily,
+    val mono: FontFamily,
+    val rasterization: PlatformTextStyle?,
+    val fieldTextSpacing: TextUnit = 0.sp,
+    val fieldLabelSpacing: TextUnit = 0.sp,
+)
+
+@Composable
+internal expect fun platformFonts(dark: Boolean): PlatformFonts
+
+@Composable
+internal fun nativeFonts(
+    systemFields: FontFamily? = null,
+    rasterization: PlatformTextStyle? = null,
+) = PlatformFonts(
+    fields = systemFields ?: FontFamily(
+        Font(Res.font.inter_regular),
+        Font(Res.font.inter_medium, FontWeight.Medium),
+        Font(Res.font.inter_semibold, FontWeight.SemiBold),
+    ),
+    mono = FontFamily(Font(Res.font.jetbrains_mono_regular)),
+    rasterization = rasterization,
+)
 
 @Composable
 private fun golosText(): FontFamily = FontFamily(
