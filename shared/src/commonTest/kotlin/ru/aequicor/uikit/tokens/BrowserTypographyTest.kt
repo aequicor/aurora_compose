@@ -12,7 +12,11 @@ class BrowserTypographyTest {
         // Distinct stand-ins make a fallback to generic Monospace detectable.
         val web = AuroraTypography.browser(inter = FontFamily.SansSerif, mono = FontFamily.Serif)
 
-        for (style in listOf(web.body, web.bodyLarge, web.detail)) {
+        assertEquals(FontFamily.SansSerif, web.bodyLarge.fontFamily)
+        assertEquals(19.sp, web.bodyLarge.fontSize)
+        assertEquals(30.sp, web.bodyLarge.lineHeight)
+        assertEquals(FontWeight.Normal, web.bodyLarge.fontWeight)
+        for (style in listOf(web.body, web.detail)) {
             assertEquals(FontFamily.SansSerif, style.fontFamily)
             assertEquals(16.sp, style.fontSize)
             assertEquals(24.sp, style.lineHeight)

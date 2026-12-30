@@ -40,19 +40,19 @@ data class AuroraTypography(
             fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
                 base.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
-            val reading = style(16, 24)
+            val uiBody = style(16, 24)
             val label = style(14, 20, FontWeight.Medium)
             // With these font metrics, centering all extra leading puts headings
             // and code 1–2 device pixels below the browser baseline.
             val raisedBaseline = LineHeightStyle(LineHeightStyle.Alignment(.25f), LineHeightStyle.Trim.None)
             return AuroraTypography(
                 display = style(24, 32, FontWeight.SemiBold),
-                titleLarge = style(18, 24, FontWeight.SemiBold).copy(lineHeightStyle = raisedBaseline),
-                titleMedium = style(16, 22, FontWeight.SemiBold),
+                titleLarge = style(22, 28, FontWeight.SemiBold).copy(lineHeightStyle = raisedBaseline),
+                titleMedium = style(18, 24, FontWeight.SemiBold),
                 titleSmall = style(15, 20, FontWeight.Medium).copy(lineHeightStyle = raisedBaseline),
-                bodyLarge = reading,
-                body = reading,
-                detail = reading,
+                bodyLarge = style(19, 30),
+                body = uiBody,
+                detail = uiBody,
                 bodySmall = style(14, 20),
                 label = label,
                 caption = style(13, 18).copy(fontFeatureSettings = "tnum"),

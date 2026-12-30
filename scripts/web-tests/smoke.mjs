@@ -47,7 +47,7 @@ async function paint(page) {
 
 // Compose exposes invisible semantics to screen readers. Use those bounds to
 // inspect the actual pixels in the screenshot, including the editable glyphs.
-async function inkPixels(page, clip, rgb) {
+async function measureInk(page, clip, rgb) {
   const png = await page.screenshot({ clip });
   return page.evaluate(async ({ encoded, rgb }) => {
     const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
@@ -57,11 +57,13 @@ async function inkPixels(page, clip, rgb) {
     context.drawImage(bitmap, 0, 0);
     bitmap.close();
     const { data } = context.getImageData(0, 0, width, height);
-    let count = 0;
+    let solid = 0;
+    let onWhite = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (rgb.every((channel, c) => Math.abs(channel - data[i + c]) <= 8)) count++;
+      if (rgb.every((channel, c) => Math.abs(channel - data[i + c]) <= 8)) solid++;
+      if (255 - data[i + 1] > (255 - rgb[1]) * 0.1) onWhite++;
     }
-    return count;
+    return { solid, onWhite };
   }, { encoded: png.toString('base64'), rgb });
 }
 
@@ -69,11 +71,21 @@ async function checkInk(page, clip, rgb, minPixels = 10) {
   // A popup's semantics can appear while its Compose fade is still in progress.
   let count;
   for (let attempt = 0; attempt < 12; attempt++) {
-    count = await inkPixels(page, clip, rgb);
+    count = (await measureInk(page, clip, rgb)).solid;
     if (count >= minPixels) return;
     await paint(page);
   }
   assert.fail(`Only ${count} ink pixels near ${rgb} in ${JSON.stringify(clip)}`);
+}
+
+async function checkReadingText(page) {
+  const paragraph = page.locator('#component-description');
+  await paragraph.waitFor();
+  const clip = await paragraph.boundingBox();
+  const { solid, onWhite } = await measureInk(page, clip, [34, 37, 43]);
+  // Ignore white space. The previous soft rendering had about 27% full-ink
+  // pixels in the Russian description at 1x. Leave room for glyph variation.
+  assert.ok(solid / onWhite >= 0.35, `Low definition in the description: ${solid}/${onWhite}`);
 }
 
 async function checkCanvasText(page, dark) {
@@ -247,6 +259,7 @@ try {
       await page.waitForFunction(() => document.documentElement.lang === 'ru');
       await snapshot(page, `${mode}-light-1280-ru`);
       await checkCanvasText(page, false);
+      await checkReadingText(page);
       await checkDropdownText(page);
       await checkBrowserInput(page);
 

@@ -78,7 +78,8 @@ private fun screenFont(name: String, resource: FontResource, grade: Int, vararg 
 }
 
 // The text backend becomes available inside ComposeViewport, after font preloading.
-// Preserve fractional advances so stems don't bunch up on low-density displays.
+// Fit horizontal strokes to device rows while keeping fractional glyph advances.
+// Stronger grid fitting rounds advances and disturbs spacing, especially in code.
 @OptIn(ExperimentalTextApi::class)
 private val webTextStyle by lazy {
     PlatformTextStyle(
@@ -86,7 +87,7 @@ private val webTextStyle by lazy {
         paragraphStyle = PlatformParagraphStyle(
             FontRasterizationSettings(
                 smoothing = FontSmoothing.AntiAlias,
-                hinting = FontHinting.None,
+                hinting = FontHinting.Slight,
                 subpixelPositioning = true,
                 autoHintingForced = false,
             ),

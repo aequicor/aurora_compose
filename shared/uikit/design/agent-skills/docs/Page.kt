@@ -93,7 +93,7 @@ private fun SkillLibrary() {
     }
     val skills = library?.getOrNull()
     Column(Modifier.fillMaxWidth().testTag("skill-library"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(page.description.text, style = Aurora.typography.body, color = Aurora.colors.textSecondary)
+        Text(page.description.text, style = Aurora.typography.bodyLarge, color = Aurora.colors.textSecondary)
         if (skills == null) {
             if (library == null) Text(AuroraStrings.SkillsLoading.text)
             else Text(AuroraStrings.SkillsError.text,
@@ -171,6 +171,6 @@ private fun Instruction(line: String) {
                 if (i % 2 == 0) append(part) else withStyle(code) { append(part) }
             }
         }
-        Text(text, style = type.body, color = colors.textPrimary)
+        Text(text, style = type.bodyLarge, color = colors.textPrimary)
     }
 }

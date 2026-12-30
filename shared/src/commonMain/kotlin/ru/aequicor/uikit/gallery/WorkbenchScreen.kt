@@ -162,8 +162,8 @@ fun WorkbenchScreen(
                     }
                     CompositionLocalProvider(LocalPreviewPanel provides panel) { preview() }
                     Heading(AuroraStrings.Description)
-                    Text(page.description.text, Modifier.fillMaxWidth().smoothContentSize(),
-                        style = Aurora.typography.body, color = Aurora.colors.textSecondary)
+                    Text(page.description.text, Modifier.fillMaxWidth().testTag("component-description").smoothContentSize(),
+                        style = Aurora.typography.bodyLarge, color = Aurora.colors.textSecondary)
                     UsageGuide(spec.usage)
                     Documentation(spec, onOpenToken, overview = true, setup = page.setup)
                 }
@@ -386,7 +386,7 @@ private fun SetupInstructions() {
     Spacer(Modifier.height(4.dp))
     Text(
         text = AuroraStrings.SetupDescription.text,
-        style = Aurora.typography.body,
+        style = Aurora.typography.bodyLarge,
         color = Aurora.colors.textSecondary,
     )
     Spacer(Modifier.height(12.dp))

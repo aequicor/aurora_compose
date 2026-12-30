@@ -50,7 +50,7 @@ internal fun UsageGuide(topics: List<UsageTopic>) {
                 style = Aurora.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.textPrimary)
             Text(paragraph, Modifier.fillMaxWidth().padding(top = space.small).smoothContentSize(),
-                style = Aurora.typography.body, color = colors.textSecondary)
+                style = Aurora.typography.bodyLarge, color = colors.textSecondary)
             Spacer(Modifier.height(space.medium))
             ExamplePanel(topic, index)
         }

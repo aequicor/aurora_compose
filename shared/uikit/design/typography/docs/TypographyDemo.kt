@@ -24,7 +24,7 @@ fun TypographyDemo(modifier: Modifier = Modifier) {
         Text(text = AuroraStrings.TitleMedium.text, style = typography.titleMedium, color = colors.textPrimary)
         Text(
             text = AuroraStrings.BodySample.text,
-            style = typography.body,
+            style = typography.bodyLarge,
             color = colors.textSecondary,
         )
         Text(
