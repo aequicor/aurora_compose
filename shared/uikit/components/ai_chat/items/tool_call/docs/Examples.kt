@@ -10,7 +10,7 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 
 @Composable
 internal fun ToolCallActionExample() {
-    val event = ToolEvent("layout", AuroraStrings.ChatDemoEvent.text, WorkStatus.Completed, tool = ToolKind.Search)
+    val event = ToolEvent("layout", AuroraStrings.ChatDemoEvent.text, WorkStatus.Completed, kind = ToolKind.Search)
     var expanded by remember { mutableStateOf(false) }.forCode("expanded")
     AuroraToolCall(event, expanded, { expanded = it })
 }
@@ -19,7 +19,7 @@ internal fun ToolCallActionExample() {
 internal fun ToolCallDetailExample() {
     var enabled by remember { mutableStateOf(false) }.forCode("enabled")
     var expanded by remember { mutableStateOf(false) }.forCode("expanded")
-    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Failed, tool = ToolKind.Read)
+    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Failed, kind = ToolKind.Read)
     Column {
         AuroraToolCall(event, expanded, { expanded = it }, enabled = enabled)
         AuroraButton(

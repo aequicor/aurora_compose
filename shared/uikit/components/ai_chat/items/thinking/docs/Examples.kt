@@ -26,7 +26,6 @@ internal fun ThinkingDetailExample() {
     Column {
         AuroraThinking(
             text = if (streaming) text.substringBefore('.') else text,
-            title = AuroraStrings.ThinkingDemoReviewHeading.text,
             streaming = streaming,
         )
         AuroraButton(

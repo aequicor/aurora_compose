@@ -249,7 +249,8 @@ class WidgetArticleTest {
                     onNodeWithTag("message-answer").performMouseInput { moveTo(center) }
                     mainClock.advanceTimeBy(900)
                     onNodeWithTag("toggle-work-answer").performClick()
-                    onNodeWithTag("step-step").performClick()
+                    onNodeWithTag("step-step").assertDoesNotExist()
+                    onNodeWithTag("subagent-sub").assertIsDisplayed()
                     onNodeWithTag("subagent-sub").performClick()
                     onNodeWithText("Все адреса доступны.").assertIsDisplayed()
                 }

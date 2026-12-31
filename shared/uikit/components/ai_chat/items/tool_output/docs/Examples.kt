@@ -9,7 +9,7 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 internal fun ToolOutputDiffExample() {
     AuroraToolOutput(ToolEvent(
         "settings", "Settings.kt", WorkStatus.Completed,
-        "-val retries = 2\n+val retries = 3", OutputKind.Diff, tool = ToolKind.Edit,
+        ToolKind.Edit, listOf(ToolContent.Diff("-val retries = 2\n+val retries = 3", "Settings.kt")),
     ))
 }
 
@@ -18,6 +18,6 @@ internal fun ToolOutputFileExample() {
     val title = AuroraStrings.AiToolOutputSampleTitle.text
     AuroraToolOutput(ToolEvent(
         "report", title, WorkStatus.Completed,
-        files = listOf(ChatFile("report-file", "report.md", "text/markdown", size = 96)),
+        content = listOf(ToolContent.File(ChatFile("report-file", "report.md", "text/markdown", size = 96))),
     ))
 }

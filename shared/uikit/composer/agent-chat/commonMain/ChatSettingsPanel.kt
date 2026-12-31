@@ -15,7 +15,7 @@ internal fun ChatSettingsPanel(ui: ChatUi, modifier: Modifier) {
         onDismiss = {},
         onRetryLoad = { ui.emit(ChatAction.LoadSettings(state.chatId)) },
         modifier = modifier,
-        idle = snapshot.idle,
+        idle = snapshot.idle && !ui.applyingMode,
         solid = true,
     )
 }

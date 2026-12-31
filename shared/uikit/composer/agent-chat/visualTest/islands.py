@@ -19,7 +19,7 @@ SURFACE = {"classic-light": (224, 246, 217), "mono-light": (243, 243, 243),
 DIVIDER = {"classic-light": (205, 215, 204), "mono-light": (196, 196, 196),
            "classic-dark": (135, 129, 143), "mono-dark": (115, 115, 115)}
 SAMPLES = ("open", "hover", "share")
-PARTS = ("settings", "format", "composer", "attach", "input", "send")
+PARTS = ("settings", "composer", "attach", "input", "send")
 TAG = "chat-"
 
 
@@ -70,17 +70,19 @@ def geometry(img, bounds, mode, scale, opened):
     f = {}
     origin = bounds["chat-settings"][:2]
     dark = mode.endswith("dark")
-    for key in PARTS + (("action-menu",) if opened else ()):
+    has_format = "chat-format" in bounds
+    for key in PARTS + (("format",) if has_format else ()) + (("action-menu",) if opened else ()):
         x, y, end, bottom = bounds[TAG + key]
         f[key+".x"], f[key+".y"] = x - origin[0], y - origin[1]
         f[key+".width"], f[key+".height"] = end - x, bottom - y
-    f["controls.gap"] = bounds["chat-format"][0] - bounds["chat-settings"][2]
+    if has_format:
+        f["controls.gap"] = bounds["chat-format"][0] - bounds["chat-settings"][2]
     f["send.gap"] = bounds["chat-send"][0] - bounds["chat-input"][2]
     f["attachment.gap"] = bounds["chat-input"][0] - bounds["chat-attach"][2]
     f["bottom.gap"] = bounds["agent-chat"][3] - bounds["chat-composer"][3]
     f["top.gap"] = bounds["chat-settings"][1] - bounds["agent-chat"][1]
     for key in ("settings", "format", "attach", "send", "input", "action-menu"):
-        if key == "action-menu" and not opened:
+        if (key == "action-menu" and not opened) or (key == "format" and not has_format):
             continue
         region = crop(img, bounds[TAG+key])
         if dark != (key == "send"):
@@ -210,7 +212,7 @@ def main():
                 for k in sorted(set(old) | set(new)):
                     metric(k, old.get(k), new.get(k), .25 if k.endswith(".stroke") else 0 if k.endswith((".rows", ".count")) else 1)
                 for key in ("settings", "composer", "format"):
-                    if key == "format" and phase == "share":
+                    if key == "format" and (phase == "share" or "chat-format" not in actual):
                         continue
                     data = np.concatenate([a.reshape(-1, 3) for a in patches(fresh, actual, key, scale)])
                     span = np.ptp(data, axis=0)

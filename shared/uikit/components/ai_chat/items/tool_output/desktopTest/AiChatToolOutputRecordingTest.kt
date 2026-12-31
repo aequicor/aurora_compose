@@ -24,7 +24,7 @@ class AiChatToolOutputRecordingTest {
                     AuroraTheme(mode, palette = palette) {
                         val details = "**gradle check**" + if (updated) "\n\n" + S.AiToolOutputSampleText.text else ""
                         val event = ToolEvent("check", S.AiToolOutputSampleTitle.text, WorkStatus.Running,
-                            details, OutputKind.Markdown, tool = ToolKind.Command)
+                            ToolKind.Execute, listOf(ToolContent.Markdown(details)))
                         Box(Modifier.fillMaxSize().padding(14.dp)) {
                             Box(Modifier.testTag("report")) { AuroraToolOutput(event) }
                         }

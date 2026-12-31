@@ -33,6 +33,8 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 
 private fun propertyTitle(name: String) = when (name) {
     "reveal" -> AuroraStrings.Reveal
+    "tailAlpha" -> AuroraStrings.ThinkingLastLines
+    "headReveal" -> AuroraStrings.ThinkingFirstLines
     "scale" -> AuroraStrings.Scale
     "arrow" -> AuroraStrings.ChatArrow
     "alpha" -> AuroraStrings.Opacity

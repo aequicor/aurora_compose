@@ -155,6 +155,7 @@ internal fun TimestampLayout(
 
 internal val MessageRail = 680.dp
 internal val MessageTouchTarget = 48.dp
+internal fun agentMessageWidth(touch: Boolean) = if (touch) 632.dp else 600.dp
 
 /** The conversation rail is 680 dp at the preferred 760 dp reading width. Badges occupy no line. */
 @Composable
@@ -198,15 +199,19 @@ internal fun MessageRow(
 /** A one-pixel inset outline, including at fractional densities. No press-dependent shape. */
 internal fun Modifier.messageSurface(
     base: Shape, fill: Color, stroke: Color?, header: MessageReveal = MessageReveal.Hidden,
+    joinBottom: Boolean = false,
 ): Modifier {
     if (stroke == null) return background(fill, base)
     return drawWithCache {
         val joined = header.opacity
-        val shape = base.joiningHeader(joined)
+        val cap = base.joiningHeader(joined)
+        val shape = if (joinBottom && cap is CornerBasedShape)
+            cap.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) else cap
         val border = AuroraDepth.hairline.toPx()
         val outer = shape.createOutline(size, layoutDirection, this)
         val top = border * (1f - joined)
-        val bounds = Size((size.width - border * 2).coerceAtLeast(0f), (size.height - border - top).coerceAtLeast(0f))
+        val bottom = if (joinBottom) 0f else border
+        val bounds = Size((size.width - border * 2).coerceAtLeast(0f), (size.height - bottom - top).coerceAtLeast(0f))
         val inner = if (shape is CornerBasedShape) {
             fun inset(radius: CornerSize) = CornerSize((radius.toPx(size, this) - border).coerceAtLeast(0f))
             shape.copy(inset(shape.topStart), inset(shape.topEnd), inset(shape.bottomEnd), inset(shape.bottomStart))

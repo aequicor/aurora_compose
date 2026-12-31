@@ -37,11 +37,12 @@ class TimelineCaptureTest {
         val report = "Проверены отступы и переносы строк."
         val steps = listOf(
             WorkStep("build", "Проверка сборки", ready, listOf(
-                ToolEvent("read", "Изучить поток данных", ready, "build.gradle.kts", tool = ToolKind.Read),
+                ToolEvent("read", "Изучить поток данных", ready, ToolKind.Read,
+                    content = listOf(ToolContent.Text("build.gradle.kts"))),
             ), report),
             WorkStep("tests", "Запуск тестов", ready, listOf(
-                ToolEvent("verify", "Проверить макет на 320 dp", ready, report),
-                ToolEvent("task", "Ревью кода", ready, "check()", OutputKind.Code),
+                ToolEvent("verify", "Проверить макет на 320 dp", ready, content = listOf(ToolContent.Text(report))),
+                ToolEvent("task", "Ревью кода", ready, content = listOf(ToolContent.Code("check()"))),
             )),
         )
         runDesktopComposeUiTest(1016, 796) {
@@ -54,7 +55,7 @@ class TimelineCaptureTest {
                     }
                 }
             }
-            for (tag in listOf("step-build", "step-tests", "tool-verify", "tool-task")) {
+            for (tag in listOf("step-tests", "tool-verify", "tool-task")) {
                 onNodeWithTag(tag).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 mainClock.advanceTimeBy(340)
             }
@@ -79,7 +80,8 @@ class TimelineCaptureTest {
         val pass = System.getenv("AURORA_LINE_CAPTURE") ?: return
         val dir = File("build/visual-gate/ai-chat/timeline/$pass").apply { mkdirs() }
         val ready = WorkStatus.Completed
-        val task = ToolEvent("measure", "Проверить макет на 320 dp", ready, "Проверены отступы и переносы строк.")
+        val task = ToolEvent("measure", "Проверить макет на 320 dp", ready,
+            content = listOf(ToolContent.Text("Проверены отступы и переносы строк.")))
         val step = WorkStep("tests", "Запуск тестов", ready, listOf(task),
             "Проверка завершена. Отчёт и диаграмма готовы.")
         runDesktopComposeUiTest(886, 318) {
@@ -92,7 +94,8 @@ class TimelineCaptureTest {
                     }
                 }
             }
-            onNodeWithTag("step-tests").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            onNodeWithTag("step-tests").assertDoesNotExist()
+            onNodeWithTag("tool-measure").assertIsDisplayed()
             mainClock.advanceTimeBy(460)
             fun shot(name: String) {
                 waitForIdle()
@@ -110,7 +113,7 @@ class TimelineCaptureTest {
     @Test fun theRailEndsAtTheVisibleEdgeIncludingDuringReversals() {
         for (palette in AuroraPalette.entries) for (theme in ThemeMode.entries) {
             runDesktopComposeUiTest(430, 460) {
-                val event = ToolEvent("last", "Output", WorkStatus.Completed, "A\nB\nC\nD", OutputKind.Code)
+                val event = ToolEvent("last", "Output", WorkStatus.Completed, content = listOf(ToolContent.Code("A\nB\nC\nD")))
                 val step = WorkStep("task", "Test", WorkStatus.Completed, listOf(event))
                 setContent {
                     AuroraTheme(theme, palette = palette) {

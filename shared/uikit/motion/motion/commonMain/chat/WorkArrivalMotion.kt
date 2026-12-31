@@ -1,12 +1,10 @@
 package ru.aequicor.uikit.motion
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,28 +40,17 @@ internal fun rememberWorkArrival(enter: Boolean): WorkArrival? {
 
 @Composable
 internal fun WorkEventSlot(
-    motion: WorkArrival?, streamingThought: Boolean, content: @Composable () -> Unit,
+    motion: WorkArrival?, content: @Composable () -> Unit,
 ) {
-    val speed = Aurora.motion.fast.toMillisInt()
-    var hadStream by remember { mutableStateOf(streamingThought) }
-    if (streamingThought && !hadStream) SideEffect { hadStream = true }
-    // Keep the same size animator while a live preview becomes a finished
-    // document. Later manual toggles already have a disclosure animation.
-    val animate = streamingThought || hadStream
-    if (hadStream && !streamingThought) LaunchedEffect(speed) {
-        if (speed > 0) kotlinx.coroutines.delay(speed.toLong())
-        hadStream = false
-    }
-    val arrival = if (motion == null) Modifier else Modifier.clipToBounds().layout { child, constraints ->
+    Column(Modifier.workArrivalHeight(motion)) { content() }
+}
+
+internal fun Modifier.workArrivalHeight(motion: WorkArrival?): Modifier =
+    if (motion == null) this else clipToBounds().layout { child, constraints ->
         val body = child.measure(constraints)
         val h = (body.height * motion.line.value).roundToInt()
         layout(body.width, constraints.constrainHeight(h)) { body.placeRelative(0, 0) }
     }
-    val growth = if (animate && speed > 0) {
-        Modifier.animateContentSize(tween(speed * 6 / 7), Alignment.TopStart)
-    } else Modifier
-    Column(arrival.then(growth)) { content() }
-}
 
 internal fun Modifier.eventInk(arrival: WorkArrival?) =
     if (arrival == null) this else graphicsLayer { alpha = arrival.ink.value }

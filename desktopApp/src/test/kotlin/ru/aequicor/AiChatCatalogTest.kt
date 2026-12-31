@@ -4,11 +4,14 @@ package ru.aequicor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlin.test.*
 import ru.aequicor.chat.*
@@ -27,7 +30,8 @@ class AiChatCatalogTest {
         val included = parents.flatMap { it.page.includes }.toSet()
         assertEquals("ai-chat", group.id)
         assertEquals(group, GalleryCatalog.requireById("todo-list").page.group)
-        assertEquals(13, entries.count { it.page.group == group })
+        assertEquals(14, entries.count { it.page.group == group })
+        assertTrue("working-bubble" in GalleryCatalog.requireById("agent-chat").page.includes)
         assertEquals(9, items.size)
         assertTrue(items.all { it.id in included })
         for (language in GalleryLanguage.entries) {
@@ -132,6 +136,14 @@ class AiChatCatalogTest {
             "StoppablePromptExample" to { StoppablePromptExample() },
             "PeoplePromptExample" to { PeoplePromptExample() },
             "FilePromptExample" to { FilePromptExample() },
+            "QuotedPromptExample" to { QuotedPromptExample() },
+            "ReturnToLatest" to {
+                val history = rememberLazyListState(initialFirstVisibleItemIndex = 6)
+                LazyColumn(Modifier.size(240.dp, 160.dp), state = history, reverseLayout = true) {
+                    items(20) { Spacer(Modifier.height(40.dp)) }
+                }
+                ReturnToLatest(history)
+            },
             "ReadyStreamArticleExample" to { ReadyStreamArticleExample() },
             "WordStreamArticleExample" to { WordStreamArticleExample() },
             "LinkedStreamArticleExample" to { LinkedStreamArticleExample() },
@@ -152,6 +164,7 @@ class AiChatCatalogTest {
             "ControlledHistoryExample" to { ControlledHistoryExample() },
             "LiveHistoryExample" to { LiveHistoryExample() },
             "NestedHistoryExample" to { NestedHistoryExample() },
+            "OrderedHistoryExample" to { OrderedHistoryExample() },
         )
         val declared = entries.flatMap { component ->
             val file = kitFolder(component.id).resolve("desktopTest").listFiles().orEmpty()
@@ -176,6 +189,11 @@ class AiChatCatalogTest {
                 mainClock.advanceTimeBy(500)
                 waitForIdle()
                 val size = onNodeWithTag("sample-$name").assertIsDisplayed().fetchSemanticsNode().size
+                if (name == "ReturnToLatest") {
+                    val jump = onNode(hasClickAction() and hasAnyAncestor(hasTestTag("sample-$name")))
+                    jump.assertIsDisplayed().performClick()
+                    jump.assertDoesNotExist()
+                }
                 assertTrue(size.width > 0 && size.height > 0, name)
                 result.appendText("$name\t${size.width}\t${size.height}\n")
             }

@@ -22,13 +22,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import ru.aequicor.getPlatform
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.ChatTailVisibility
 import ru.aequicor.uikit.motion.DisclosureViewport
 import ru.aequicor.uikit.motion.LocalDisclosureViewport
+import ru.aequicor.uikit.motion.rememberChatTailScroll
+import ru.aequicor.uikit.motion.replyArrival
+import ru.aequicor.uikit.motion.rememberWorkArrival
 import ru.aequicor.uikit.primitives.chatBackdrop
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
@@ -46,6 +48,7 @@ fun AuroraAgentChat(
     modifier: Modifier = Modifier,
     services: ChatServices = ChatServices(),
     backdropColor: Color = Color.Unspecified,
+    header: ChatHeader? = null,
 ) {
     key(state) {
         val scope = rememberCoroutineScope()
@@ -53,6 +56,9 @@ fun AuroraAgentChat(
         val dependencies = rememberUpdatedState(services)
         val ui = remember { ChatUi(state, scope, actions, dependencies) }
         val snap = state.snapshot
+        SideEffect {
+            ui.applyingMode = header?.mode?.let { it.engineId == snap.settings?.applied?.engine && it.pending != null } == true
+        }
         val childId = ui.child
         val child = if (childId != null && snap.capabilities.showSubagents) {
             snap.subagents.find { it.id == childId }
@@ -67,8 +73,9 @@ fun AuroraAgentChat(
         } else Modifier
         val space = Aurora.spacing
         val colors = Aurora.colors
+        val wallpaper = rememberPromptWallpaper()
         BoxWithConstraints(
-            modifier.fillMaxWidth().chatBackdrop(backdropColor).clipToBounds().testTag("agent-chat").then(attachmentInput)
+            modifier.fillMaxWidth().clipToBounds().testTag("agent-chat").then(attachmentInput)
                 .onGloballyPositioned { ui.visibleBounds = it.boundsInWindow().roundToIntRect() }
                 .pointerInput(ui) {
                     awaitPointerEventScope {
@@ -89,19 +96,21 @@ fun AuroraAgentChat(
                     } else false
                 },
         ) {
+            Box(Modifier.matchParentSize().then(wallpaper?.source ?: Modifier).chatBackdrop(backdropColor))
             val height = if (constraints.hasBoundedHeight) maxHeight else 540.dp
             val width = maxWidth
             val narrow = width < 380.dp
             val compact = narrow || height < 380.dp
-            val inset = if (compact) space.small else space.large
-            val side = if (getPlatform().usesTouchLayout) space.medium else if (maxWidth > 760.dp + space.large * 2) 0.dp else space.small
+            val inset = if (compact) space.small else space.medium
+            val panelWidth = 760.dp
+            val side = if (getPlatform().usesTouchLayout) space.medium else if (maxWidth >= panelWidth + space.small * 2) 0.dp else space.small
             val request = state.requests.current?.takeIf { child == null || it.request.subagentId == child.id }
             ChatViewport(Modifier.fillMaxWidth().height(height), header = {
                 if (child != null) SubagentHeader(child, ui)
-                else if (snap.settings != null) AgentBar(ui, narrow, Modifier.widthIn(max = 760.dp).fillMaxWidth()
-                    .padding(start = space.small, end = space.small, top = space.medium))
+                else AgentBar(ui, header, Modifier.padding(horizontal = space.small, vertical = 0.dp)
+                    .widthIn(max = panelWidth).fillMaxWidth().padding(top = space.medium))
                 snap.disconnected?.let { reason ->
-                    Row(Modifier.widthIn(max = 760.dp).padding(start = space.small, end = space.small, top = space.small)
+                    Row(Modifier.widthIn(max = panelWidth).padding(start = space.small, end = space.small, top = space.small)
                         .chatIsland(Aurora.shapes.medium, colors.surface).padding(horizontal = space.small),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(reason.ifBlank { S.ChatDisconnected.text }, Modifier.weight(1f, fill = false),
@@ -111,19 +120,22 @@ fun AuroraAgentChat(
                 }
             }, footer = {
                 if (request != null) {
-                    RequestPanel(ui, Modifier.widthIn(max = 760.dp).fillMaxWidth()
+                    RequestPanel(ui, Modifier.widthIn(max = panelWidth).fillMaxWidth()
                         .padding(horizontal = inset, vertical = space.extraSmall)
                         .heightIn(max = height * if (child == null) .44f else .68f))
                 }
                 if (child == null) {
-                    Composer(ui, compact, Modifier.widthIn(max = 760.dp).fillMaxWidth()
-                        .padding(start = side, end = side, bottom = inset, top = space.extraSmall)
-                        .heightIn(max = height * if (request == null) .72f else .42f))
+                    CompositionLocalProvider(LocalPromptWallpaper provides wallpaper) {
+                        Composer(ui, compact, Modifier.widthIn(max = panelWidth).fillMaxWidth()
+                            .padding(start = side, end = side, bottom = inset, top = space.extraSmall)
+                            .heightIn(max = height * if (request == null) .72f else .42f), height, overlay = true)
+                    }
                 }
             }) { top, bottom, viewport ->
                 // Message IDs are local to a history. Keep row menus, selection and
                 // in-flight replies from being reused by a different conversation.
-                key(child?.id) { Transcript(ui, child, compact, width, top, bottom, viewport) }
+                val gutter = (width - minOf(width, panelWidth)) / 2 + side
+                key(child?.id) { Transcript(ui, child, compact, width, top, bottom, viewport, gutter, inset) }
             }
             ChatNotice(ui)
         }
@@ -151,6 +163,7 @@ internal fun BoxScope.ChatNotice(ui: ChatUi) {
 @Composable
 private fun BoxScope.Transcript(
     ui: ChatUi, child: ChatSubagent?, compact: Boolean, width: Dp, header: Int, footer: Int, viewport: Int,
+    composerGutter: Dp, composerInset: Dp,
 ) {
     val snap = ui.state.snapshot
     val messages = if (child == null) snap.messages else child.history.orEmpty()
@@ -165,10 +178,12 @@ private fun BoxScope.Transcript(
     val colors = Aurora.colors
     val touch = getPlatform().usesTouchLayout
     val holdForActions = touch && width < MessageRail + (MessageTouchTarget + space.extraSmall) * 2
-    val sideTail = !touch && width >= 760.dp + (32.dp + (space.medium + space.small) * 2) * 2
     val newest = messages.lastOrNull()
     val away by remember(list) { derivedStateOf { list.canScrollBackward } }
-    LaunchedEffect(reading, newest?.id) {
+    // A running reply can append rows without changing its message id. Follow new
+    // actions only while already at the tail. Opening an existing log keeps its anchor.
+    val newestStep = (newest as? AgentMessage)?.steps?.lastOrNull()
+    LaunchedEffect(reading, newest?.id, newestStep?.id, newestStep?.events?.lastOrNull()?.id) {
         if (newest != null && reading.following && !pin.holding) {
             pin.release()
             list.scrollToItem(0)
@@ -184,7 +199,7 @@ private fun BoxScope.Transcript(
         }
     }
     if (messages.isEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(top = top, bottom = bottom).padding(space.small),
+        Column(Modifier.fillMaxSize().historyEdges(header, footer).padding(top = top, bottom = bottom).padding(space.small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(space.small, Alignment.CenterVertically)) {
             if (child == null) {
@@ -202,68 +217,89 @@ private fun BoxScope.Transcript(
         }
         return
     }
-    if (child == null) ui.navigation.Follow(ui, list, pin, header, footer, viewport)
-    val bar = if (child == null && snap.settings != null && snap.disconnected == null) {
-        ui.barBounds.takeUnless { it.isEmpty }?.translate(-ui.visibleBounds.left, -ui.visibleBounds.top)
-    } else null
+    val showTools = snap.capabilities.showTools
+    // Leave space for the floating work header above the first answer. Without
+    // this reserve lifting the question would put its text under the toolbar.
+    val firstWorkInset = if (!touch && child == null && showTools && header > 0 &&
+        messages.first() is UserMessage && ((messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true ||
+            messages.size == 1 && snap.turn?.userId == messages.first().id)
+    ) 32.dp else 0.dp
+    val live = LocalLiveToolOutput.current
+    val rows by remember(messages, ui, child?.id, touch, showTools, live) {
+        derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live) }
+    }
+    val arriving = remember(ui, child?.id, newest?.id) {
+        if (child == null && newest is AgentMessage && newest.status == ReplyStatus.Running &&
+            ui.shown.add(newest.id) && showTools && newest.steps.isNotEmpty()) newest.id else null
+    }
+    // Clocks belong to the running reply. Recomposition or scrolling a lazy
+    // item back into view must not count as the arrival of another call.
+    val virtual = rows.newestFirstRow > 0 && (newest as? AgentMessage)?.status == ReplyStatus.Running
+    val call = newestStep?.events?.lastOrNull()
+    val initialStep = remember(newest?.id) { newestStep?.id }
+    val initialCall = remember(newest?.id) { call?.id }
+    val stageArrival = key(newest?.id, newestStep?.id) {
+        rememberWorkArrival(virtual && newestStep != null && newestStep.id != initialStep)
+    }
+    val callArrival = key(newest?.id, newestStep?.id, call?.id) {
+        rememberWorkArrival(virtual && call != null && call.id != initialCall)
+    }
+    SideEffect { ui.navigation.applyHeading(rows, list) }
+    if (child == null) ui.navigation.Follow(ui, list, pin, header, footer, viewport, rows)
     CompositionLocalProvider(LocalDisclosureViewport provides pin) {
         LazyColumn(
-            Modifier.fillMaxSize().testTag("chat-feed").historyEdges(header, footer, bar)
+            Modifier.fillMaxSize().testTag("chat-feed").historyEdges(header, footer)
+                .replyArrival(arriving, list, rows.newestFirstRow)
                 .then(if (child == null) ui.navigation.modifier else Modifier).then(pin.modifier),
             state = list,
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,
             contentPadding = PaddingValues(
-                top = top + space.medium,
+                top = top + space.medium + firstWorkInset,
                 bottom = bottom + space.medium,
             ),
         ) {
-            items(
-                count = messages.size,
-                key = { messages[messages.lastIndex - it].id },
-                contentType = {
-                    when (messages[messages.lastIndex - it]) {
-                        is UserMessage -> "user"
-                        is AgentMessage -> "agent"
-                        is RequestRecord -> "request"
-                    }
-                },
-            ) { i ->
-                val index = messages.lastIndex - i
-                val message = messages[index]
-                val previous = messages.getOrNull(index - 1)
-                val gap = when {
-                    previous == null -> 0.dp
-                    getPlatform().usesTouchLayout -> 14.dp
-                    message is AgentMessage && previous is AgentMessage &&
-                        (message.promptId ?: message.id) == (previous.promptId ?: previous.id) -> space.small
-                    message is UserMessage && previous is UserMessage &&
-                        (message.promptId ?: message.id) == (previous.promptId ?: previous.id) -> space.small
-                    else -> space.medium
+            items(rows.size, key = rows::key, contentType = { rows.interval(it).type }) { index ->
+                val item = rows.interval(index)
+                val arrival = when {
+                    !virtual || index > rows.newestFirstRow || item.step !== newestStep -> null
+                    item.type == "stage" || item.type == "step" -> stageArrival
+                    item.type == "tool" && item.event === call -> callArrival
+                    else -> null
                 }
-                MessageBubble(message, ui, Modifier.padding(top = gap), holdForActions, previous)
+                rows.RowAt(index, ui, list, holdForActions, arrival)
             }
         }
     }
+    val sideTail = child == null && composerGutter >= space.medium + workingBubbleWidth + space.small
     val placement = if (sideTail) Modifier.align(Alignment.BottomEnd)
-        .padding(end = space.medium + space.small, bottom = space.large + space.extraSmall)
+        .padding(end = space.medium, bottom = composerInset + space.extraSmall)
     else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + space.small)
+    val scrollToTail = rememberChatTailScroll(list)
     ChatTailVisibility(away, placement) {
-        Box(Modifier.chatIsland(Aurora.shapes.pill)) {
-            ChatIcon(AuroraIcons.ChevronDown, S.ChatToTail.text, Modifier.testTag("chat-tail"), enabled = away) {
+        val working = snap.disconnected == null && if (child == null) {
+            snap.activity == ChatActivity.Running
+        } else {
+            child.status == WorkStatus.Running
+        }
+        AuroraWorkingBubble(
+            modifier = Modifier.testTag("chat-tail"),
+            showArrow = !working,
+            enabled = away,
+            onClick = {
                 pin.release()
                 ui.navigation.cancel()
-                reading.following = true
-                ui.scope.launch { list.scrollToItem(0) }
-            }
-        }
+                // The scroll observer resumes following only when the animation reaches the tail.
+                scrollToTail()
+            },
+        )
     }
 }
 
 @Composable
 private fun SubagentHeader(child: ChatSubagent, ui: ChatUi) {
     Row(Modifier.widthIn(max = 760.dp).padding(Aurora.spacing.small)
-        .chatIsland(Aurora.shapes.large).padding(Aurora.spacing.extraSmall),
+        .chatIsland(Aurora.shapes.large, glass = true).padding(Aurora.spacing.extraSmall),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {
         ChatIcon(AuroraIcons.ChevronLeft, S.ChatReturn.text, Modifier.testTag("subagent-back")) { ui.child = null }
         Column(Modifier.weight(1f, fill = false).padding(end = Aurora.spacing.medium)) {

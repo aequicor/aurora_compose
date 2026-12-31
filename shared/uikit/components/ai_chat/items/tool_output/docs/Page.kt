@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.AuroraToolOutput
 import ru.aequicor.uikit.gallery.*
+import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.gallery.motion.rememberExampleValue
 import ru.aequicor.uikit.pages.motion.aiChatToolOutputMotion
 import ru.aequicor.uikit.tokens.AuroraStrings as S
@@ -51,57 +53,61 @@ internal val page = Page(
     ),
 )
 
-private enum class PreviewState(val label: S, val kind: OutputKind) {
-    Text(S.AiToolOutputText, OutputKind.Text),
-    Markdown(S.AiToolOutputMarkdown, OutputKind.Markdown),
-    Code(S.CodeTab, OutputKind.Code),
-    Diff(S.ChatCodeDiffState, OutputKind.Diff),
-    File(S.ChatFiles, OutputKind.Text),
-    Empty(S.ChatNoData, OutputKind.Text),
+private enum class PreviewState(val label: S) {
+    Text(S.AiToolOutputText),
+    Console(S.ChatToolCommand),
+    Markdown(S.AiToolOutputMarkdown),
+    Code(S.CodeTab),
+    Diff(S.ChatCodeDiffState),
+    Image(S.ChatImage),
+    File(S.ChatFiles),
+    Empty(S.ChatNoData),
 }
 
 @Composable
 private fun Preview() {
     var mode by rememberExampleValue("state", PreviewState.Text)
     var titleOverride by rememberExampleValue<String?>("title", null)
-    var command by rememberExampleValue("command", "")
-    var tool by rememberExampleValue("tool", ToolKind.Call)
+    var command by rememberExampleValue("command", "gradle check")
+    var kind by rememberExampleValue("kind", ToolKind.Other)
     var status by rememberExampleValue("status", WorkStatus.Completed)
-    var edits by rememberExampleValue<Map<PreviewState, String>>("details", emptyMap())
+    var edits by rememberExampleValue<Map<PreviewState, String>>("content", emptyMap())
     val title = titleOverride ?: S.AiToolOutputSampleTitle.text
     val data = edits[mode] ?: when (mode) {
-        PreviewState.Text -> S.AiToolOutputSampleText.text
+        PreviewState.Text, PreviewState.Console -> S.AiToolOutputSampleText.text
         PreviewState.Markdown -> "**${S.AiToolOutputSampleText.text}**\n\n[notes.md](https://example.com/notes)"
         PreviewState.Code -> "val retries = 3\nprintln(retries)"
         PreviewState.Diff -> "-val retries = 2\n+val retries = 3"
-        PreviewState.File, PreviewState.Empty -> ""
+        else -> ""
     }
-    val files = if (mode == PreviewState.File) listOf(ChatFile("notes", "notes.md", "text/markdown", size = 96)) else emptyList()
-    val event = ToolEvent("preview", title, status, data, mode.kind,
-        command = command.takeIf { it.isNotBlank() }, files = files, tool = tool)
+    val block = when (mode) {
+        PreviewState.Text -> ToolContent.Text(data)
+        PreviewState.Markdown -> ToolContent.Markdown(data)
+        PreviewState.Code -> ToolContent.Code(data, "kotlin")
+        PreviewState.Diff -> ToolContent.Diff(data, "Settings.kt")
+        PreviewState.Console -> ToolContent.Console(command, data, exitCode = when (status) {
+            WorkStatus.Completed -> 0
+            WorkStatus.Failed -> 1
+            else -> null
+        })
+        PreviewState.File -> ToolContent.File(ChatFile("notes", "notes.md", "text/markdown", size = 96))
+        PreviewState.Image -> resultChart()
+        PreviewState.Empty -> null
+    }
+    val event = ToolEvent("preview", title, status, kind, listOfNotNull(block))
     StatePreview(mode, PreviewState.entries.map { it to it.label }, { mode = it },
         properties = {
             PropertyText("title", title) { titleOverride = it }
-            PropertyText("details", data, multiline = true) { edits = edits + (mode to it) }
-            PropertyText("command", command) { command = it }
-            PropertyChoice("tool", tool, ToolKind.entries.map { it to it.name }) { tool = it }
+            Column(Modifier.fillMaxWidth().smoothContentSize(), verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {
+                if (block is ToolContent.Console) PropertyText("command", command) { command = it }
+                if (block != null && block !is ToolContent.File && block !is ToolContent.Image) {
+                    PropertyText("content", data, multiline = true) { edits = edits + (mode to it) }
+                }
+            }
+            PropertyChoice("kind", kind, ToolKind.entries.map { it to it.acp }) { kind = it }
             PropertyChoice("status", status, WorkStatus.entries.map { it to it.name }) { status = it }
         },
-        code = {
-            val fileCode = if (files.isEmpty()) "emptyList()" else """listOf(ChatFile("notes", "notes.md", "text/markdown", size = 96))"""
-            """AuroraToolOutput(
-    event = ToolEvent(
-        id = "preview",
-        title = ${title.kotlinLiteral()},
-        status = WorkStatus.$status,
-        details = ${data.kotlinLiteral()},
-        kind = OutputKind.${mode.kind.name},
-        command = ${event.command?.kotlinLiteral() ?: "null"},
-        files = $fileCode,
-        tool = ToolKind.$tool,
-    ),
-)"""
-        },
+        code = { event.sampleSource() + "\nAuroraToolOutput(event)" },
     ) {
         Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(min = 124.dp)) {
             AuroraToolOutput(event)

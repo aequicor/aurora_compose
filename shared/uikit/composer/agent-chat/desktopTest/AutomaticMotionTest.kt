@@ -22,8 +22,8 @@ import ru.aequicor.uikit.tokens.AuroraMotion
 
 class AutomaticMotionTest {
     private val progress = WorkStep("check", "Проверка", WorkStatus.Running, listOf(
-        ToolEvent("build", "Компиляция", WorkStatus.Completed, "Сборка прошла"),
-        ToolEvent("tests", "Запуск тестов", WorkStatus.Running, "Идёт проверка"),
+        ToolEvent("build", "Компиляция", WorkStatus.Completed, content = listOf(ToolContent.Text("Сборка прошла"))),
+        ToolEvent("tests", "Запуск тестов", WorkStatus.Running, content = listOf(ToolContent.Text("Идёт проверка"))),
     ))
     private val question = UserMessage("ask", ChatDraft("Всё готово?"), "14:01")
     private val turn = ChatTurn(ChatAttempt("motion", 2), "ask", "reply")
@@ -223,7 +223,8 @@ class AutomaticMotionTest {
     @Test fun reasoningWithEmbeddedBlocksDoesNotJumpAtEitherEnd() {
         val status = WorkStatus.Completed
         val markdown = "Проверил **формат** вывода.\n\n```kotlin\nval x = 2\nval y = 4\nprintln(x + y)\n```\n\nИтог."
-        val thought = ToolEvent("thought", "Сравнение", status, markdown, OutputKind.Markdown, tool = ToolKind.Reasoning)
+        val thought = ToolEvent("thought", "Сравнение", status, ToolKind.Think,
+            content = listOf(ToolContent.Markdown(markdown)))
         val stage = WorkStep("step", "Отчёт", status, listOf(thought, ToolEvent("after", "Продолжение", status)))
         val response = finished.copy(steps = listOf(stage))
         for (width in listOf(320, 880)) runDesktopComposeUiTest(width, 886) {

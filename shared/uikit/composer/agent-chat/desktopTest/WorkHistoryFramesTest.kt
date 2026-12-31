@@ -31,7 +31,8 @@ class WorkHistoryFramesTest {
         }
         val steps = List(5) {
             WorkStep("s$it", "Проверяю статус $it", WorkStatus.Completed, events = listOf(
-                ToolEvent("scan$it", "Результат", WorkStatus.Completed, "Данные".repeat(10)),
+                ToolEvent("scan$it", "Результат", WorkStatus.Completed,
+                    content = listOf(ToolContent.Text("Данные".repeat(10)))),
                 ToolEvent("check$it", "Проверка", WorkStatus.Completed),
             ))
         }

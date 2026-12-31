@@ -70,7 +70,6 @@ fun ActivityStreamArticleExample() {
             streaming = step < 2,
             activeLabel = "Проверяю сборку…",
             duration = 65.seconds,
-            maxHeight = 180.dp,
         )
         AuroraButton("Следующий шаг", { step = (step + 1) % 3 })
     }
@@ -84,7 +83,6 @@ fun ControlledStreamArticleExample() {
         streaming = false,
         expanded = open,
         onExpandedChange = { open = it },
-        maxHeight = 120.dp,
         summary = "Ход проверки",
     )
 }

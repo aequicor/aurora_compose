@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlin.time.Duration.Companion.seconds
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.components.*
 import ru.aequicor.uikit.gallery.*
@@ -14,7 +13,6 @@ import ru.aequicor.uikit.gallery.motion.LocalPlayback
 import ru.aequicor.uikit.gallery.motion.rememberExampleValue
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.LocalMotionFrame
-import ru.aequicor.uikit.motion.replayDuration
 import ru.aequicor.uikit.motion.replayStream
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.motion.streamReduced
@@ -30,13 +28,14 @@ internal val page = Page(
     description = S.StreamingTextDescription,
     searchAliases = S.StreamingTextKeywords,
     content = { Example() },
-    related = listOf("agent-chat", "animated-collapsing-items"),
+    includes = listOf("thinking"),
+    related = listOf("work-history", "agent-chat"),
     preview = {
         // The caption and neighbouring tiles must not move when the summary is clicked.
         Box(Modifier.widthIn(max = 296.dp).height(144.dp)) {
             AuroraStreamingText(
                 S.StreamingTextDemoA.text + "\n" + S.StreamingTextDemoB.text,
-                streaming = false, duration = 9.seconds, collapseOnComplete = false, maxHeight = 116.dp,
+                streaming = false,
             )
         }
     },
@@ -50,6 +49,7 @@ internal val page = Page(
             padding = S.StreamingTextLayoutPadding,
         ),
         usage = listOf(
+            UsageTopic(S.ChatHistory, S.StreamingHistoryGuide, UsageExamples.StreamingHistoryExample),
             UsageTopic(S.StreamingTextFormatTitle, S.StreamingTextFormatGuide, UsageExamples.StreamingMarkupExample),
             UsageTopic(S.StreamingTextControlTitle, S.StreamingTextControlGuide, UsageExamples.StreamingDisclosureExample),
         ),
@@ -92,35 +92,37 @@ private fun Example() {
     val inspecting = (playback?.frame ?: LocalMotionFrame.current)?.takeIf { it.scenario == "streaming-text" }
     var mode by rememberExampleValue("state", ExampleState.Streaming)
     var markdown by rememberExampleValue("markdown", true)
-    var reserve by rememberExampleValue("reserve", true)
+    var liveOpen by rememberExampleValue("expanded", false)
     var collapse by rememberExampleValue("collapse", true)
-    var height by rememberExampleValue("maxHeight", 180)
     var label by rememberExampleValue<String?>("label", null)
-    val status = label ?: S.StreamingTextThinking.text
+    val status = label ?: S.ChatToolReason.text
     var run by remember { mutableIntStateOf(0) }
     val source = listOf(S.StreamingTextDemoA.text, S.StreamingTextDemoB.text, S.StreamingTextDemoC.text,
         S.StreamingTextDemoD.text, S.StreamingTextDemoE.text, S.StreamingTextDemoF.text, S.StreamingTextDemoG.text)
         .joinToString("\n")
-    val seconds = (replayDuration(source).inWholeMilliseconds + 500) / 1000
     val reduced = streamReduced()
     val preview = when {
         inspecting != null -> if (inspecting.progress > 0f) ExampleState.Open else ExampleState.Closed
         else -> mode
     }
     val streaming = preview == ExampleState.Streaming
-    val open = preview != ExampleState.Closed
+    val open = if (streaming) liveOpen else preview == ExampleState.Open
     var prefix by remember(source, run) { mutableStateOf("") }
     LaunchedEffect(run, streaming, source, reduced, LocalExampleRevision.current) {
         if (streaming) {
             prefix = ""
             if (!reduced) replayStream(source) { prefix = it }
-            mode = if (collapse && !reduced) ExampleState.Closed else ExampleState.Open
+            mode = if (collapse && !liveOpen) ExampleState.Closed else ExampleState.Open
         }
     }
     fun start() {
         playback?.release()
+        liveOpen = false
         run++
         mode = ExampleState.Streaming
+    }
+    fun changeOpen(value: Boolean) {
+        if (streaming) liveOpen = value else mode = if (value) ExampleState.Open else ExampleState.Closed
     }
     val text = if (streaming && !reduced) prefix else source
     StatePreview(
@@ -130,8 +132,7 @@ private fun Example() {
         properties = {
             PropertyText("activeLabel", status) { label = it }
             PropertyToggle("markdown", markdown) { markdown = it }
-            PropertyChoice("maxHeight", height, listOf(100, 180, 240).map { it to "$it dp" }) { height = it }
-            PropertyToggle("reserveHeight", reserve) { reserve = it }
+            PropertyToggle("expanded", open) { changeOpen(it) }
             PropertyToggle("collapseOnComplete", collapse) { collapse = it }
         },
         code = {
@@ -140,9 +141,6 @@ AuroraStreamingText(
     text = ${text.kotlinLiteral()},
     streaming = $streaming,
     markdown = $markdown,
-    maxHeight = $height.dp,
-    reserveHeight = $reserve,
-    duration = $seconds.seconds,
     collapseOnComplete = $collapse,
     activeLabel = ${status.kotlinLiteral()},
     expanded = expanded,
@@ -150,14 +148,13 @@ AuroraStreamingText(
 )"""
         },
     ) {
-        // Keep the replay button stationary even when the activity has folded away.
-        Column(Modifier.widthIn(max = 512.dp).fillMaxWidth().smoothContentSize().heightIn(min = height.dp + 150.dp),
+        // Fill the desktop preview beside the editor so recentering never moves the heading.
+        Column(Modifier.widthIn(max = 512.dp).fillMaxWidth().smoothContentSize().heightIn(min = 272.dp),
             verticalArrangement = Arrangement.SpaceBetween) {
             AuroraStreamingText(
-                text, streaming, markdown = markdown, maxHeight = height.dp,
-                reserveHeight = reserve, duration = seconds.seconds, collapseOnComplete = collapse,
+                text, streaming, markdown = markdown, collapseOnComplete = collapse,
                 expanded = open, activeLabel = status,
-                onExpandedChange = { mode = if (it) ExampleState.Open else ExampleState.Closed },
+                onExpandedChange = ::changeOpen,
             )
             AuroraButton(S.Replay.text, ::start, Modifier.testTag("stream-replay"),
                 style = AuroraButtonStyle.Ghost, leadingIcon = AuroraIcons.Replay)

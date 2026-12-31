@@ -16,12 +16,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.motion.revealResponseWords
+import ru.aequicor.uikit.motion.promptTextResize
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalClipboard
@@ -38,7 +43,7 @@ import ru.aequicor.uikit.tokens.FieldBorder
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 @Composable
-internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
+internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
     val state = ui.state
     val draft = state.draft
     val document = remember(draft.text, draft.quotes) { parseDocument(draft.text, draft.quotes) }
@@ -58,9 +63,15 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
         it.kind != BlockKind.Reference && focused && closedBlock != it
     }
     var cursor by remember { mutableStateOf(Rect.Zero) }
+    var selectedLine by remember { mutableStateOf<Rect?>(null) }
+    val formatting = remember(value.text, value.selection) { ChatMenuState() }
+    var hideFormat by remember(formatting, focused) { mutableStateOf(false) }
+    val canFormat = !value.selection.collapsed && value.composition == null &&
+        (draft.quotes.isEmpty() || QuoteMarker !in value.text.substring(value.selection.min, value.selection.max))
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
     val placeholder = S.ChatMessage.text
+    val style = promptTextStyle()
     val clipboard = LocalClipboardManager.current
     val quoteEditor = remember(ui) { QuoteEditing(ui) }
     val draftClipboard = rememberDraftClipboard(ui, draft)
@@ -120,6 +131,15 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
             enterDown = true
         }
         if (!dismissed && suggestions?.handle(event) == true) return true
+        if (canFormat && event.key == Key.F10 && event.isShiftPressed) {
+            hideFormat = false
+            formatting.show()
+            return true
+        }
+        if (canFormat && event.key == Key.Escape && !hideFormat) {
+            hideFormat = true
+            return true
+        }
         if (event.isCtrlPressed || event.isMetaPressed) {
             when (event.key) {
                 Key.A -> if (state.draft.quotes.isNotEmpty()) {
@@ -159,8 +179,11 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
         return quoteEditor.key(event)
     }
 
-    Box(modifier.heightIn(max = 160.dp).onSizeChanged { viewport = it.height }) {
-        Box(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+    var lines by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Box(modifier.then(EditorViewport).promptTextResize { lines }.heightIn(max = textLimit)
+        .onSizeChanged { viewport = it.height }) {
+        // Keep a stable gutter so the scrollbar never changes wrapping or covers the caret.
+        Box(Modifier.fillMaxWidth().padding(end = Aurora.spacing.small).verticalScroll(scroll)) {
             DocumentLayout(
                 value, document, draft.quotes, active = value.selection.takeIf { focused }, activeBlock = activeBlock,
                 ui = ui, onEditBlock = { at ->
@@ -168,7 +191,7 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
                     state.editDraft(draft.copy(selection = TextRange(at.coerceIn(0, draft.text.length))))
                     ui.focusInput()
                 },
-                onCursor = { cursor = it },
+                onCursor = { caret, line -> cursor = caret; selectedLine = line },
                 quoteEditor = quoteEditor.takeIf { draft.quotes.isNotEmpty() },
                 modifier = Modifier.fillMaxWidth(),
             ) { projection, onLayout ->
@@ -202,20 +225,51 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier = Modifier) {
                             .then(if (draft.quotes.isNotEmpty() && !value.selection.collapsed)
                                 quoteEditor.selectionMask() else Modifier),
                         label = placeholder, singleLine = false, maxLines = Int.MAX_VALUE,
-                        textStyle = Aurora.typography.body, border = FieldBorder.None,
-                        transformation = projection, onTextLayout = onLayout,
+                        textStyle = style, border = FieldBorder.None,
+                        transformation = projection, onTextLayout = { lines = it; onLayout(it) },
                         showCursor = draft.text.quoteAt(value.selection.end) == null,
                     ) { _, editor ->
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            if (draft.text.isEmpty()) Text(placeholder, style = Aurora.typography.body, color = Aurora.colors.textTertiary)
+                            if (draft.text.isEmpty()) Text(placeholder, style = style, color = Aurora.colors.textTertiary)
                             editor()
                         }
                     }
                 }
             }
         }
+        PromptScrollbar(scroll)
+        if (canFormat && !hideFormat && (focused || formatting.open)) {
+            val line = selectedLine?.translate(0f, -scroll.value.toFloat())
+            if (line != null && line.bottom > 0 && line.top < viewport) {
+                SelectionFormatMenu(ui, line, formatting) { hideFormat = true }
+            }
+        }
         CompletionPopup(suggestions, IntOffset(cursor.left.roundToInt(), cursor.top.roundToInt() - scroll.value))
     }
+}
+
+// Foundation reports the caret in the final layout while the island is still growing.
+// Scroll the document locally and only reveal the current viewport to the outer page.
+private object EditorViewport : ModifierNodeElement<EditorViewportNode>() {
+    override fun create() = EditorViewportNode()
+    override fun update(node: EditorViewportNode) = Unit
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 31
+}
+
+private class EditorViewportNode : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        if (childCoordinates.isAttached && boundsProvider() != null) bringIntoView()
+    }
+}
+
+@Composable
+private fun promptTextStyle() = messageStyle().let { style ->
+    style.copy(
+        letterSpacing = if (ru.aequicor.getPlatform().usesTouchLayout) style.letterSpacing else (-.2).sp,
+        lineHeightStyle = style.lineHeightStyle?.copy(
+            alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Proportional),
+    )
 }
 
 /** Same glyphs as the editor, with native text selection and no editable-field width floor. */
@@ -274,7 +328,7 @@ private fun DocumentLayout(
     ui: ChatUi,
     modifier: Modifier = Modifier,
     onEditBlock: ((Int) -> Unit)? = null,
-    onCursor: ((Rect) -> Unit)? = null,
+    onCursor: ((Rect, Rect?) -> Unit)? = null,
     quoteEditor: QuoteEditing? = null,
     field: @Composable (MarkdownProjection, (TextLayoutResult) -> Unit) -> Unit,
 ) {
@@ -283,7 +337,7 @@ private fun DocumentLayout(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val selection = value.selection
     val spacing = Aurora.spacing
-    val style = Aurora.typography.body
+    val style = promptTextStyle()
     val density = LocalDensity.current
     val metrics = if (quoteEditor == null) null else {
         val measurer = rememberTextMeasurer()
@@ -342,9 +396,20 @@ private fun DocumentLayout(
                         inset, metrics.second)
                 }
                 val caret = view?.cursor(selection.end) ?: result.getCursorRect(projection.originalToTransformed(selection.end))
+                // Anchor to the selected fragment on the active line, in rendered Markdown coordinates.
+                val line = if (selection.collapsed) null else {
+                    val left = projection.originalToTransformed(selection.min)
+                    val right = projection.originalToTransformed(selection.max)
+                    if (left >= right) null else {
+                        val index = result.getLineForOffset(if (selection.reversed) left else right - 1)
+                        val startOffset = maxOf(left, result.getLineStart(index))
+                        val endOffset = minOf(right, result.getLineEnd(index))
+                        if (startOffset >= endOffset) null else result.getPathForRange(startOffset, endOffset).getBounds()
+                    }
+                }
                 SideEffect {
                     quoteEditor?.layout = view
-                    onCursor(caret)
+                    onCursor(caret, line)
                 }
             }
         }.single().measure(constraints)

@@ -2,6 +2,7 @@
 
 package ru.aequicor.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,14 +15,68 @@ import kotlin.math.abs
 import kotlin.test.*
 import kotlin.time.Duration
 import ru.aequicor.uikit.chat.*
-import ru.aequicor.uikit.components.ai_chat.AuroraWorkHistory
+import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraMotion
+import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class WorkHistoryTest {
-    private val call = ToolEvent("check", "Inspect", WorkStatus.Completed, "Passed")
-    private val stage = WorkStep("tests", "Tests", WorkStatus.Completed, listOf(call), "Summary")
+    private val call = ToolEvent("check", "Inspect", WorkStatus.Completed, content = listOf(ToolContent.Text("Passed")))
+    private val stage = WorkStep("tests", "Tests", WorkStatus.Completed,
+        listOf(call, ToolEvent("other", "Review", WorkStatus.Completed)), "Summary")
+
+    @Test fun orderedItemsShareOneStageAndTheAnswerStaysOutsideIt() {
+        for (mode in ThemeMode.entries) runDesktopComposeUiTest(320, 680) {
+            val first = WorkEntry.Item(ToolEvent("plan", "Thinking", WorkStatus.Completed, ToolKind.Think,
+                content = listOf(ToolContent.Text("Details"))))
+            val entries = listOf(first, WorkEntry.Item(call, "Review"), WorkEntry.Text("summary", "Summary"),
+                WorkEntry.Item(call.copy(id = "last", title = "Build")), WorkEntry.Text("answer", "Answer"))
+            var message by mutableStateOf(workMessage("demo", entries))
+            setContent {
+                AuroraTheme(mode, spacing = AuroraSpacing(medium = 16.dp, small = 10.dp),
+                    motion = AuroraMotion(normal = Duration.ZERO, fast = Duration.ZERO)) {
+                    Box(Modifier.fillMaxSize().background(Aurora.colors.background)) {
+                        AuroraWorkHistoryWithAnswer(message)
+                    }
+                }
+            }
+            val header = onNodeWithTag("toggle-work-demo")
+            val answer = onNodeWithText("Answer")
+            answer.assertIsDisplayed()
+            onNodeWithText("Summary").assertDoesNotExist()
+            header.performMouseInput { moveTo(center); press() }
+            answer.assertIsDisplayed()
+            header.performMouseInput { release(); exit() }
+            onNodeWithText("Summary").assertIsDisplayed()
+            onNodeWithTag("step-last").assertDoesNotExist()
+            onNodeWithTag("tool-last").assertIsDisplayed()
+            val group = onNodeWithTag("step-plan")
+            group.requestFocus().performKeyInput { pressKey(Key.Enter) }
+            val thinking = onNodeWithTag("tool-plan").assertIsDisplayed()
+            val inspect = onNodeWithTag("tool-check").assertIsDisplayed()
+            assertTrue(thinking.fetchSemanticsNode().boundsInRoot.bottom <= inspect.fetchSemanticsNode().boundsInRoot.top)
+            assertTrue(onNodeWithTag("work-history-view").fetchSemanticsNode().boundsInRoot.bottom <=
+                answer.fetchSemanticsNode().boundsInRoot.top)
+            chatCapture("ordered-work-$mode")
+            // Tab enters the selectable text before advancing to the next disclosure.
+            group.performKeyInput { pressKey(Key.Tab); pressKey(Key.Tab) }
+            thinking.assertIsFocused()
+            thinking.performKeyInput {
+                keyDown(Key.ShiftLeft)
+                pressKey(Key.Tab)
+                pressKey(Key.Tab)
+                keyUp(Key.ShiftLeft)
+            }
+            group.assertIsFocused()
+            header.performTouchInput { click() }
+            group.assertDoesNotExist()
+            answer.assertIsDisplayed()
+            runOnIdle { message = workMessage("direct", listOf(entries.last())) }
+            onNodeWithTag("work-history-view").assertDoesNotExist()
+            answer.assertIsDisplayed()
+        }
+    }
 
     @Test fun parentOwnsDisclosureAndReversalKeepsTheHeaderStill() {
         for ((width, top) in listOf(320 to 8, 560 to 180, 420 to 340)) runDesktopComposeUiTest(width, 620) {
@@ -88,10 +143,14 @@ class WorkHistoryTest {
         row.performClick()
         onNodeWithText("Summary").assertIsDisplayed()
         onNodeWithTag("tool-check").assertDoesNotExist()
-        runOnIdle { steps = listOf(stage.copy(events = listOf(call.copy(details = "Updated")))) }
+        runOnIdle { steps = listOf(stage.copy(events = listOf(call.copy(content = listOf(ToolContent.Text("Updated"))), stage.events.last()))) }
         row.performClick()
         onNodeWithText("Updated").assertIsDisplayed()
-        runOnIdle { steps = listOf(stage.copy(summary = null)) }
+        runOnIdle { steps = listOf(stage.copy(events = listOf(call))) }
+        row.assertDoesNotExist()
+        onNodeWithText("Summary").assertIsDisplayed()
+        onNodeWithText("Passed").assertIsDisplayed()
+        runOnIdle { steps = listOf(stage.copy(events = listOf(call), summary = null)) }
         row.assertDoesNotExist()
         onNodeWithTag("tool-check").assertIsDisplayed()
         runOnIdle { steps = emptyList() }

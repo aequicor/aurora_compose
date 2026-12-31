@@ -4,12 +4,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import ru.aequicor.uikit.motion.smoothContentSize
 import androidx.compose.ui.unit.dp
-import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.AuroraThinking
 import ru.aequicor.uikit.gallery.*
+import ru.aequicor.uikit.gallery.motion.LocalPlayback
 import ru.aequicor.uikit.gallery.motion.rememberExampleValue
+import ru.aequicor.uikit.motion.ThinkingCompletionScenario
+import ru.aequicor.uikit.motion.replayStream
+import ru.aequicor.uikit.motion.streamReduced
+import ru.aequicor.uikit.motion.thinkingTail
+import ru.aequicor.uikit.motion.workPreviewSize
 import ru.aequicor.uikit.pages.motion.aiChatThinkingMotion
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
@@ -22,8 +26,8 @@ internal val page = Page(
     description = S.ThinkingDescription,
     searchAliases = S.ThinkingKeywords,
     content = { Example() },
-    includes = listOf("tool-call", "streaming-text"),
-    related = listOf("tool-result"),
+    includes = listOf("tool-call"),
+    related = listOf("tool-result", "streaming-text"),
     preview = {
         Box(Modifier.widthIn(max = 296.dp).height(148.dp), contentAlignment = Alignment.Center) {
             ThinkingCompact()
@@ -50,7 +54,7 @@ internal val page = Page(
         api = listOf(
             ApiParameter("text: String", S.ThinkingApiText),
             ApiParameter("modifier: Modifier = Modifier", S.ApiModifier, inOverview = false),
-            ApiParameter("title: String = \"Thinking\"", S.ThinkingApiTitle),
+            ApiParameter("title: String = S.ChatToolReason.text", S.ThinkingApiTitle),
             ApiParameter("streaming: Boolean = false", S.ThinkingApiStreaming),
             ApiParameter("markdown: Boolean = true", S.ThinkingApiMarkdown),
             ApiParameter("expanded: Boolean? = null", S.AiWorkOpen),
@@ -77,24 +81,47 @@ private fun Example() {
     var heading by rememberExampleValue<String?>("title", null)
     var body by rememberExampleValue<String?>("text", null)
     var markdown by rememberExampleValue("markdown", true)
-    val title = heading ?: "Thinking"
+    val title = heading ?: S.ChatToolReason.text
     val text = body ?: S.ThinkingDemoPlan.text
-    val expanded = mode == Scenario.Full
-    val streaming = mode == Scenario.Stream
+    val inspected = LocalPlayback.current?.frame
+    val completion = inspected?.takeIf { it.scenario == ThinkingCompletionScenario }
+    val shown = when {
+        completion == null -> mode
+        completion.thinkingTail == 1f -> Scenario.Stream
+        else -> Scenario.Preview
+    }
+    val streaming = shown == Scenario.Stream
+    var liveOpen by rememberExampleValue("streamOpen", false)
+    inspected?.takeIf { it.scenario == "cascade" }?.let { frame ->
+        SideEffect {
+            val open = frame.progress >= .5f
+            if (streaming) liveOpen = open else mode = if (open) Scenario.Full else Scenario.Preview
+        }
+    }
+    val expanded = completion == null && (if (streaming) liveOpen else mode == Scenario.Full)
+    var prefix by remember(text, streaming) { mutableStateOf("") }
+    val reduced = streamReduced()
+    LaunchedEffect(text, streaming, reduced, completion != null) {
+        if (streaming && completion == null) {
+            if (!reduced) replayStream(text) { prefix = it }
+            mode = if (liveOpen) Scenario.Full else Scenario.Preview
+        }
+    }
+    val displayed = if (streaming && !reduced && completion == null) prefix else text
     StatePreview(
-        mode, Scenario.entries.map { it to it.label }, { mode = it },
+        shown, Scenario.entries.map { it to it.label }, { mode = it; liveOpen = false },
         properties = {
             PropertyText("title", title) { heading = it }
             PropertyText("text", text, multiline = true) { body = it }
             PropertyToggle("markdown", markdown) { markdown = it }
             PropertyToggle("streaming", streaming) {
-                mode = if (it) Scenario.Stream else Scenario.Preview
+                mode = if (it) Scenario.Stream else if (liveOpen) Scenario.Full else Scenario.Preview
             }
         },
         code = {
             """var open by remember { mutableStateOf($expanded) }
 AuroraThinking(
-    text = ${text.kotlinLiteral()},
+    text = ${displayed.kotlinLiteral()},
     title = ${title.kotlinLiteral()},
     streaming = $streaming,
     markdown = $markdown,
@@ -103,14 +130,16 @@ AuroraThinking(
 )"""
         },
     ) {
-        Box(Modifier.widthIn(max = 512.dp).fillMaxWidth().smoothContentSize().heightIn(min = 192.dp)) {
+        Box(Modifier.widthIn(max = 512.dp).fillMaxWidth().workPreviewSize().heightIn(min = 272.dp)) {
             AuroraThinking(
-                text = text,
+                text = displayed,
                 title = title,
                 streaming = streaming,
                 markdown = markdown,
                 expanded = expanded,
-                onExpandedChange = { mode = if (it) Scenario.Full else Scenario.Preview },
+                onExpandedChange = {
+                    if (streaming) liveOpen = it else mode = if (it) Scenario.Full else Scenario.Preview
+                },
             )
         }
     }

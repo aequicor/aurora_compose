@@ -4,6 +4,24 @@
 
 [Спецификация UI/UX](https://chatgpt.com/space/page_70e57feca9488191b2a889cd3d7e0868#7d0648fc-50a1-4011-93a8-e9c505115c5f) · [Соответствие AI Studio](Reference.md) · [Примеры на Kotlin](../desktopTest/AgentChatArticleExamples.kt) · [Проверка движения](../visualTest/README.md)
 
+При прокрутке сообщения проходят под верхней панелью настроек и редактором. [ChatViewport](../commonMain/ChatViewport.kt) размывает только ленту в пределах высоты панелей с переходом 32 dp. Туман цвета темы усиливается к краям в пределах 48 dp. Настройки, переход к последнему сообщению и поле ввода рисуются поверх тумана. В начале и конце истории отступы позволяют прочитать первую и последнюю строки.
+
+Выделите текст в редакторе. Кнопка «Т» появляется рядом с выделением. Нажмите её или Shift+F10 для вызова меню форматирования. Esc закрывает меню.
+
+### Верхняя панель
+
+В [AgentBar](../commonMain/AgentBar.kt) верхняя строка показывает папку проекта, название диалога и список субагентов. Нажмите папку или название, чтобы прочитать их полностью. Если хост передал `onRename`, измените название и нажмите «Сохранить». Пустое имя недоступно. Выбор субагента открывает его историю и отправляет `ChatAction.OpenSubagent`. Стрелка назад или Esc возвращает в чат с прежним черновиком. При пустом списке или `showSubagents = false` островок скрыт.
+
+Во второй строке слева расположен [выбор модели](../../../components/ai_chat/model_picker/docs/Specification.md), справа — доля использованного контекста. Нажмите шестерёнку. Меню показывает подтверждённый режим и дополнительные параметры текущего движка. При работе агента меню можно прочитать, но нельзя изменить режим. Пока движок подтверждает выбор, кнопка отправки и смена конфигурации недоступны. При отказе оставьте прежний `selected`, очистите `pending` и передайте `error`. После смены движка устаревший режим не показывается.
+
+В [демо](Demo.kt) выберите «Планирование» и отправьте запрос. Появится план проверки релиза без вызовов инструментов. В режиме «Выполнение» агент последовательно запускает проверки и отдаёт результаты. По умолчанию видны названия вызовов, их вывод свёрнут. Нажмите на инструмент, чтобы следить за результатом. В настройках движка можно включить «Показывать вывод по мере выполнения» для автоматического раскрытия. Ручной выбор имеет приоритет. Параметры хранятся отдельно для каждого движка в пределах примера.
+
+В «AI mock» нажмите ▶. [LocalChat](Demo.kt) добавит первое сообщение агента при запуске. [replyArrival](../../../motion/motion/commonMain/chat/ChatMotion.kt) раскрывает его сверху вниз один раз. Когда приходят новые строки, [replyGrowth](../../../motion/motion/commonMain/chat/ChatMotion.kt) плавно меняет высоту. При отключённом движении размер применяется сразу. [TranscriptRows](../commonMain/LazyTranscript.kt) разбивает длинную историю на этапы и фрагменты вывода. Во время работы ширина ограничена доступным местом и 600 dp на компьютере или 632 dp на сенсорном устройстве. Верх и низ истории образуют общее скруглённое облачко. [ReplyGrowthTest](../desktopTest/ReplyGrowthTest.kt) проверяет границы до и после получения длинного вывода и появление ответа при переходе к виртуализации.
+
+В сценарии «AI mock» нажмите воспроизведение. После запуска дочерних задач кнопка субагентов открывает список под собой. В начале списка находятся работающие и ожидающие, ниже — завершившие работу, включая остановленных и завершившихся с ошибкой. Статус меняется в открытом списке. Выберите строку для перехода к истории или закройте меню по Escape. Пока пользователь читает предыдущие сообщения, облачко показывает активность. Нажатие возвращает к последнему событию.
+
+Ширина панели до 760 dp. На Desktop строки высотой 32 dp разделены промежутком 8 dp. При ширине панели менее 640 dp контекст и субагенты получают короткие подписи, менее 480 dp шестерёнка переходит в первую строку, менее 380 dp у проекта остаётся папка. Если длинные параметры модели не помещаются, их ряд прокручивается отдельно. [ChatTopBarTest](../desktopTest/ChatTopBarTest.kt) проверяет отсутствие пересечений, изменение названия, открытие настроек и возврат из подчинённого чата.
+
 ## Первый диалог
 
 Поместите `AgentExample()` внутри `AuroraTheme` в контейнер с заданной высотой. Пример подтверждает доставку и сразу возвращает локальный ответ. В следующих фрагментах используются те же импорты.
@@ -27,7 +45,7 @@ fun AgentExample() {
             state.delivery(turn.attempt)
             state.receive(turn.attempt, 1, AgentMessage(turn.replyId, "Принято"))
         }
-    })
+    }, header = ChatHeader(project = "Heartbeat-v2", title = "План релиза", contextPercent = 20))
 }
 ```
 
@@ -62,9 +80,10 @@ fun AgentExample() {
 | [Действия сообщения](../../../components/ai_chat/message_actions/docs/Specification.md) | `AuroraMessageActions` | `message-actions` |
 | [Параметры модели](../../../components/ai_chat/model_picker/docs/Specification.md) | `AuroraModelPicker` | `model-picker` |
 | [Редактор запроса](../../../components/ai_chat/prompt_composer/docs/Specification.md) | `AuroraPromptComposer` | `prompt-composer` |
+| [Кнопка возврата в конец](../../../components/ai_chat/working_bubble/docs/Specification.md) | `AuroraWorkingBubble` | `working-bubble` |
 | [Потоковый текст](../../../components/ai_chat/streaming_text/docs/Specification.md) | `AuroraStreamingText` | `streaming-text` |
 | [Список задач](../../../components/ai_chat/todo_list/docs/Specification.md) | `TodoList` | `todo-list` |
-| [Результат инструмента](../../../components/ai_chat/tool_result/docs/Specification.md) | `AuroraToolResult` | `tool-result` |
+| [Результат инструмента](../../../components/ai_chat/tool_result/docs/Specification.md) | `auroraToolResult` | `tool-result` |
 | [Ход работы](../../../components/ai_chat/work_history/docs/Specification.md) | `AuroraWorkHistory` | `work-history` |
 
 ### Элементы
@@ -85,9 +104,9 @@ fun AgentExample() {
 
 ## Пример работы агента
 
-Откройте «Виджеты → Агентский чат» и выберите «AI mock». Основа — [пример поиска по заметкам](https://chatgpt.com/space/page_5a07e047a7908191ae4a4ccdb95122c6). [NotesRun](../../../components/ai_chat/work_history/docs/NotesRun.kt) хранит 32 события инструментов и три предоставленных автором пояснения Thinking. В примере 11 этапов. Все вызовы, показанные команды и результаты локальны. Текст о 21 тесте относится к вымышленному проекту заметок.
+Откройте «Виджеты → Агентский чат» и выберите «AI mock». Основа — [пример поиска по заметкам](https://chatgpt.com/space/page_5a07e047a7908191ae4a4ccdb95122c6). [NotesRun](../../../components/ai_chat/work_history/docs/NotesRun.kt) хранит 32 события инструментов и три предоставленных автором пояснения Thinking. В примере 11 этапов. [workMessage](../../../components/ai_chat/work_history/commonMain/WorkEntry.kt) группирует вызовы и Thinking между промежуточными итогами. Завершённый этап из одной строки на компьютере открывается напрямую, в том числе для субагента. Все вызовы, показанные команды и результаты локальны. Текст о 21 тесте относится к вымышленному проекту заметок.
 
-1. Нажмите «Запустить» или проходите отдельные события стрелкой. К шестой позиции видны план и первый Thinking. Откройте «План и субагенты», чтобы посмотреть задания двум помощникам. После ответа помощника по его кнопке доступна его история.
+1. Нажмите «Запустить» или проходите отдельные события стрелкой. На шестой позиции первый Thinking виден рядом с вызовами в этапе «План и субагенты». Раскройте вызовы, чтобы посмотреть задания двум помощникам. После ответа помощника по его кнопке доступна его история.
 2. Приостановите выдачу и раскройте результат вызова. При возобновлении не повторяются уже выполненные действия. В отличие от паузы, кнопка остановки в самом редакторе завершает активную попытку. Продолжение использует новую попытку.
 3. В журнале найдите ошибку теста пустой папки, исправление в diff, ошибку типов и повторный запуск. Посмотрите, как на одном сообщении меняется краткий текущий статус. Выберите 2× или 4× для ускорения.
 4. Оставьте текст в редакторе, перейдите к итогу и перезапустите пример. Черновик и применённая конфигурация сохраняются, история примера начинается заново.
@@ -103,11 +122,10 @@ fun AgentExample() {
 fun HistoryExample() {
     val state = remember {
         val step = WorkStep("review", "Проверка", WorkStatus.Completed, listOf(
-            ToolEvent("read", "Смотрю текст", WorkStatus.Completed, "Файл открыт",
-                command = "article.md", tool = ToolKind.Read),
-            ToolEvent("thought", "Размышления", WorkStatus.Completed,
-                "Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки.",
-                OutputKind.Markdown, tool = ToolKind.Reasoning),
+            ToolEvent("read", "article.md", WorkStatus.Completed, ToolKind.Read,
+                content = listOf(ToolContent.Text("Файл открыт"))),
+            ToolEvent("thought", "Размышления", WorkStatus.Completed, ToolKind.Think,
+                content = listOf(ToolContent.Markdown("Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки."))),
         ))
         AgentChatState(ChatSnapshot("review", listOf(
             UserMessage("question", ChatDraft("Всё готово?"), "14:02"),
@@ -123,6 +141,7 @@ fun HistoryExample() {
 3. Нажмите заголовок «Ход работы» и сразу повторите нажатие. Держите мышь в той же точке. Верхняя граница заголовка не должна уйти из-под курсора. Этап и результат инструмента переключаются независимо. У результата сохраняются доступные действия копирования.
 4. Откройте «Проверка» и «Размышления». Краткий текст разворачивается в том же месте. При последующем закрытии этапа край движется по строкам, а итог остаётся под заголовком. Такой же переход работает через Enter и пробел, когда заголовок в фокусе.
 5. Прокрутите ленту вручную во время перехода. Якорь освобождается. При чтении старых сообщений видно действие возврата к концу. У места перехода в прокрутку не должна появляться одноцветная вспышка.
+6. Прокрутите историю вверх во время работы агента. При наведении три движущиеся точки сменяются стрелкой вниз. Уведите указатель и дождитесь окончания работы. Стрелка появится сразу и останется видимой. В истории субагента кнопка отражает его собственный статус. На широком экране кнопка находится сбоку у края чата, на узком — над панелью ввода. Нажатие в любом состоянии плавно прокручивает ленту к последней реплике. Ручная прокрутка прерывает движение. Слежение за ответом возобновляется только в конце ленты. При отключённых анимациях переход мгновенный.
 
 [MessageFrame](../commonMain/MessageBubble.kt), [WorkHistory](../../../components/ai_chat/work_history/commonMain/WorkHistory.kt), [ReasoningBody](../../../components/ai_chat/items/thinking/commonMain/ReasoningBody.kt) и [DisclosureViewport](../../../motion/motion/commonMain/chat/DisclosureAnchor.kt) отвечают за раскрытие и удержание позиции. Когда над ответом достаточно свободного места, заголовок появляется над ним. Если он закрыл бы текст или время вопроса, ему временно выделяется собственная строка. Если сверху мешает панель настроек, подъём вопроса ограничивается доступным местом. Это определяется по измеренным размерам в [headingPlacement](../commonMain/messages/MessageInteraction.kt). Фокусный заголовок сохраняет доступность при отключённом движении.
 
@@ -399,7 +418,7 @@ fun ReducedExample() {
 
 | Требование | Поведение | Как проверить |
 | --- | --- | --- |
-| **CHAT-13** Плавающие панели | В стиле Floating Islands UI настройки, редактор и блок запросов расположены поверх прокручиваемой ленты. У каждого блока единая непрозрачная поверхность с мягкой тенью. У обычного текста и внутренних полей не должно быть посторонних подложек. | На Windows и остальных платформах проверить пустой и заполненный редактор на контрастном фоне. При прокрутке под панелью не проступают полосы, узор или текст сообщения. Смена фокуса не утолщает контур. |
+| **CHAT-13** Плавающие панели | Проект, название и субагенты занимают верхнюю строку. Выбор модели и контекст располагаются ниже. Панели и редактор находятся над туманом. | На 320 и 1280 dp откройте проект, настройки движка и субагента. При прокрутке размытие не затрагивает подписи, фокус не добавляет рамку. |
 | **CHAT-14** Палитры | В Aurora Classic преобладает зелёный. Лазуритовый и фиолетовый используются для дополнительных акцентов. В монохромной Aurora фон чата однотонный, без градиента и узора. Добавления и удаления в diff и сообщения об ошибках остаются цветными. | Сменить палитру и светлую или тёмную тему на открытом чате. Проверить цвет вставок, удалений и ошибок, подписи и сохранность черновика. После смены шрифта первый клик не сдвигает время и границу сообщения. |
 | **CHAT-15** Запросы агента | Вопросы и разрешения входят в общую очередь. Вопросы объединяются в опросник, разрешения требуют отдельного явного решения. Неизвестный результат блокирует повтор до сверки с источником. | Открыть чат и ещё одно представление одного запроса, изменить ответ и отправить один раз. Проверить обязательные поля, частичную ошибку, срок действия и восстановление. Закрытие панели не должно означать согласие. |
 | **CHAT-16** Состояние чата | Общая логика находится в `AgentChatState`. Отдельный экземпляр отвечает за конкретный чат. Данные передаются через `ChatSnapshot`, внешние действия через `onAction`. Приложение подключает движок, хранение и платформенные службы. Подтверждения относятся к конкретной попытке и ревизии. | Во время ответа подготовить следующий черновик. Проверить остановку, ошибку, повтор и запоздалую ревизию. Открыть субагента и вернуться с сохранением позиции и ввода. Изменённые настройки применяются после подтверждения. |
@@ -410,7 +429,7 @@ fun ReducedExample() {
 | **CHAT-21** Пошаговое меню параметров | Движок, модель и уровень рассуждения открывают соответствующие шаги одного выпадающего меню. В заголовке показаны шаг и предыдущий выбор. Выбор движка ведёт к его моделям, выбор модели — к доступным уровням. Выбор уровня отправляет конфигурацию сразу. Когда уровень не выбирается вручную, последний шаг содержит пояснение и явное действие «Применить». Закреплённые поля скрыты. | Открыть каждый доступный шаг напрямую. Проверить переходы назад, выбор другой модели, варианты без уровней, группировку по провайдеру и закреплённые параметры. На панели остаётся подтверждённая конфигурация, пока приложение не подтвердит новую. |
 | **CHAT-22** Положение и управление меню | На компьютере высота панели при стандартной теме составляет 32 dp, строка меню — 40 dp, на сенсорном экране обе высоты — 48 dp. Интервал до меню — 4 dp, шапка от 56 dp. Меню учитывает границы окна, ограничено 480 dp по ширине и 420 dp по высоте. Доступны стрелки, Enter, «Назад», Escape и закрытие вне меню. | В начале, середине и конце выбора проверить возврат на предыдущий доступный шаг. Закрытие до применения отменяет изменения. После закрытия с клавиатуры фокус возвращается к исходной кнопке. Проверить загрузку, повтор после отказа и отсутствие пустого кадра при смене шага. |
 | **CHAT-23** Отдельные элементы и состав | Подгруппа «Элементы» содержит девять самостоятельных строк и панелей — этап, вызов, вывод, Thinking, задача, подсказка, действие сообщения, вариант ответа и вариант модели. У каждого элемента есть публичный API, пример и спецификация. Составной компонент использует эту же реализацию и ведёт к ней из раздела «Состав». | Открыть «Ход работы», перейти по ссылкам к этапу, вызову, размышлению и выводу. Сверить состояние, текст и управление. В каталоге нет отсутствующих, повторных или циклических ссылок на составные части. |
-| **CHAT-24** Ось и выравнивание | Ось событий доходит до нижнего края последнего раскрытого результата. Пока меняется высота, длина линии следует за видимой частью панели. У многострочной строки маркер, значок, тип действия, статус и стрелка ориентированы по первой строке. Число и единица измерения переносятся вместе. | Открыть последний результат, закрыть его повторным нажатием в середине движения. Сверить нижнюю точку линии и отсутствие продолжения под блоком. При переносе «320 dp» проверить состояние без наведения и при наведении, а также копирование исходного пробела. |
+| **CHAT-24** Ось и выравнивание | Линия доходит до конца раскрытого вывода. Заголовок занимает одну строку. Если текст не помещается, его конец плавно исчезает перед статусом и стрелкой. | Открыть последний результат и закрыть его повторным нажатием в середине движения. Сверить нижнюю точку линии. При ширине 320 dp проверить, что длинное название затухает без многоточия, а при наведении его начало остаётся на месте. В раскрытом результате проверить полное название. |
 | **CHAT-25** Thinking | В ходе работы видны предоставленные источником текстовые пояснения агента. Для Thinking поток и готовый текст используют один заголовок. После завершения видны до двух строк. Заголовок и превью открывают полный текст с Markdown. Повторное нажатие плавно меняет направление. | Сверить положение значка и первой строки до и после завершения потока. Проверить выделение, код, таблицы и отказ рендерера. Каждый фрагмент должен быть доступен в истории один раз. |
 | **CHAT-26** Полный пример работы агента | В чате и отдельной истории доступен [AI mock](https://chatgpt.com/space/page_5a07e047a7908191ae4a4ccdb95122c6) про поиск по заметкам. Сценарий воспроизводит команды, ответы инструментов, три блока Thinking, работу двух субагентов, неудачные проверки, исправления и итог. Все команды и результаты заданы как локальные данные примера. | Запустить демонстрацию, сделать паузу, продолжить, изменить скорость, пройти по шагам и перейти к итогу. При повторе черновик сохраняется. Проверить, что результат появляется после своих событий и воспроизведение не запускает команды, запросы инструментов или запись файлов. |
 | **CHAT-27** Условия выпуска | Каждый элемент сначала проверяется самостоятельно, затем в составе родителя и в рабочем виджете. Условиями приёмки служат читаемость, предсказуемое управление, устойчивые размеры и сохранность ввода. Общие компоненты наследуют тему и настройки Motion. Сетевые операции, хранение и подтверждения предоставляет приложение. | Проверить обычный и уменьшенный режимы движения, прерывания, повторные нажатия, Tab, Shift+Tab, мышь, касание и перо. Включить длинные переводы, смену чата, недоступность субагента и обрыв связи до подтверждения. Повтор не должен создавать дубликат решения. |
@@ -454,11 +473,11 @@ fun ReducedExample() {
 
 `OutputKind` — `Text`, `Markdown`, `Code`, `Diff`. [ChatModel.kt, строка 28](../commonMain/ChatModel.kt#L28).
 
-`ToolKind` — `Call`, `File`, `Read`, `Edit`, `Delete`, `Move`, `Search`, `Reasoning`, `Command`. [ChatModel.kt, строка 29](../commonMain/ChatModel.kt#L29).
+`ToolKind` — `Read`, `Edit`, `Delete`, `Move`, `Search`, `Execute`, `Think`, `Fetch`, `SwitchMode`, `Other`. [ChatModel.kt, строка 30](../commonMain/ChatModel.kt#L30). Свойство `ToolKind.acp` содержит строковый идентификатор протокола. Обратное преобразование выполняет `ToolKind.fromAcp(kind: String?): ToolKind`. Если значение отсутствует или неизвестно, метод возвращает `Other`. Все соответствия перечислены в [таблице действий](../../../components/ai_chat/tool_result/docs/Specification.md).
 
-`ChatActivity` — `Idle`, `Sending`, `Running`, `Waiting`, `Stopping`. [ChatModel.kt, строка 30](../commonMain/ChatModel.kt#L30).
+`ChatActivity` — `Idle`, `Sending`, `Running`, `Waiting`, `Stopping`. [ChatModel.kt, строка 38](../commonMain/ChatModel.kt#L38).
 
-`MessagePart` — `Body`, `Interim`, `History`, `Step`, `Tool`, `Output`, `Attachment`, `Code`. [ChatDraft.kt, строка 11](../commonMain/ChatDraft.kt#L11).
+`MessagePart` — `Body`, `Interim`, `History`, `Step`, `Tool`, `Output`, `Attachment`, `Code`. [ChatDraft.kt, строка 13](../commonMain/ChatDraft.kt#L13).
 
 `FileIssue` — `Name`, `Extension`, `Type`, `Size`, `MissingLink`. [ChatFiles.kt, строка 9](../commonMain/ChatFiles.kt#L9).
 
@@ -466,7 +485,7 @@ fun ReducedExample() {
 
 ### Встраивание
 
-#### `@Composable fun AuroraAgentChat(state: AgentChatState, onAction: (ChatAction) -> Unit, modifier: Modifier, services: ChatServices, backdropColor: Color): Unit`
+#### `@Composable fun AuroraAgentChat(state: AgentChatState, onAction: (ChatAction) -> Unit, modifier: Modifier, services: ChatServices, backdropColor: Color, header: ChatHeader?): Unit`
 
 [AgentChat.kt, строка 42](../commonMain/AgentChat.kt#L42).
 
@@ -477,6 +496,30 @@ fun ReducedExample() {
 | `modifier` | Задаёт размер, отступы и оформление компонента. | `Modifier` | Нет | `Modifier` |
 | `services` | Источники подсказок, доступ к файлам, рендерер диаграмм и часы. Подключаются по необходимости. | `ChatServices` | Нет | `ChatServices()` |
 | `backdropColor` | Однотонный фон чата. По умолчанию фон задаёт палитра Aurora. | `Color` | Нет | `Color.Unspecified` |
+| `header` | Дополнительные данные и действия верхней панели. Выбор модели и список субагентов получают данные из состояния чата. | `ChatHeader?` | Нет | `null` |
+
+#### [ChatHeader](../commonMain/AgentBar.kt)
+
+| Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
+| --- | --- | --- | --- | --- |
+| `project` | Имя проекта. Пустая строка скрывает папку. | `String?` | Нет | `null` |
+| `title` | Текущее название диалога. | `String?` | Нет | `null` |
+| `contextPercent` | Занятая доля контекста, ограниченная диапазоном 0–100. | `Int?` | Нет | `null` |
+| `onRename` | Получает новое имя без крайних пробелов. Хост обновляет `title`. | `((String) -> Unit)?` | Нет | `null` |
+| `engineSettings` | Дополнительные параметры меню для ID действующего движка. Без них и без режимов шестерёнка скрыта. | `(@Composable (String) -> Unit)?` | Нет | `null` |
+| `mode` | Доступные режимы текущего движка. Фиксированный режим можно не передавать. | `ChatAgentMode?` | Нет | `null` |
+
+#### [ChatAgentMode](../commonMain/AgentBar.kt)
+
+| Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
+| --- | --- | --- | --- | --- |
+| `engineId` | ID движка, которому принадлежат параметры | `String` | Да | — |
+| `selected` | Подтверждённый ID режима или null до выбора | `String?` | Да | — |
+| `choices` | ID и подписи в порядке показа | `Map<String, String>` | Да | — |
+| `onSelect` | Запрашивает смену режима по ID. Без обработчика доступен только просмотр | `((String) -> Unit)?` | Нет | `null` |
+| `pending` | ID отправленного режима на время ожидания | `String?` | Нет | `null` |
+| `error` | Ошибка применения настройки | `String?` | Нет | `null` |
+| `descriptions` | Пояснения для каждого ID | `Map<String, String>` | Нет | `emptyMap()` |
 
 ### Управление состоянием
 
@@ -785,25 +828,28 @@ fun ReducedExample() {
 | `maxFileBytes` | Предельный размер файла в байтах. | `Long?` | Нет | `null` |
 | `allowedMimeTypes` | Допустимые MIME-типы. Пустой набор не ограничивает тип. | `Set<String>` | Нет | `emptySet()` |
 
-#### `ToolEvent(id: String, title: String, status: WorkStatus, details: String, kind: OutputKind, command: String?, files: List<ChatFile>, subagentId: String?, tool: ToolKind)`
+#### `ToolEvent(id: String, title: String, status: WorkStatus, kind: ToolKind, content: List<ToolContent>, subagentId: String?)`
 
-[ChatModel.kt, строка 32](../commonMain/ChatModel.kt#L32).
+[ChatModel.kt, строка 40](../commonMain/ChatModel.kt#L40).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
 | `id` | Устойчивый идентификатор в пределах владельца. | `String` | Да | — |
 | `title` | Видимая подпись. | `String` | Да | — |
 | `status` | Текущее состояние. | `WorkStatus` | Да | — |
-| `details` | Подробный вывод или текст рассуждения. | `String` | Нет | `""` |
-| `kind` | Формат отображения вывода. | `OutputKind` | Нет | `OutputKind.Text` |
-| `command` | Команда, адрес или путь, связанный с событием. | `String?` | Нет | `null` |
-| `files` | Вложения в порядке показа. | `List<ChatFile>` | Нет | `emptyList()` |
+| `kind` | Тип действия ACP для значка и подписи. | `ToolKind` | Нет | `ToolKind.Other` |
+| `content` | Упорядоченные блоки результата. Форматы могут чередоваться и повторяться. | `List<ToolContent>` | Нет | `emptyList()` |
 | `subagentId` | Ключ связанного субагента. | `String?` | Нет | `null` |
-| `tool` | Тип события для значка и подписи. | `ToolKind` | Нет | `ToolKind.Call` |
+
+Для команды передайте блок `ToolContent.Console` с командой и её выводом. Если источник присылает только новые символы, вызовите [`console.appendOutput(delta)`](../commonMain/ToolContent.kt#L24). Метод возвращает обновлённый блок и использует готовые границы фрагментов, если вывод уже открывали. Пустая строка сохраняет текущий экземпляр. При замене вывода целиком создайте блок с полным текстом. В обоих случаях передайте в `AgentChatState.receive` весь обновлённый ответ с прежним идентификатором и большей ревизией.
+
+Для поиска укажите запрос в `title`, а совпадения с путями и номерами строк в `ToolContent.Code`. Для загрузки из сети передайте известный адрес или название ресурса и исходные блоки ответа. Ссылки в Markdown и изображения могут идти в любом порядке.
+
+Для `ToolKind.Think` передайте текст через `ToolContent.Text` или `ToolContent.Markdown`. До завершения видны последние две непустые строки, после завершения — первые две. При раскрытии доступен весь текст. Примеры и параметры всех блоков описаны в [статье о результате инструмента](../../../components/ai_chat/tool_result/docs/Specification.md).
 
 #### `WorkStep(id: String, title: String, status: WorkStatus, events: List<ToolEvent>, summary: String?)`
 
-[ChatModel.kt, строка 44](../commonMain/ChatModel.kt#L44).
+[ChatModel.kt, строка 49](../commonMain/ChatModel.kt#L49).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -815,7 +861,7 @@ fun ReducedExample() {
 
 #### `UserMessage(id: String, content: ChatDraft, time: String, delivery: Delivery, error: String?, retryAllowed: Boolean, promptId: String?)`
 
-[ChatModel.kt, строка 59](../commonMain/ChatModel.kt#L59).
+[ChatModel.kt, строка 64](../commonMain/ChatModel.kt#L64).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -829,7 +875,7 @@ fun ReducedExample() {
 
 #### `AgentMessage(id: String, text: String, time: String, files: List<ChatFile>, steps: List<WorkStep>, status: ReplyStatus, interim: String?, error: String?, canContinue: Boolean, retryAllowed: Boolean, promptId: String?)`
 
-[ChatModel.kt, строка 72](../commonMain/ChatModel.kt#L72).
+[ChatModel.kt, строка 77](../commonMain/ChatModel.kt#L77).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -847,7 +893,7 @@ fun ReducedExample() {
 
 #### `RequestRecord(id: String, prompt: String, text: String, time: String, outcome: RequestOutcome)`
 
-[ChatModel.kt, строка 86](../commonMain/ChatModel.kt#L86).
+[ChatModel.kt, строка 91](../commonMain/ChatModel.kt#L91).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -859,7 +905,7 @@ fun ReducedExample() {
 
 #### `ChatSubagent(id: String, title: String, status: WorkStatus, history: List<ChatMessage>?, error: String?, output: String?)`
 
-[ChatModel.kt, строка 96](../commonMain/ChatModel.kt#L96).
+[ChatModel.kt, строка 101](../commonMain/ChatModel.kt#L101).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -872,7 +918,7 @@ fun ReducedExample() {
 
 #### `ChatModel(id: String, label: String, reasoning: List<String>, provider: String?)`
 
-[ChatModel.kt, строка 106](../commonMain/ChatModel.kt#L106).
+[ChatModel.kt, строка 111](../commonMain/ChatModel.kt#L111).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -883,7 +929,7 @@ fun ReducedExample() {
 
 #### `ChatEngine(id: String, label: String, models: List<ChatModel>)`
 
-[ChatModel.kt, строка 107](../commonMain/ChatModel.kt#L107).
+[ChatModel.kt, строка 112](../commonMain/ChatModel.kt#L112).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -893,7 +939,7 @@ fun ReducedExample() {
 
 #### `ChatConfiguration(engine: String, model: String, reasoning: String?)`
 
-[ChatModel.kt, строка 108](../commonMain/ChatModel.kt#L108).
+[ChatModel.kt, строка 113](../commonMain/ChatModel.kt#L113).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -903,7 +949,7 @@ fun ReducedExample() {
 
 #### `ChatSettings(applied: ChatConfiguration, engines: List<ChatEngine>, fixedEngine: Boolean, fixedModel: Boolean, fixedReasoning: Boolean, loading: Boolean, error: String?, pending: ChatConfiguration?, attempt: Long?)`
 
-[ChatModel.kt, строка 109](../commonMain/ChatModel.kt#L109).
+[ChatModel.kt, строка 114](../commonMain/ChatModel.kt#L114).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -919,7 +965,7 @@ fun ReducedExample() {
 
 #### `ChatSettings.allows(value: ChatConfiguration): Boolean`
 
-Проверяет ограничения движка, модели и уровня рассуждения. [ChatModel.kt, строка 120](../commonMain/ChatModel.kt#L120).
+Проверяет ограничения движка, модели и уровня рассуждения. [ChatModel.kt, строка 125](../commonMain/ChatModel.kt#L125).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -927,7 +973,7 @@ fun ReducedExample() {
 
 #### `ChatAttempt(chatId: String, sequence: Long)`
 
-[ChatModel.kt, строка 130](../commonMain/ChatModel.kt#L130).
+[ChatModel.kt, строка 135](../commonMain/ChatModel.kt#L135).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -936,7 +982,7 @@ fun ReducedExample() {
 
 #### `ChatTurn(attempt: ChatAttempt, userId: String?, replyId: String, sending: Boolean, stopping: Boolean, lastRevision: Long)`
 
-[ChatModel.kt, строка 131](../commonMain/ChatModel.kt#L131).
+[ChatModel.kt, строка 136](../commonMain/ChatModel.kt#L136).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -949,7 +995,7 @@ fun ReducedExample() {
 
 #### `ChatSnapshot(chatId: String, messages: List<ChatMessage>, draft: ChatDraft, turn: ChatTurn?, requests: RequestQueue, subagents: List<ChatSubagent>, settings: ChatSettings?, capabilities: ChatCapabilities, disconnected: String?, nextSequence: Long, stopError: String?)`
 
-[ChatModel.kt, строка 140](../commonMain/ChatModel.kt#L140).
+[ChatModel.kt, строка 145](../commonMain/ChatModel.kt#L145).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -967,7 +1013,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Send(turn: ChatTurn, content: ChatDraft)`
 
-[ChatModel.kt, строка 167](../commonMain/ChatModel.kt#L167).
+[ChatModel.kt, строка 172](../commonMain/ChatModel.kt#L172).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -976,7 +1022,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Stop(attempt: ChatAttempt)`
 
-[ChatModel.kt, строка 168](../commonMain/ChatModel.kt#L168).
+[ChatModel.kt, строка 173](../commonMain/ChatModel.kt#L173).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -984,7 +1030,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Resume(turn: ChatTurn, previousId: String, retry: Boolean)`
 
-[ChatModel.kt, строка 169](../commonMain/ChatModel.kt#L169).
+[ChatModel.kt, строка 174](../commonMain/ChatModel.kt#L174).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -994,7 +1040,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Submit(attempt: ChatAttempt, answers: List<SubmittedAnswer>)`
 
-[ChatModel.kt, строка 170](../commonMain/ChatModel.kt#L170).
+[ChatModel.kt, строка 175](../commonMain/ChatModel.kt#L175).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1003,7 +1049,7 @@ fun ReducedExample() {
 
 #### `ChatAction.CheckAnswer(chatId: String, key: AnswerKey)`
 
-Запрос сверки после неизвестного результата. Новая попытка отправки не создаётся. [ChatModel.kt, строка 171](../commonMain/ChatModel.kt#L171).
+Запрос сверки после неизвестного результата. Новая попытка отправки не создаётся. [ChatModel.kt, строка 176](../commonMain/ChatModel.kt#L176).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1012,7 +1058,7 @@ fun ReducedExample() {
 
 #### `ChatAction.ApplySettings(attempt: ChatAttempt, selection: ChatConfiguration)`
 
-[ChatModel.kt, строка 172](../commonMain/ChatModel.kt#L172).
+[ChatModel.kt, строка 177](../commonMain/ChatModel.kt#L177).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1021,7 +1067,7 @@ fun ReducedExample() {
 
 #### `ChatAction.LoadSettings(chatId: String)`
 
-[ChatModel.kt, строка 173](../commonMain/ChatModel.kt#L173).
+[ChatModel.kt, строка 178](../commonMain/ChatModel.kt#L178).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1029,7 +1075,7 @@ fun ReducedExample() {
 
 #### `ChatAction.OpenSubagent(chatId: String, id: String)`
 
-[ChatModel.kt, строка 174](../commonMain/ChatModel.kt#L174).
+[ChatModel.kt, строка 179](../commonMain/ChatModel.kt#L179).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1038,7 +1084,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Completion(chatId: String, item: CompletionItem)`
 
-[ChatModel.kt, строка 175](../commonMain/ChatModel.kt#L175).
+[ChatModel.kt, строка 180](../commonMain/ChatModel.kt#L180).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1047,7 +1093,7 @@ fun ReducedExample() {
 
 #### `ChatAction.RetryAttachment(chatId: String, file: ChatFile)`
 
-[ChatModel.kt, строка 176](../commonMain/ChatModel.kt#L176).
+[ChatModel.kt, строка 181](../commonMain/ChatModel.kt#L181).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1056,7 +1102,7 @@ fun ReducedExample() {
 
 #### `ChatAction.OpenSource(chatId: String, id: String)`
 
-Приложение получает идентификатор для поиска отсутствующей реплики. [ChatModel.kt, строка 177](../commonMain/ChatModel.kt#L177).
+Приложение получает идентификатор для поиска отсутствующей реплики. [ChatModel.kt, строка 182](../commonMain/ChatModel.kt#L182).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1065,7 +1111,7 @@ fun ReducedExample() {
 
 #### `ChatAction.OpenLink(url: String)`
 
-Приложение решает, открывать ли выбранную ссылку. [ChatModel.kt, строка 178](../commonMain/ChatModel.kt#L178).
+Приложение решает, открывать ли выбранную ссылку. [ChatModel.kt, строка 183](../commonMain/ChatModel.kt#L183).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1073,7 +1119,7 @@ fun ReducedExample() {
 
 #### `ChatAction.Reconnect(chatId: String)`
 
-[ChatModel.kt, строка 179](../commonMain/ChatModel.kt#L179).
+[ChatModel.kt, строка 184](../commonMain/ChatModel.kt#L184).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1081,7 +1127,7 @@ fun ReducedExample() {
 
 #### `suspend fun DiagramRenderer.render(language: String, source: String): ImageBitmap`
 
-Преобразует исходник в изображение. Вызывается асинхронно. [ChatModel.kt, строка 184](../commonMain/ChatModel.kt#L184).
+Преобразует исходник в изображение. Вызывается асинхронно. [ChatModel.kt, строка 189](../commonMain/ChatModel.kt#L189).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1090,7 +1136,7 @@ fun ReducedExample() {
 
 #### `ChatServices(completions: List<CompletionSource>, diagrams: DiagramRenderer?, files: ChatFileAccess?, htmlPreview: (@Composable (file: ChatFile, modifier: Modifier) -> Unit)?, clock: () -> String)`
 
-[ChatModel.kt, строка 188](../commonMain/ChatModel.kt#L188).
+[ChatModel.kt, строка 193](../commonMain/ChatModel.kt#L193).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1102,9 +1148,9 @@ fun ReducedExample() {
 
 ### Текст, ссылки и выделение
 
-#### `MessageTarget(part: MessagePart, stepId: String?, eventId: String?, fileId: String?, range: TextRange?, blockStart: Int?)`
+#### `MessageTarget(part: MessagePart, stepId: String?, eventId: String?, fileId: String?, range: TextRange?, blockStart: Int?, blockIndex: Int, offset: Int)`
 
-[ChatDraft.kt, строка 13](../commonMain/ChatDraft.kt#L13).
+[ChatDraft.kt, строка 15](../commonMain/ChatDraft.kt#L15).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1114,10 +1160,12 @@ fun ReducedExample() {
 | `fileId` | Ключ вложения. | `String?` | Нет | `null` |
 | `range` | Диапазон символов в соответствующем тексте. | `TextRange?` | Нет | `null` |
 | `blockStart` | Начальная позиция блока исходника. | `Int?` | Нет | `null` |
+| `blockIndex` | Индекс блока в результате инструмента. | `Int` | Нет | `0` |
+| `offset` | Смещение фрагмента внутри блока. | `Int` | Нет | `0` |
 
 #### `MessageReference(sourceId: String?, text: String, author: String?, target: MessageTarget, format: OutputKind)`
 
-[ChatDraft.kt, строка 22](../commonMain/ChatDraft.kt#L22).
+[ChatDraft.kt, строка 26](../commonMain/ChatDraft.kt#L26).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1129,7 +1177,7 @@ fun ReducedExample() {
 
 #### `ChatDraft(text: String, quotes: List<MessageReference>, files: List<ChatFile>, replyTo: MessageReference?, editingId: String?, selection: TextRange)`
 
-[ChatDraft.kt, строка 41](../commonMain/ChatDraft.kt#L41).
+[ChatDraft.kt, строка 45](../commonMain/ChatDraft.kt#L45).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1142,7 +1190,7 @@ fun ReducedExample() {
 
 #### `ChatDraft.canSend(features: ChatCapabilities): Boolean`
 
-Проверяет содержимое и ограничения, без проверки занятости чата. [ChatDraft.kt, строка 65](../commonMain/ChatDraft.kt#L65).
+Проверяет содержимое и ограничения, без проверки занятости чата. [ChatDraft.kt, строка 69](../commonMain/ChatDraft.kt#L69).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1150,7 +1198,7 @@ fun ReducedExample() {
 
 #### `ChatDraft.quote(reference: MessageReference): ChatDraft`
 
-Возвращает новый черновик с карточкой на месте выделения. [ChatDraft.kt, строка 72](../commonMain/ChatDraft.kt#L72).
+Возвращает новый черновик с карточкой на месте выделения. [ChatDraft.kt, строка 76](../commonMain/ChatDraft.kt#L76).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |
@@ -1158,7 +1206,7 @@ fun ReducedExample() {
 
 #### `ChatDraft.replace(range: TextRange, value: String): ChatDraft`
 
-Заменяет фрагмент. Карточки удаляются целиком, а внешние символы-маркеры обезвреживаются. [ChatDraft.kt, строка 79](../commonMain/ChatDraft.kt#L79).
+Заменяет фрагмент. Карточки удаляются целиком, а внешние символы-маркеры обезвреживаются. [ChatDraft.kt, строка 83](../commonMain/ChatDraft.kt#L83).
 
 | Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
 | --- | --- | --- | --- | --- |

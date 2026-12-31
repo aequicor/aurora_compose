@@ -59,7 +59,7 @@ internal val page = Page(
 @Composable
 private fun ToolCallCompact() {
     var expanded by remember { mutableStateOf(false) }
-    AuroraToolCall(ToolEvent("call", "NotesList.tsx", WorkStatus.Completed, tool = ToolKind.Read),
+    AuroraToolCall(ToolEvent("call", "NotesList.tsx", WorkStatus.Completed, kind = ToolKind.Read),
         expanded, { expanded = it })
 }
 
@@ -68,9 +68,21 @@ private fun Example() {
     var status by rememberExampleValue("state", WorkStatus.Completed)
     var expanded by rememberExampleValue("expanded", false)
     var enabled by rememberExampleValue("enabled", true)
-    var kind by rememberExampleValue("tool", ToolKind.Call)
+    var kind by rememberExampleValue("kind", ToolKind.Other)
     var custom by rememberExampleValue<String?>("title", null)
-    val title = custom ?: S.ChatDemoEvent.text
+    val sample = when (kind) {
+        ToolKind.Read -> "NotesList.tsx"
+        ToolKind.Edit -> "Settings.kt"
+        ToolKind.Delete -> "${S.ChatToolDelete.text} · cache.tmp"
+        ToolKind.Move -> "old.kt → new.kt"
+        ToolKind.Search -> "ToolContent"
+        ToolKind.Execute -> "gradle check"
+        ToolKind.Think -> S.ChatToolReason.text
+        ToolKind.Fetch -> "https://example.com/notes"
+        ToolKind.SwitchMode -> S.ToolResultModeSample.text
+        ToolKind.Other -> S.ChatDemoEvent.text
+    }
+    val title = if (kind == ToolKind.Think) sample else custom ?: sample
     StatePreview(
         status,
         listOf(
@@ -82,15 +94,15 @@ private fun Example() {
         ),
         { status = it },
         properties = {
-            PropertyText("title", title) { custom = it }
-            PropertyChoice("tool", kind, ToolKind.entries.map { it to it.name }) { kind = it }
+            PropertyChoice("kind", kind, ToolKind.entries.map { it to it.acp }) { kind = it }
             PropertyToggle("expanded", expanded) { expanded = it }
             PropertyToggle("enabled", enabled) { enabled = it }
+            if (kind != ToolKind.Think) PropertyText("title", title) { custom = it }
         },
         code = {
             """var open by remember { mutableStateOf($expanded) }
 AuroraToolCall(
-    event = ToolEvent("call", ${title.kotlinLiteral()}, WorkStatus.$status, tool = ToolKind.$kind),
+    event = ToolEvent("call", ${title.kotlinLiteral()}, WorkStatus.$status, kind = ToolKind.$kind),
     expanded = open,
     onExpandedChange = { open = it },
     enabled = $enabled,
@@ -99,7 +111,7 @@ AuroraToolCall(
     ) {
         Box(Modifier.widthIn(max = 512.dp).fillMaxWidth().heightIn(min = 100.dp), contentAlignment = Alignment.Center) {
             AuroraToolCall(
-                event = ToolEvent("call", title, status, tool = kind),
+                event = ToolEvent("call", title, status, kind = kind),
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
                 enabled = enabled,

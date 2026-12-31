@@ -25,7 +25,7 @@ class ToolOutputTest {
     fun copiesRawDiffFromStandaloneOutput() = runDesktopComposeUiTest(320, 380) {
         val original = "-val retries = 2\n+val retries = 3"
         val event = mutableStateOf(ToolEvent("settings", "Settings.kt", WorkStatus.Completed,
-            original, OutputKind.Diff, command = "git diff", tool = ToolKind.Edit))
+            ToolKind.Edit, listOf(ToolContent.Diff(original, "Settings.kt"))))
         var copied: String? = null
         setContent {
             val system = LocalClipboard.current
@@ -46,13 +46,14 @@ class ToolOutputTest {
         onNodeWithTag("copy-output-settings").performClick()
         runOnIdle {
             assertEquals(original, copied)
-            event.value = event.value.copy(details = "  \n")
+            event.value = event.value.copy(kind = ToolKind.Execute,
+                content = listOf(ToolContent.Console("git diff", "  \n")))
         }
         onNodeWithText(S.ChatNoData.ru).assertDoesNotExist()
         onNodeWithTag("copy-output-settings").requestFocus().performKeyInput { pressKey(Key.Enter) }
         runOnIdle {
             assertEquals("git diff", copied)
-            event.value = event.value.copy(command = " ")
+            event.value = event.value.copy(content = listOf(ToolContent.Console(" ")))
         }
         onNodeWithText(S.ChatNoData.ru).assertIsDisplayed()
         onNodeWithTag("copy-output-settings").assertIsNotEnabled()

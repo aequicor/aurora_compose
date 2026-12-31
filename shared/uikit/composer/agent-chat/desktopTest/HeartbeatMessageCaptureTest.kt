@@ -31,10 +31,12 @@ class HeartbeatMessageCaptureTest {
         "показываем «Проверяем состояние» и сохраняем черновик. Если ход ещё выполняется, " +
         "повторяем остановку с тем же идентификатором. Новый запрос отправляем только после подтверждения."
     private val steps = listOf(WorkStep("verify", "Проверка повторной отправки", WorkStatus.Completed, listOf(
-        ToolEvent("read", "Читаю контракт сессии", WorkStatus.Completed, "Отмена: running → stopping → stopped\n" +
-            "Повторная отправка доступна до running", command = "session-contract.md", tool = ToolKind.Read),
-        ToolEvent("search", "Ищу обработчик остановки", WorkStatus.Completed, tool = ToolKind.Search),
-        ToolEvent("think", "Размышления", WorkStatus.Completed, "Сопоставляю состояние отмены с повторной отправкой…", tool = ToolKind.Reasoning),
+        ToolEvent("read", "Читаю контракт сессии", WorkStatus.Completed, ToolKind.Read,
+            content = listOf(ToolContent.Text("session-contract.md"), ToolContent.Text("Отмена: running → stopping → stopped\n" +
+            "Повторная отправка доступна до running"))),
+        ToolEvent("search", "Ищу обработчик остановки", WorkStatus.Completed, ToolKind.Search),
+        ToolEvent("think", "Размышления", WorkStatus.Completed, ToolKind.Think,
+            content = listOf(ToolContent.Text("Сопоставляю состояние отмены с повторной отправкой…"))),
     ), "Повторная отправка доступна до подтверждения остановки."))
     private val cases = linkedMapOf(
         "short" to listOf(AgentMessage("one", "Да. Черновик сохранён.", "14:04")),

@@ -56,7 +56,7 @@ class ReadingPositionTest {
             row.performMouseInput { moveTo(center) }
             mainClock.advanceTimeBy(880)
             onNodeWithTag("toggle-work-row13").performClick()
-            onNodeWithTag("step-report").performClick()
+            onNodeWithTag("step-report").assertDoesNotExist()
             settle()
             onNodeWithTag("subagent-reviewer").assertIsDisplayed()
             val marker = top("message-row13")

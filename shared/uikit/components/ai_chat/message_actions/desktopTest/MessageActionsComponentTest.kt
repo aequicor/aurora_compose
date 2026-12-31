@@ -2,8 +2,9 @@
 
 package ru.aequicor.chat
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,57 @@ import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraMotion
 
 class MessageActionsComponentTest {
+    @Test fun hoverOpensWithoutTakingFocusAndClosesOnExit() {
+        for (mode in ThemeMode.entries) runDesktopComposeUiTest(480, 320) {
+            var chosen = 0
+            setContent {
+                AuroraTheme(mode) {
+                    Box(Modifier.fillMaxSize().background(Aurora.colors.background).testTag("host"),
+                        contentAlignment = Alignment.Center) {
+                        Row {
+                            val actions = listOf(MessageAction("Save") { chosen++ })
+                            AuroraMessageActions(actions, Modifier.testTag("other"))
+                            AuroraMessageActions(actions, Modifier.testTag("trigger"))
+                        }
+                    }
+                }
+            }
+            val other = onNodeWithTag("other").requestFocus()
+            val button = onNodeWithTag("trigger")
+            val panel = onNodeWithTag("chat-action-menu")
+            val item = onNodeWithText("Save")
+            chatCapture("message-actions-$mode-before")
+            button.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(300)
+            item.assertIsDisplayed().performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(300)
+            other.assertIsFocused()
+            panel.assertIsDisplayed()
+            chatCapture("message-actions-$mode-hover")
+            onNodeWithTag("host").performMouseInput { moveTo(Offset(8f, 8f)) }
+            mainClock.advanceTimeBy(400)
+            panel.assertDoesNotExist()
+            other.assertIsFocused()
+            chatCapture("message-actions-$mode-after")
+            assertEquals(0, chosen)
+
+            button.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(300)
+            item.performMouseInput { click() }
+            mainClock.advanceTimeBy(400)
+            panel.assertDoesNotExist()
+            assertEquals(1, chosen)
+            other.requestFocus().performKeyInput { pressKey(Key.Tab) }
+            button.assertIsFocused().performKeyInput {
+                keyDown(Key.ShiftLeft)
+                pressKey(Key.Tab)
+                keyUp(Key.ShiftLeft)
+            }
+            other.assertIsFocused()
+            panel.assertDoesNotExist()
+        }
+    }
+
     @Test fun escapeCancelsAndArrowNavigationWraps() = runDesktopComposeUiTest(480, 320) {
         val chosen = mutableListOf<String>()
         setContent {

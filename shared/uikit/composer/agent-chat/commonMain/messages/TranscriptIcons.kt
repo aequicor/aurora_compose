@@ -26,6 +26,18 @@ internal object TranscriptIcons {
         "M21 21l-6 -6",
     ) }
 
+    val Terminal by lazy {
+        ImageVector.Builder("Terminal", 14.dp, 16.dp, 14f, 16f).addPath(
+            pathData = PathParser().parsePathString(
+                "M1.9 2.667h10a1.333 1.333 0 0 1 1.333 1.333v8a1.333 1.333 0 0 1-1.333 1.333h-10" +
+                    "A1.333 1.333 0 0 1 .567 12V4A1.333 1.333 0 0 1 1.9 2.667Z" +
+                    "M3.233 6l2 2-2 2M6.9 10h3.333",
+            ).toNodes(),
+            stroke = SolidColor(Color.Black), strokeLineWidth = 1.133f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        ).build()
+    }
+
     val Read by lazy { glyph("Read",
         "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
         "M14 2v5a1 1 0 0 0 1 1h5",

@@ -12,9 +12,30 @@ import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.*
-import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class AiChatHistoryRecordingTest {
+    @Test fun finishThinkingInsideStep() {
+        var streaming by mutableStateOf(true)
+        recordMotion(
+            "work-history", "thinking-completion", 376, 252, 24,
+            content = {
+                val thought = if (streaming) WorkStatus.Running else WorkStatus.Completed
+                val stage = WorkStep("read", S.NotesFilters.text, WorkStatus.Running, listOf(
+                    ToolEvent("read", "NotesList.tsx", WorkStatus.Completed, ToolKind.Read),
+                    ToolEvent("thinking", S.ChatToolReason.text, thought, ToolKind.Think,
+                        listOf(ToolContent.Markdown(S.ThinkingDemoPlan.text))),
+                    ToolEvent("edit", "searchNotes.ts", WorkStatus.Waiting, ToolKind.Edit),
+                ))
+                AuroraWorkHistory(listOf(stage), Modifier.width(344.dp), expanded = true)
+            },
+            before = { runOnIdle { streaming = true } },
+            keyframes = listOf(0, 6, 10, 13, 17, 24),
+        ) { frame ->
+            if (frame == 3) runOnUiThread { streaming = false }
+        }
+    }
+
     @Test
     fun cascade() {
         val steps = listOf(
@@ -29,9 +50,14 @@ class AiChatHistoryRecordingTest {
                     AuroraWorkHistory(steps, Modifier.width(344.dp), expanded = expanded, onExpandedChange = { expanded = it })
                 }
             },
-            measure = { captureSize("recorded-work_history") }, keyframes = listOf(0, 7, 15, 23, 32),
+            probeKey = "chat-history",
+            measure = { captureSize("recorded-work_history") }, keyframes = listOf(0, 7, 16, 23, 32),
         ) { frame ->
-            if (frame == 2 || frame == 17) onNodeWithTag("toggle-work-history").performClick()
+            val header = onNodeWithTag("toggle-work-history")
+            when (frame) {
+                1, 16 -> header.performMouseInput { moveTo(center); press() }
+                2, 17 -> header.performMouseInput { release() }
+            }
         }
     }
 }

@@ -1,143 +1,280 @@
-# Результат инструмента
+# Действие агента в чате
 
-`AuroraToolResult` показывает одну операцию агента с выводом, файлами или пояснением. Чтобы объединить несколько вызовов в этапы с итогами, используйте [AuroraWorkHistory](../../work_history/docs/Specification.md).
+[LazyListScope.auroraToolResult](../commonMain/AuroraToolResult.kt) добавляет в ленту заголовок действия и его результат. Поставьте вызов прямо в блок `LazyColumn`. Список создаёт экран. Для каждого вызова на одном экране выберите уникальный `event.id`. Импорты первого примера подходят ко всем примерам статьи.
 
-Вставьте примеры в `AuroraTheme`. Импорты первого примера подходят для всей статьи.
-
-```kotlin
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.*
-import ru.aequicor.uikit.chat.*
-import ru.aequicor.uikit.components.AuroraButton
-import ru.aequicor.uikit.components.ai_chat.AuroraToolResult
-
-@Composable
-fun CommandOutputExample() {
-    AuroraToolResult(ToolEvent(
-        "test", "Проверка проекта", WorkStatus.Completed,
-        details = "12 тестов пройдено", command = "gradle check", tool = ToolKind.Command,
-    ))
-}
-```
-
-## Состав
-
-- [Строка вызова](../../items/tool_call/docs/Specification.md) показывает операцию и её статус. Через неё пользователь открывает и закрывает подробности.
-- [Размышление](../../items/thinking/docs/Specification.md) показывает поступающий текст рассуждения, а после завершения даёт открыть документ целиком.
-- [Панель вывода](../../items/tool_output/docs/Specification.md) содержит команду, результат и вложения обычного вызова. Из её заголовка можно скопировать текст.
+В [живом примере](Page.kt) выберите `kind`, затем `status`. Вариант `search` показывает путь и строку каждого совпадения, `move` — исходный и новый пути, `fetch` — ссылку и полученный текст. Отключите `content`, чтобы увидеть действие без результата. Переключатель `content` относится только к примеру. В API это список блоков.
 
 ## TOOL-01. Вывод команды
 
-Нажмите «Проверка проекта». Откроется панель с командой, выводом и кнопкой копирования. Закройте её повторным нажатием. [AuroraToolResult](../commonMain/AuroraToolResult.kt) сначала показывает обычный вызов свёрнутым. Изменение данных при прежнем `event.id` сохраняет локальный выбор. Для новой операции передайте новый идентификатор.
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.AuroraButton
+import ru.aequicor.uikit.components.ai_chat.auroraToolResult
 
-Уберите `details`. Команда останется в шапке, её можно скопировать. Затем уберите и `command`. [ToolEventRow](../commonMain/ToolEventRow.kt) позволит открыть пустой вызов, покажет пояснение и отключит копирование. [ToolEvent.disclosable](../../../../composer/agent-chat/commonMain/ChatUi.kt) исключает из этого правила пустые размышления и события с `subagentId`, если у них нет вывода, команды и файлов.
+@Composable
+fun CommandOutputExample() {
+    var open by remember { mutableStateOf(false) }
+    val event = ToolEvent(
+        "test", "Проверка проекта", WorkStatus.Completed, ToolKind.Execute,
+        listOf(ToolContent.Console("gradle check", "12 тестов пройдено", "/project", 0)),
+    )
+    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+        auroraToolResult(event, open, { open = it })
+    }
+}
+```
 
-### Внешнее управление
+Нажмите заголовок. Команда видна в строке вызова. В результате видны рабочий каталог, 12 пройденных тестов и код возврата 0. Кнопка копирования берёт только вывод. Если он пуст, она копирует команду. Уберите код возврата и проверьте, что он не выводится. Если команда ещё работает, обновляйте тот же блок и сохраняйте идентификатор события. Компонент показывает переданные данные и не запускает команду.
+
+[ToolPanel](../commonMain/AuroraToolResult.kt) раскрывает первый фрагмент через [WorkDetails](../../../../motion/motion/commonMain/chat/WorkSectionMotion.kt). Дальнейшие фрагменты и блоки занимают отдельные элементы в общей ленте. Высота 360 dp относится к окну списка в примере. Результат не обрезается по высоте. В чате при раскрытии команды заголовок сохраняет положение, а начало журнала появляется под ним. При завершении ответа агента история автоматически сворачивается.
+
+## Управление раскрытием и смена режима
 
 ```kotlin
 @Composable
 fun ControlledOutputExample() {
     var open by remember { mutableStateOf(false) }
-    val event = ToolEvent("read", "README.md", WorkStatus.Completed,
-        details = "**Сборка** прошла.", kind = OutputKind.Markdown, tool = ToolKind.Read)
+    val event = ToolEvent("mode", "Планирование → Выполнение", WorkStatus.Completed,
+        ToolKind.SwitchMode, listOf(ToolContent.Markdown("Выбран режим **Выполнение**.")))
     Column {
-        AuroraToolResult(event, expanded = open, onExpandedChange = { open = it })
         AuroraButton(if (open) "Скрыть" else "Показать", { open = !open })
+        LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            auroraToolResult(event, open, { open = it })
+        }
     }
 }
 ```
 
-Откройте строку вызова, затем нажмите соседнюю кнопку. Обе управляют одним значением. В [AuroraToolResult](../commonMain/AuroraToolResult.kt) нажатие на строку запрашивает обратное значение через `onExpandedChange`. При переданном `expanded` обновить состояние должен родитель. Без обработчика внешний режим остаётся неизменным. При `expanded = null` компонент сначала меняет локальное значение и затем уведомляет обработчик. Программное изменение `expanded` не вызывает обработчик повторно.
+Нажмите «Показать», затем заголовок. Оба действия меняют одну переменную. Заголовок передаёт `!expanded` в обработчик. Если передать `{}`, состояние не изменится. Программное изменение `expanded` не отправляет повторный запрос. Владелец хранит выбор и при прокрутке за пределы экрана. Если режим неизвестен, передайте только исходное название операции. Открытие описания режима не меняет настройки сессии.
 
-### Копирование и файлы
-
-В первом примере нажмите кнопку копирования. [WorkCopyButton](../commonMain/ToolControls.kt) берёт непустой вывод, а при пустом или пробельном выводе — команду. При отсутствии обоих значений кнопка недоступна. [rememberMessageCopy](../../../../composer/agent-chat/commonMain/messages/MessageClipboard.kt) передаёт исходный текст и форматированное представление платформе. При успехе [copyFeedback](../../../../motion/motion/commonMain/chat/ToolHoverMotion.kt) показывает галочку и объявляет результат на 1,8 с. При ошибке появляется уведомление. Другой вывод сбрасывает подтверждение.
+## Смешанный результат и файлы
 
 ```kotlin
 @Composable
 fun FileOutputExample() {
-    val report = ChatFile("report", "tests.txt", "text/plain", bytes = "OK".encodeToByteArray())
-    val event = ToolEvent("report-file", "Отчёт", WorkStatus.Completed,
-        files = listOf(report), tool = ToolKind.File)
-    AuroraToolResult(event, expanded = true)
+    var open by remember { mutableStateOf(true) }
+    val file = ChatFile("report", "tests.txt", "text/plain", bytes = "OK".encodeToByteArray())
+    val event = ToolEvent("report-file", "Отчёт", WorkStatus.Completed, ToolKind.Other, listOf(
+        ToolContent.Markdown("**Проверка завершена**"),
+        ToolContent.File(file),
+        ToolContent.Text("Ошибок нет."),
+    ))
+    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+        auroraToolResult(event, open, { open = it })
+    }
 }
 ```
 
-Нажмите имя файла. Откроется просмотр вложения. Состав команд [карточки файла](../../chat_attachment/docs/Specification.md) зависит от `ChatServices.files`. Если доступен только файл, копирование текста самого вызова отключено. Для диаграмм в Markdown приложение может передать `ChatServices.diagrams`. Внешние действия, например `ChatAction.OpenLink`, получает `onAction`. [Автономный режим](../../../../composer/agent-chat/commonMain/ChatUi.kt) не загружает историю дочернего агента. Для перехода к его диалогу используйте [чат](../../../../composer/agent-chat/docs/Specification.md).
+Три блока следуют друг за другом в порядке `content`. Щёлкните имя файла, чтобы открыть просмотр. Для рисунка замените вторую запись на `ToolContent.Image(picture)`, где `picture` — `ChatFile` с изображением в `bytes` или `preview`. В живом [примере](Page.kt) это вариант `other`. В нём между пояснением и итогом виден график. Файловые операции зависят от `ChatServices.files`, для диаграмм используется `ChatServices.diagrams`. Внешние действия, включая `ChatAction.OpenLink`, передаются в `onAction`.
+
+Блоки одного формата могут повторяться. [WorkCopyButton](../commonMain/ToolControls.kt) копирует весь выбранный текстовый блок, включая строки за пределами экрана. Копирование текста у файла или изображения отключено. Используйте меню вложения. Если у обычного действия пустой список, при раскрытии появляется пояснение. При отсутствии вывода у действия дочернего агента раскрытие недоступно. Переход в его историю доступен в [чате](../../../../composer/agent-chat/docs/Specification.md).
 
 ## TOOL-02. Изменения в файле
 
 ```kotlin
 @Composable
 fun FailedDiffExample() {
-    val change = ToolEvent("edit", "Settings.kt", WorkStatus.Failed,
-        details = "- val retries = 1\n+ val retries = 3", kind = OutputKind.Diff, tool = ToolKind.Edit)
-    AuroraToolResult(change, expanded = true)
-}
-```
-
-Включите монохромную палитру и переключите тему. Вызов с ошибкой сохраняет заметный статус даже без наведения. Удалённая строка отмечена минусом и красным, новая плюсом и зелёным. [codePreview и HighlightedCode](../../chat_code/commonMain/ChatCode.kt) дополнительно выделяют заголовки с `@`. Длинный код прокручивается горизонтально.
-
-[ToolOutputBody](../../items/tool_output/commonMain/ToolOutput.kt) выбирает представление по `kind`. Сравните один и тот же фрагмент при разных значениях. `Text` показывает исходную строку с переносами, `Markdown` отображает разметку через [ReadDocument](../../../../composer/agent-chat/commonMain/editor/DocumentField.kt), `Code` подсвечивает синтаксис, `Diff` различает изменения по началу строки. Тип действия `tool` отвечает за значок и подпись операции. Для чтения в заголовке результата отображается подпись файла.
-
-## Размышление и поток
-
-```kotlin
-@Composable
-fun ReasoningResultExample() {
-    var running by remember { mutableStateOf(true) }
-    val thought = ToolEvent(
-        "review", "Проверяю условия",
-        if (running) WorkStatus.Running else WorkStatus.Completed,
-        details = "Проверяю лимит.\nУточняю задержку.\nСравниваю результаты.\nГотово.",
-        tool = ToolKind.Reasoning,
-    )
-    Column {
-        AuroraToolResult(thought)
-        AuroraButton(if (running) "Завершить" else "Повторить", { running = !running })
+    var open by remember { mutableStateOf(true) }
+    val change = ToolEvent("edit", "Settings.kt", WorkStatus.Failed, ToolKind.Edit,
+        listOf(ToolContent.Diff("- val retries = 1\n+ val retries = 3", "Settings.kt")))
+    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+        auroraToolResult(change, open, { open = it })
     }
 }
 ```
 
-Для размышления в формате `Text` или `Markdown` без команды, файлов и дочернего агента [ToolEventRow](../commonMain/ToolEventRow.kt) выбирает [ThinkingItem](../../items/thinking/commonMain/AuroraThinking.kt). При `Running` функция `StreamingThought` передаёт даже начальную пустую строку в [AuroraStreamingText](../../streaming_text/commonMain/AuroraStreamingText.kt) с высотой до 180 dp. В этой ветви обычное раскрытие строки не применяется. Нажмите «Завершить». Для `Text` и `Markdown` появляется [ReasoningBody](../../items/thinking/commonMain/ReasoningBody.kt) с фрагментом до двух строк. Нажмите фрагмент или заголовок. Покажется полный текст, который можно выделить. Для сворачивания нажмите заголовок. Если есть команда, файлы или ссылка на дочернего агента, применяется обычная панель вывода. Для `Code` и `Diff` эта панель используется и во время выполнения, и после завершения.
+Наведите указатель на строку или перейдите к ней клавишей Tab. Справа появятся статус и стрелка. Включите монохромную палитру и переключите тему. Удалённая строка отмечена минусом и красным, новая плюсом и зелёным. [ToolFileHeader](../../items/tool_output/commonMain/ToolFileHeader.kt) показывает выделяемую ссылку на файл, два счётчика и пять квадратов. Две добавленные строки и одна удалённая дают три зелёных квадрата и два красных. При наличии обоих видов изменений каждый остаётся виден хотя бы в одном квадрате. Если изменений нет, все пять квадратов нейтральные.
 
-## Ввод, размеры и Motion
+[ToolDiff](../../../../composer/agent-chat/commonMain/ToolDiff.kt) пропускает служебные заголовки старого и нового файлов. [ToolPatch](../../items/tool_output/commonMain/ToolPatch.kt) показывает старые и новые номера строк при наличии координат в заголовке фрагмента. Кнопка справа от текста копирует исходный diff без номеров и служебной HTML-разметки. Подход к пропорциям и оформлению строк основан на [примере File Diff в beUI](https://beui.dev/components/agents/file-diff).
 
-[selectableDisclosure](../../../../composer/agent-chat/commonMain/messages/SelectableDisclosure.kt) различает щелчок и выделение мышью. Перемещение дальше 2 dp отменяет переключение. В сенсорной раскладке применяется кнопка Aurora. Tab и Shift+Tab обходят доступные действия. На компьютере Enter, Enter цифрового блока и пробел переключают строку при отпускании. В открытой обычной панели доступна кнопка копирования, если есть что скопировать. Статус передаётся через описание состояния. Строка не перехватывает Escape и не запрашивает фокус после внешнего закрытия.
+## Чтение и ссылки на файлы
 
-Контейнер заполняет доступную ширину. В стандартной теме внутри по 12 dp сбоку и 8 dp сверху и снизу. Минимальная высота обычной строки 24 dp на компьютере и 48 dp на сенсорном экране. [ToolLabels](../../items/tool_call/commonMain/ToolLabels.kt) оставляет место под самый длинный статус. Если ширины мало, скрывается тип операции, название переносится. Наведение или фокус клавиатуры освобождает место под статус и стрелку, затем проявляет их. [toolHover](../../../../motion/motion/commonMain/chat/ToolHoverMotion.kt) отводит по 120 мс на каждую фазу и при уходе проходит их в обратном порядке.
+Выберите `read`. В шапке вывода остаётся только ссылка на файл. Нажатие на путь передаёт `ChatAction.OpenLink` с исходным адресом. Как открыть локальный путь, решает вызывающая сторона. Протяните мышь по части пути и нажмите Ctrl+C или Cmd+C. Открытие при выделении не запрашивается. Если у ссылки есть фокус и выделения нет, сочетание копирует полный путь.
 
-- [WorkDetails](../../../../motion/motion/commonMain/chat/WorkSectionMotion.kt) меняет высоту и прозрачность панели за 220 мс. Обычная стрелка поворачивается за 120 мс. Повторное нажатие во время движения меняет направление текущей панели.
-- У [reasoningProgress и reasoningViewport](../../../../motion/motion/commonMain/chat/ReasoningMotion.kt) и [workArrow](../../../../motion/motion/commonMain/chat/ToolHoverMotion.kt) для размышлений общий прогресс на 220 мс. Поворот синхронен с движением края документа.
-- Повторите пример под темой с `motion = AuroraMotion(normal = Duration.ZERO, fast = Duration.ZERO)`. Импортируйте `ru.aequicor.uikit.tokens.AuroraMotion` и `kotlin.time.Duration`. Строка, стрелка и статус переходят к цели сразу.
+Путь можно задать в `path` у `Code`, `Markdown`, `Text` и `Diff`. Если он отсутствует, для первого блока используется название действия без префикса операции. Для патча приоритет имеет путь из его заголовка. Вложение использует данные `ChatFile`. Заголовок действия и содержимое не получают повторной подписи операции. Полный путь может повторяться для выделения и копирования.
+
+## Две строки анализа
+
+```kotlin
+@Composable
+fun ReasoningResultExample() {
+    var open by remember { mutableStateOf(false) }
+    var running by remember { mutableStateOf(true) }
+    val thought = ToolEvent(
+        "review", "Проверяю условия",
+        if (running) WorkStatus.Running else WorkStatus.Completed,
+        ToolKind.Think,
+        listOf(ToolContent.Text("Проверяю лимит.\nУточняю задержку.\nСравниваю результаты.\nГотово.")),
+    )
+    Column {
+        AuroraButton(if (running) "Завершить" else "Повторить", { running = !running })
+        LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            auroraToolResult(thought, open, { open = it })
+        }
+    }
+}
+```
+
+У `think` заголовок «Размышления» виден один раз. При раскрытии под ним отображается [потоковый текст](../../streaming_text/docs/Specification.md) без второй шапки.
+
+[LazyThinkingPreview](../../items/thinking/commonMain/LazyThinkingPreview.kt) показывает две последние непустые строки во время передачи и две первые после завершения с учётом переносов по ширине. Нажмите заголовок или превью, чтобы прочитать весь текст. Новые фрагменты продолжат появляться в открытом документе. Для сворачивания нажмите заголовок. При наведении на `think` видна только стрелка. Пустой анализ не открывается.
+
+## Как передавать результаты разных действий
+
+В [демонстрации](Page.kt) поменяйте `kind`, оставив действие раскрытым. Затем отключите `content` и смените `status`. В приложении набор блоков передаёт вызывающая сторона. Один и тот же тип действия допускает разные результаты.
+
+| Действие | Что передать |
+|---|---|
+| `read` | Для кода укажите путь в заголовке и передайте `Code` с языком. Для изображения передайте `Image`. |
+| `edit` | Для каждого изменённого файла добавьте `Diff` с полным путём. Для пояснений между изменениями используйте `Markdown`. |
+| `delete` | Укажите удаляемый объект и передайте фактический ответ. Пустой результат не означает успех. |
+| `move` | Покажите старый и новый пути со стрелкой, только если источник указал направление. Для списка путей без ролей сохраните исходное название операции. |
+| `search` | Поместите запрос в заголовок, совпадения с номерами строк в `Code`, ссылки на найденные материалы в `Markdown`. |
+| `execute` | Команду и её вывод удобно передать одним блоком `Console`. Неизвестный код завершения оставьте равным `null`. |
+| `think` | Передайте отображаемый текст в `Text` или `Markdown`. Превью формируется из этих же данных. |
+| `fetch` | Укажите известный адрес или название ресурса. Сохраните порядок ссылок, изображений и текста. |
+| `switch_mode` | Укажите известный переход и результат запроса. Если переход отклонён, передайте причину отказа. |
+| `other` | Используйте имя вызова и полученные блоки. Имя инструмента само по себе не меняет формат результата. |
+
+## Состав и ввод
+
+- [Строка вызова](../../items/tool_call/docs/Specification.md) содержит круглый маркер состояния, иконку действия и однострочный заголовок. Переполненный текст плавно затухает к концу строки. У обычных действий статус и стрелка появляются при наведении или клавиатурном фокусе.
+- [Размышление](../../items/thinking/docs/Specification.md) даёт подзаголовок для анализа. Текст поступает из содержимого события.
+- [Панель вывода](../../items/tool_output/docs/Specification.md) рисует фрагменты, кнопки копирования и вложения. В полном чате доступно сворачивание результата из контекстного меню фрагмента.
+
+Перейдите клавишей Tab на заголовок и нажмите Enter или пробел. Следующий Tab переводит фокус к доступному действию. Shift+Tab возвращает его. [selectableDisclosure](../../../../composer/agent-chat/commonMain/messages/SelectableDisclosure.kt) отличает выделение текста от щелчка. Нажатие не усиливает контур. На сенсорном экране используйте касание заголовка. Высота строки от 24 dp на компьютере и 48 dp в сенсорной раскладке.
+
+## Размер и прокрутка
+
+В `LazyColumn` вызов `auroraToolResult` добавляет заголовок, место для перехода и фрагменты раскрытых блоков. Владелец списка задаёт высоту окна просмотра. Не помещайте вызов внутрь `item { … }`. [ToolSlices](../../../../composer/agent-chat/commonMain/ToolSlices.kt) хранит смещения текста, а отдельные строки для отрисовки создаются по мере прокрутки. Кнопка копирования использует исходный блок целиком.
+
+В [ленте чата](../../../../composer/agent-chat/commonMain/LazyTranscript.kt) короткая сводка может занимать один элемент списка для плавного перехода к ответу. Для больших результатов и изображений лента выделяет отдельные элементы. Полный журнал доступен в пределах данных, переданных приложением. Если источник сократил вывод до отправки события, компонент не сможет восстановить пропущенные строки.
 
 ## Проверки
 
-[ToolResultTest](../desktopTest/ToolResultTest.kt) проверяет самостоятельный компонент на Desktop. `controlledOutputAndReasoningReverseWithoutMovingTheirTitles` измеряет промежуточные высоты и положение соседнего элемента на двух ширинах при прерывании. `newIdentityResetsLocalStateAndEmptyOutputExplainsItself` проверяет пустой результат и смену идентификатора. `monochromeDiffRetainsSemanticColorsAndCopiesTheSource` проверяет цвета строк в обеих темах и копирование исходника через тестовый буфер. [Примеры статьи](../desktopTest/ToolResultArticleExamples.kt) входят в компиляцию Desktop.
+[ToolFileHeaderTest](../../items/tool_output/desktopTest/ToolFileHeaderTest.kt) проверяет счётчики, клики, выделение пути и отсутствие дублирования. [MessageSourceClipboardTest](../../../../composer/agent-chat/desktopTest/MessageSourceClipboardTest.kt) проверяет точное копирование исходного текста с настоящим тегом `</html>`.
 
-## Параметры
+В [ToolResultTest](../desktopTest/ToolResultTest.kt) Desktop-сценарий `controlledOutputAndReasoningReverseWithoutMovingTheirTitles` измеряет положение заголовка и промежуточную высоту при прерывании движения. `ownerCanResetExpansionByIdAndEmptyOutputExplainsItself` проверяет смену идентификатора и пустой вывод. `monochromeDiffRetainsSemanticColorsAndCopiesTheSource` проверяет палитру и исходный текст в буфере. `consoleCopiesOffscreenTextAndKeepsHeadingWhenOpened` проверяет прокрутку и копирование всего лога. `mixedBlocksStayOrderedAndModeChangeHasItsOwnResult` сверяет порядок и вывод смены режима. [Примеры статьи](../desktopTest/ToolResultArticleExamples.kt) входят в компиляцию Desktop.
 
-### [AuroraToolResult](../commonMain/AuroraToolResult.kt)
+В [ToolResultVisualTest](../desktopTest/ToolResultVisualTest.kt) проверяются все десять типов в двух темах. Раскройте одновременно правку и команду. Закрытие правки сохраняет вывод команды.
+
+[ToolResultLoadTest](../../../../composer/agent-chat/desktopTest/ToolResultLoadTest.kt) сравнивает журнал из 100 и 100 000 строк. Проверка измеряет число элементов, которые Compose создаёт, измеряет и размещает за кадр. Время включает работу тестового стенда. [ToolTranscriptTest](../../../../composer/agent-chat/desktopTest/ToolTranscriptTest.kt) открывает длинную команду в чате, прокручивает журнал, дописывает данные и проверяет сворачивание истории при завершении ответа.
+
+## Публичный API
+
+### [LazyListScope.auroraToolResult](../commonMain/AuroraToolResult.kt)
 
 | Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
 |---|---|---|---|---|
-| `event` | `ToolEvent` | Да | — | Операция и результат |
-| `modifier` | `Modifier` | Нет | `Modifier` | Контейнер вызова |
-| `expanded` | `Boolean?` | Нет | `null` | Внешнее раскрытие, при null выбор локальный |
-| `onExpandedChange` | `((Boolean) -> Unit)?` | Нет | `null` | Запрос нового состояния |
-| `services` | `ChatServices` | Нет | `ChatServices()` | Файловые операции, просмотр и диаграммы |
-| `onAction` | `(ChatAction) -> Unit` | Нет | `{}` | Внешние действия содержимого |
+| `event` | `ToolEvent` | Да | — | Действие с актуальным результатом |
+| `expanded` | `Boolean` | Да | — | Добавить вывод в ленту |
+| `onExpandedChange` | `(Boolean) -> Unit` | Да | — | Запрос нового состояния |
+| `modifier` | `Modifier` | Нет | `Modifier` | Модификатор заголовка |
+| `services` | `ChatServices` | Нет | `ChatServices()` | Доступ к файлам и диаграммам |
+| `onAction` | `(ChatAction) -> Unit` | Нет | `{}` | Обработчик внешних действий |
 
 ### [ToolEvent](../../../../composer/agent-chat/commonMain/ChatModel.kt)
 
 | Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
 |---|---|---|---|---|
-| `id` | `String` | Да | — | Идентификатор вызова |
+| `id` | `String` | Да | — | Уникальный ключ события |
 | `title` | `String` | Да | — | Название в строке |
-| `status` | `WorkStatus` | Да | — | `Waiting`, `Running`, `Completed`, `Failed` или `Stopped` |
-| `details` | `String` | Нет | `""` | Исходный вывод |
-| `kind` | `OutputKind` | Нет | `OutputKind.Text` | `Text`, `Markdown`, `Code` или `Diff` |
-| `command` | `String?` | Нет | `null` | Команда вместо названия в открытой панели |
-| `files` | `List<ChatFile>` | Нет | `emptyList()` | Вложения результата |
-| `subagentId` | `String?` | Нет | `null` | Идентификатор дочернего агента в полной переписке |
-| `tool` | `ToolKind` | Нет | `ToolKind.Call` | `Call`, `File`, `Read`, `Edit`, `Delete`, `Move`, `Search`, `Reasoning` или `Command` |
+| `status` | `WorkStatus` | Да | — | `Waiting`, `Running`, `Completed`, `Stopped` или `Failed` |
+| `kind` | `ToolKind` | Нет | `ToolKind.Other` | Тип действия и иконка |
+| `content` | `List<ToolContent>` | Нет | `emptyList()` | Блоки в исходном порядке |
+| `subagentId` | `String?` | Нет | `null` | Идентификатор дочернего агента в чате |
+
+Свойство `ToolKind.acp: String` возвращает код действия из таблицы. Например, `ToolKind.SwitchMode.acp` возвращает `"switch_mode"`.
+
+### [ToolKind.fromAcp](../../../../composer/agent-chat/commonMain/ChatModel.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `kind` | `String?` | Да | — | Код ACP. Неизвестный код или `null` даёт `Other` |
+
+| ACP | ToolKind | Иконка Aurora |
+|---|---|---|
+| `read` | `Read` | `FileText` |
+| `edit` | `Edit` | `FilePenLine` |
+| `delete` | `Delete` | `Trash2` |
+| `move` | `Move` | `FolderInput` |
+| `search` | `Search` | `SearchOutline` |
+| `execute` | `Execute` | `Terminal` |
+| `think` | `Think` | `Brain` |
+| `fetch` | `Fetch` | `Globe` |
+| `switch_mode` | `SwitchMode` | `ArrowLeftRight` |
+| `other` | `Other` | `Wrench` |
+
+### [ToolContent.Console](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `command` | `String` | Да | — | Команда |
+| `output` | `String` | Нет | `""` | Полный переданный вывод |
+| `workingDirectory` | `String?` | Нет | `null` | Рабочая папка |
+| `exitCode` | `Int?` | Нет | `null` | Известный код возврата |
+
+### [ToolContent.Console.copy](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+При изменении статуса процесса можно сохранить уже полученный вывод. Например, вызов `console.copy(exitCode = 0)` возвращает новую версию того же блока. Исходная версия остаётся доступной.
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `command` | `String` | Нет | `this.command` | Полный текст команды |
+| `output` | `String?` | Нет | `null` | Заменить журнал. При `null` сохранить прежний, при `""` очистить |
+| `workingDirectory` | `String?` | Нет | `this.workingDirectory` | Рабочая папка |
+| `exitCode` | `Int?` | Нет | `this.exitCode` | Код завершения, если он известен |
+
+### [ToolContent.Console.appendOutput(delta: String): Console](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `delta` | `String` | Да | — | Только новая часть вывода, с исходными пробелами и переводами строк |
+
+Для следующей порции выполните `val next = console.appendOutput("BUILD SUCCESSFUL\n")` и передайте `event.copy(content = listOf(next))`, если консоль — единственный блок. Исходное значение остаётся прежним. Пустая порция возвращает тот же экземпляр. Если список уже вычислил границы строк, при добавлении пересчитывается только хвост индекса. Если источник передаёт весь журнал заново, замените значение через `console.copy(output = log)`, чтобы не продублировать строки.
+
+### [ToolContent.Diff](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `text` | `String` | Да | — | Текст изменений |
+| `path` | `String?` | Нет | `null` | Путь к файлу |
+
+### [ToolContent.Markdown](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `text` | `String` | Да | — | Исходный Markdown |
+| `path` | `String?` | Нет | `null` | Полный путь для выделяемой ссылки при чтении файла |
+
+### [ToolContent.Image](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `file` | `ChatFile` | Да | — | Рисунок и данные просмотра |
+
+### [ToolContent.Code](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `text` | `String` | Да | — | Исходный код |
+| `language` | `String` | Нет | `""` | Язык подсветки |
+| `path` | `String?` | Нет | `null` | Полный путь для выделяемой ссылки при чтении файла |
+
+### [ToolContent.Text](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `text` | `String` | Да | — | Обычный текст |
+| `path` | `String?` | Нет | `null` | Полный путь для выделяемой ссылки при чтении файла |
+
+### [ToolContent.File](../../../../composer/agent-chat/commonMain/ToolContent.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+|---|---|---|---|---|
+| `file` | `ChatFile` | Да | — | Файловое вложение |

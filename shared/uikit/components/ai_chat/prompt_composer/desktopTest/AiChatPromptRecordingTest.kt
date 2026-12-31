@@ -2,29 +2,37 @@
 
 package ru.aequicor
 
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.*
-import ru.aequicor.uikit.icons.AuroraIcons
 
 class AiChatPromptRecordingTest {
     @Test
     fun cascade() {
         val state = AgentChatState("recording").also { it.editDraft(ChatDraft("Review the changes.")) }
-        recordMotion("prompt-composer", "cascade", 384, 222, 32,
-            content = { AuroraPromptComposer(state, {}, Modifier.width(352.dp)) },
-            measure = { captureSize("chat-composer") }, keyframes = listOf(0, 7, 15, 23, 32),
+        val files = ChatFileAccess(pick = { emptyList() })
+        recordMotion("prompt-composer", "cascade", 384, 160, 52,
+            content = {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+                    AuroraPromptComposer(state, {}, services = ChatServices(files = files))
+                }
+            },
+            before = { onNodeWithTag("chat-input").requestFocus() },
+            measure = { captureSize("chat-composer") }, keyframes = listOf(0, 7, 23, 32, 52),
         ) { frame ->
-            if (frame == 2) runOnIdle {
-                state.editDraft(ChatDraft("Review the changes.\nRun the focused tests.\nSummarize the checks."))
+            val input = onNodeWithTag("chat-input")
+            if (frame == 2) {
+                input.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
+                input.performTextInput("Run the tests.")
             }
-            if (frame == 17) runOnIdle { state.editDraft(ChatDraft("Review the changes.")) }
+            if (frame == 27) input.performTextReplacement("Review the changes.")
         }
     }
 }

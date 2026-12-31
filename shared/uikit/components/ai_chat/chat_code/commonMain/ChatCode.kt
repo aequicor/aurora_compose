@@ -62,9 +62,7 @@ fun AuroraChatCode(
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
                             if (onCopy != null) onCopy(source)
-                            else writeMessageClip(
-                                clipboard, MessageClip(source, source, AnnotatedString(source).clipboardHtml()),
-                            )
+                            else writeMessageClip(clipboard, MessageClip.Source(source))
                             if (source == currentSource) copies++
                         } catch (cancelled: CancellationException) {
                             throw cancelled

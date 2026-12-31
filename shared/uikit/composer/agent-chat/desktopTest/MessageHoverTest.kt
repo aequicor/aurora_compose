@@ -28,8 +28,9 @@ import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class MessageHoverTest {
     private val task = WorkStep("run", "Проверка проекта", WorkStatus.Completed, listOf(
-        ToolEvent("build", "Сборка", WorkStatus.Completed, "OK"),
-        ToolEvent("lint", "Проверяю интерфейс в узком окне", WorkStatus.Completed, "Готово"),
+        ToolEvent("build", "Сборка", WorkStatus.Completed, content = listOf(ToolContent.Text("OK"))),
+        ToolEvent("lint", "Проверяю интерфейс в узком окне", WorkStatus.Completed,
+            content = listOf(ToolContent.Text("Готово"))),
     ))
     private val reply = AgentMessage("result", "Итог.", "14:06", steps = listOf(task))
 

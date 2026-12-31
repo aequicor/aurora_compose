@@ -6,16 +6,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import kotlin.math.ceil
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.IntSize
+import ru.aequicor.uikit.theme.Aurora
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.dp
 
@@ -51,55 +59,69 @@ internal fun ChatViewport(
         }.single().measure(constraints)
         layout(history.width, history.height) {
             history.place(0, 0)
-            top.place((history.width - top.width) / 2, 0)
-            bottom.place((history.width - bottom.width) / 2, history.height - bottom.height)
+            top.place((history.width - top.width) / 2, 0, zIndex = 1f)
+            bottom.place((history.width - bottom.width) / 2, history.height - bottom.height, zIndex = 1f)
         }
     }
 }
 
-/** Mask only moving content. The wallpaper and the opaque control faces never enter this layer. */
-internal fun Modifier.historyEdges(top: Int, bottom: Int, bar: IntRect?): Modifier {
-    // Keep the same layer when a disclosure first makes the transcript scrollable.
-    // The mask must depend solely on a pixel's position relative to the islands.
+/** Both effects belong to the feed, below all floating controls, including the jump button. */
+@Composable
+internal fun Modifier.historyEdges(top: Int, bottom: Int): Modifier {
     if (top == 0 && bottom == 0) return this
+    val history = rememberGraphicsLayer()
+    val above = rememberGraphicsLayer()
+    val below = rememberGraphicsLayer()
+    val mist = Aurora.colors.chatComposer.copy(alpha = .48f)
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val inset = 10.dp.toPx()
-        val upper = if (top == 0) 0f else (top + inset).coerceAtMost(size.height)
-        val lower = if (bottom == 0) size.height else (size.height - bottom - inset).coerceAtLeast(upper)
-        val distance = 36.dp.toPx()
-        val start = if (upper > 0f) Brush.verticalGradient(
-            listOf(Color.Black, Color.Transparent), startY = (upper - distance).coerceAtLeast(0f), endY = upper,
-        ) else null
-        val end = if (lower < size.height) Brush.verticalGradient(
-            listOf(Color.Black, Color.Transparent), startY = lower, endY = (lower + distance).coerceAtMost(size.height),
-        ) else null
-        // The floating settings occupy only part of the row. An outgoing
-        // message moving beside the island must keep its ink throughout the lift.
-        val mask = bar?.let {
-            // Stay inside the horizontal gutter: moving a bubble alongside
-            // the format button must not put its leading edge in the mask.
-            val edge = 4.dp.toPx()
-            val left = it.left - edge
-            val right = it.right + edge
-            Brush.horizontalGradient(
-                0f to Color.Transparent, edge / (right - left + 2 * edge) to Color.Black,
-                1f - edge / (right - left + 2 * edge) to Color.Black, 1f to Color.Transparent,
-                startX = left - edge, endX = right + edge,
-            )
+        val upper = top.toFloat().coerceIn(0f, size.height)
+        val lower = (size.height - bottom).coerceIn(upper, size.height)
+        val radius = 6.dp.toPx()
+        val effect = BlurEffect(radius, radius, TileMode.Clamp)
+        val supported = effect.isSupported()
+        val add = Paint().apply { blendMode = BlendMode.Plus }
+        fun band(start: Float, end: Float, layer: GraphicsLayer, atTop: Boolean): (DrawScope.() -> Unit)? {
+            if (start >= end || size.width == 0f) return null
+            val bounds = Rect(0f, start, size.width, end)
+            val pad = ceil(radius * 3).toInt()
+            val from = (start.toInt() - pad).coerceAtLeast(0)
+            val until = (end.toInt() + pad).coerceAtMost(size.height.toInt())
+            val region = IntSize(size.width.toInt(), until - from)
+            fun gradient(distance: Float, color: Color) = if (atTop) {
+                Brush.verticalGradient(listOf(color, Color.Transparent), (end - distance).coerceAtLeast(start), end)
+            } else {
+                Brush.verticalGradient(listOf(Color.Transparent, color), start, (start + distance).coerceAtMost(end))
+            }
+            val blend = gradient(32.dp.toPx(), Color.Black)
+            val fog = if (atTop) Brush.verticalGradient(listOf(mist, Color.Transparent), start, minOf(end, start + 48.dp.toPx()))
+                else Brush.verticalGradient(listOf(Color.Transparent, mist), maxOf(start, end - 48.dp.toPx()), end)
+            if (supported) layer.renderEffect = effect
+            return {
+                clipRect(top = start, bottom = end) {
+                    if (supported) {
+                        layer.record(size = region) { translate(top = -from.toFloat()) { drawLayer(history) } }
+                        // Crossfade the sharp and blurred copies with complementary alpha.
+                        drawRect(blend, blendMode = BlendMode.DstOut)
+                        val canvas = drawContext.canvas
+                        canvas.saveLayer(bounds, add)
+                        try {
+                            translate(top = from.toFloat()) { drawLayer(layer) }
+                            drawRect(blend, blendMode = BlendMode.DstIn)
+                        } finally { canvas.restore() }
+                    }
+                    drawRect(fog)
+                }
+            }
         }
-        val erase = Paint().apply { blendMode = BlendMode.DstOut }
-        val topRegion = Rect(0f, 0f, size.width, upper)
+        val header = band(0f, upper, above, true)
+        val footer = band(lower, size.height, below, false)
         onDrawWithContent {
-            drawContent()
-            if (start != null && mask != null) {
-                val canvas = drawContext.canvas
-                canvas.saveLayer(topRegion, erase)
-                drawRect(start, size = topRegion.size)
-                drawRect(mask, size = topRegion.size, blendMode = BlendMode.DstIn)
-                canvas.restore()
-            } else if (start != null) drawRect(start, size = topRegion.size, blendMode = BlendMode.DstOut)
-            if (end != null) drawRect(end, topLeft = Offset(0f, lower), size = Size(size.width, size.height - lower),
-                blendMode = BlendMode.DstIn)
+            if (supported) {
+                history.record { this@onDrawWithContent.drawContent() }
+                drawLayer(history)
+            } else drawContent()
+            header?.invoke(this)
+            footer?.invoke(this)
         }
     }
 }

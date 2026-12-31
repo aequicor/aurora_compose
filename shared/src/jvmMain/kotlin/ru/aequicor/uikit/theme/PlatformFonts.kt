@@ -27,6 +27,9 @@ private val systemFieldFont: FontFamily? by lazy {
 @Composable
 internal actual fun platformFonts(dark: Boolean): PlatformFonts {
     val fonts = nativeFonts(systemFieldFont, desktopTextStyle)
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        return fonts.copy(workRasterization = workTextStyle)
+    }
     if (systemFieldFont == null) return fonts
     // SkParagraph doesn't apply SF's size-dependent tracking. Use the normal
     // track at 16 pt and 14 pt, in em so Retina and fractional scales agree.
@@ -40,7 +43,12 @@ internal actual fun platformFonts(dark: Boolean): PlatformFonts {
 // smoothing only when the desktop asks for it. Skia falls back to grayscale on
 // surfaces without a known subpixel layout, such as transparent popup layers.
 @OptIn(ExperimentalTextApi::class)
-private val desktopTextStyle by lazy {
+private val desktopTextStyle by lazy { desktopRasterization(subpixel = true) }
+// Heartbeat snaps glyph origins in its Windows work timeline.
+private val workTextStyle by lazy { desktopRasterization(subpixel = false) }
+
+@OptIn(ExperimentalTextApi::class)
+private fun desktopRasterization(subpixel: Boolean): PlatformTextStyle {
     val defaults = FontRasterizationSettings.PlatformDefault
     val hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints") as? Map<*, *>
     val smoothing = when (hints?.get(RenderingHints.KEY_TEXT_ANTIALIASING)) {
@@ -49,13 +57,13 @@ private val desktopTextStyle by lazy {
             FontSmoothing.SubpixelAntiAlias
         else -> defaults.smoothing
     }
-    PlatformTextStyle(
+    return PlatformTextStyle(
         spanStyle = null,
         paragraphStyle = PlatformParagraphStyle(
             FontRasterizationSettings(
                 smoothing = smoothing,
                 hinting = defaults.hinting,
-                subpixelPositioning = true,
+                subpixelPositioning = subpixel,
                 autoHintingForced = defaults.autoHintingForced,
             ),
         ),

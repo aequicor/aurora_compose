@@ -118,6 +118,7 @@ class AgentChatFileTest {
         onNodeWithTag("file-name").assertTextContains("second.txt")
         onNodeWithTag("file-confirm").assertIsEnabled().performClick()
         assertEquals(listOf("first.txt", "second.txt"), state.draft.files.map { it.bytes?.decodeToString() })
+        onNodeWithTag("draft-file-second").performClick()
         onNodeWithTag("remove-second").performClick()
         assertEquals("keep", state.draft.text)
         assertEquals("first", state.draft.files.single().id)

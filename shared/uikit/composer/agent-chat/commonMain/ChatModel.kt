@@ -26,19 +26,24 @@ enum class Delivery { Sending, Delivered, Failed }
 enum class ReplyStatus { Running, Completed, Stopped, Failed }
 enum class WorkStatus { Waiting, Running, Completed, Stopped, Failed }
 enum class OutputKind { Text, Markdown, Code, Diff }
-enum class ToolKind { Call, File, Read, Edit, Delete, Move, Search, Reasoning, Command }
+/** ACP category. Output formatting belongs to each content block. */
+enum class ToolKind(val acp: String) {
+    Read("read"), Edit("edit"), Delete("delete"), Move("move"), Search("search"),
+    Execute("execute"), Think("think"), Fetch("fetch"), SwitchMode("switch_mode"), Other("other");
+
+    companion object {
+        fun fromAcp(kind: String?): ToolKind = entries.firstOrNull { it.acp == kind } ?: Other
+    }
+}
 enum class ChatActivity { Idle, Sending, Running, Waiting, Stopping }
 
 data class ToolEvent(
     val id: String,
     val title: String,
     val status: WorkStatus,
-    val details: String = "",
-    val kind: OutputKind = OutputKind.Text,
-    val command: String? = null,
-    val files: List<ChatFile> = emptyList(),
+    val kind: ToolKind = ToolKind.Other,
+    val content: List<ToolContent> = emptyList(),
     val subagentId: String? = null,
-    val tool: ToolKind = ToolKind.Call,
 )
 
 data class WorkStep(

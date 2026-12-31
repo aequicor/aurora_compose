@@ -9,7 +9,7 @@ internal val streamingTextMotion = MotionProfile(
     title = AuroraStrings.StreamingTextMotion,
     description = AuroraStrings.StreamingTextMotionInfo,
     scenarios = listOf("streaming-text"),
-    usage = "val motion = streamDisclosure(open)\nStreamReveal(motion.amount) { content() }",
+    usage = "AuroraStreamingText(text, streaming, expanded = open, onExpandedChange = { open = it })",
 )
 
 internal val chatHistory = MotionProfile(

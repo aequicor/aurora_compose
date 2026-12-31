@@ -23,11 +23,14 @@ class PaletteTest {
 
     @Test fun classicUsesGreenForPrimaryActionsLinksAreLapisAndSecondaryAccentsViolet() {
         for (colors in listOf(auroraLightColors(), auroraDarkColors())) with(colors) {
-            for (c in listOf(primary, primaryContainer, success, navigationSelected, chatComposer, chatSend)) {
+            for (c in listOf(primary, primaryContainer, success, navigationSelected, chatComposer)) {
                 assertTrue(c.green > c.red && c.green > c.blue, c.toString())
             }
             assertTrue(info.blue > info.green && info.green > info.red)
             assertTrue(brandViolet.blue > brandViolet.red && brandViolet.red > brandViolet.green)
+            for (c in listOf(chatSend, chatAttach, chatAttachInk)) {
+                assertTrue(c.blue > c.red && c.red > c.green, c.toString())
+            }
         }
     }
 

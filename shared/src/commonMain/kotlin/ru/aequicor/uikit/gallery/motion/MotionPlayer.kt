@@ -2,19 +2,19 @@ package ru.aequicor.uikit.gallery.motion
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.border
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -31,11 +31,12 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.components.AuroraIconButton
-import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.gallery.Label
 import ru.aequicor.uikit.gallery.galleryArtworkFilter
 import ru.aequicor.uikit.gallery.widestLabel
-import ru.aequicor.uikit.effects.hoverAction
+import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.motion.ThinkingCompletionScenario
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraPalette
@@ -87,6 +88,7 @@ private fun scenarioTitle(name: String) = when (name) {
     "chat-menu" -> AuroraStrings.ChatMenuMotion
     "chat-tool" -> AuroraStrings.ChatToolMotion
     "cascade" -> AuroraStrings.ExpandCollapse
+    ThinkingCompletionScenario -> AuroraStrings.ThinkingDetailTitle
     "press-expand" -> AuroraStrings.PressExpandCollapse
     "press" -> AuroraStrings.PressRelease
     "open" -> AuroraStrings.Open
@@ -133,7 +135,9 @@ internal fun MotionPlayer(
             val image = Res.readBytes("$path.png").decodeToImageBitmap()
             require(IntSize(image.width, image.height) == info.sheetSize)
             transport.index = transport.index.coerceIn(info.frames.indices)
-            if (transport.frame != null) transport.frame = info.previewFrames(selected)[transport.index]
+            if (transport.frame != null || (playback != null && selected == ThinkingCompletionScenario)) {
+                transport.frame = info.previewFrames(selected)[transport.index]
+            }
             transport.path = path
             transport.clip = info to image
         } catch (cancel: CancellationException) {

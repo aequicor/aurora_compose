@@ -358,6 +358,8 @@ class InlineQuoteEditingTest {
             after.performTouchInput { click() }
             field.assertIsFocused()
             assertSelection(state, TextRange(3))
+            toggle.assertDoesNotExist()
+            card.performMouseInput { rightClick(center) }
             toggle.performMouseInput { click(center) }
             mainClock.advanceTimeBy(640)
             val expanded = card.fetchSemanticsNode().boundsInRoot
@@ -368,6 +370,7 @@ class InlineQuoteEditingTest {
             assertTrue(expanded.bottom <= tailTop + 1f, "$expanded overlaps tail at $tailTop")
             assertSelection(state, TextRange(3))
             chatCapture("quote-composer-expanded-$mode")
+            card.performTouchInput { longClick() }
             toggle.performTouchInput { click() }
             mainClock.advanceTimeBy(640)
             assertEquals(initial.height, card.fetchSemanticsNode().boundsInRoot.height)
@@ -378,6 +381,8 @@ class InlineQuoteEditingTest {
             assertSelection(state, TextRange(3))
             mainClock.advanceTimeBy(420)
             chatCapture("quote-composer-caret-$mode")
+            remove.assertDoesNotExist()
+            card.performMouseInput { rightClick(center) }
             remove.performMouseInput { click(center) }
             card.assertDoesNotExist()
             field.assertIsFocused()

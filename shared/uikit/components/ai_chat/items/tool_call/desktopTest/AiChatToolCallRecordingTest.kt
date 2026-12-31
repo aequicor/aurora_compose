@@ -15,7 +15,7 @@ import ru.aequicor.uikit.theme.*
 
 class AiChatToolCallRecordingTest {
     @Test fun statusAndArrow() {
-        val call = ToolEvent("read", "Settings.kt", WorkStatus.Completed, tool = ToolKind.Read)
+        val call = ToolEvent("read", "Settings.kt", WorkStatus.Completed, kind = ToolKind.Read)
         for (palette in AuroraPalette.entries) {
             var expanded by mutableStateOf(false)
             recordMotion("tool-call", if (palette == AuroraPalette.Classic) "chat-tool" else "chat-tool-mono",

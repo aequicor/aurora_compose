@@ -86,13 +86,14 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
         val last = if (running) WorkStatus.Running else WorkStatus.Completed
         return listOf(
             WorkStep("build", t(S.ChatDemoStepOne), WorkStatus.Completed, listOf(
-                ToolEvent("compile", "Gradle", WorkStatus.Completed, "BUILD SUCCESSFUL", OutputKind.Code,
-                    "./gradlew :androidApp:assembleDebug"),
+                ToolEvent("compile", "Gradle", WorkStatus.Completed, ToolKind.Execute,
+                    content = listOf(ToolContent.Console("./gradlew :androidApp:assembleDebug", "BUILD SUCCESSFUL"))),
             )),
             WorkStep("tests", t(S.ChatDemoStepTwo), last, listOf(
-                ToolEvent("test", "Compose UI", last, "+ Android\n+ Desktop\n+ Web", OutputKind.Diff,
-                    "./gradlew :desktopApp:test"),
-                ToolEvent("inspect", t(S.ChatDemoEvent), last, t(S.ChatDemoDetails), OutputKind.Markdown,
+                ToolEvent("test", "Compose UI", last, ToolKind.Execute,
+                    content = listOf(ToolContent.Console("./gradlew :desktopApp:test"), ToolContent.Diff("+ Android\n+ Desktop\n+ Web"))),
+                ToolEvent("inspect", t(S.ChatDemoEvent), last,
+                    content = listOf(ToolContent.Markdown(t(S.ChatDemoDetails))),
                     subagentId = if (includeChild) "inspector" else null),
             )),
             WorkStep("thinking", notes.plan.title, WorkStatus.Completed, listOf(notes.plan)),
@@ -114,14 +115,11 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
         )
         return when (scenario) {
             Scenario.Conversation -> snapshot
-            Scenario.FullRun -> {
-                val data = notes.frame(0, 1f)
-                snapshot.copy(
-                    messages = listOf(user.copy(content = ChatDraft(notes.question)), data.message("notes-result")),
-                    subagents = data.agents,
-                    turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, "notes-result"),
-                )
-            }
+            Scenario.FullRun -> snapshot.copy(
+                messages = listOf(user.copy(content = ChatDraft(notes.question))),
+                subagents = emptyList(),
+                turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, "notes-result"),
+            )
             Scenario.Stream -> snapshot.copy(
                 messages = listOf(user, AgentMessage("result", status = ReplyStatus.Running, interim = "")),
                 turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, answer.id),

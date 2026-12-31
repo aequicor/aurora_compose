@@ -8,8 +8,9 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.AuroraWorkStep
 import ru.aequicor.uikit.gallery.*
+import ru.aequicor.uikit.gallery.motion.LocalPlayback
 import ru.aequicor.uikit.gallery.motion.rememberExampleValue
-import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.motion.workPreviewSize
 import ru.aequicor.uikit.pages.motion.aiChatWorkStepMotion
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
@@ -28,8 +29,8 @@ internal val page = Page(
         Box(Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 144.dp)) {
             AuroraWorkStep(
                 WorkStep("tile", S.ChatDemoStepOne.text, WorkStatus.Completed,
-                    listOf(ToolEvent("file", "Settings.kt", WorkStatus.Completed, "val port = 8080",
-                        OutputKind.Code, tool = ToolKind.Read))),
+                    listOf(ToolEvent("file", "Settings.kt", WorkStatus.Completed, ToolKind.Read,
+                        content = listOf(ToolContent.Code("val port = 8080"))))),
                 Modifier.testTag("work-step-card"),
             )
         }
@@ -77,6 +78,9 @@ internal val page = Page(
 @Composable
 private fun Example() {
     var expanded by rememberExampleValue("state", true)
+    LocalPlayback.current?.frame?.let { frame ->
+        SideEffect { expanded = frame.progress >= .5f }
+    }
     var custom by rememberExampleValue<String?>("title", null)
     var status by rememberExampleValue("status", WorkStatus.Completed)
     var summary by rememberExampleValue("summary", true)
@@ -86,8 +90,8 @@ private fun Example() {
     val output = S.ChatDemoDetails.text
     val review = S.ChatDemoReview.text
     val step = WorkStep("preview", title, status, listOf(
-        ToolEvent("layout", check, status, output),
-        ToolEvent("review", review, WorkStatus.Completed, "check()", OutputKind.Code),
+        ToolEvent("layout", check, status, content = listOf(ToolContent.Text(output))),
+        ToolEvent("review", review, WorkStatus.Completed, content = listOf(ToolContent.Code("check()"))),
     ), result)
     StatePreview(
         expanded, listOf(true to S.Expanded, false to S.Collapsed), { expanded = it },
@@ -100,15 +104,17 @@ private fun Example() {
             """var open by remember { mutableStateOf($expanded) }
 AuroraWorkStep(
     step = WorkStep("preview", ${title.kotlinLiteral()}, WorkStatus.$status, listOf(
-        ToolEvent("layout", ${check.kotlinLiteral()}, WorkStatus.$status, ${output.kotlinLiteral()}),
-        ToolEvent("review", ${review.kotlinLiteral()}, WorkStatus.Completed, "check()", OutputKind.Code),
+        ToolEvent("layout", ${check.kotlinLiteral()}, WorkStatus.$status,
+            content = listOf(ToolContent.Text(${output.kotlinLiteral()}))),
+        ToolEvent("review", ${review.kotlinLiteral()}, WorkStatus.Completed,
+            content = listOf(ToolContent.Code("check()"))),
     ), summary = ${result?.kotlinLiteral() ?: "null"}),
     expanded = open,
     onExpandedChange = { open = it },
 )"""
         },
     ) {
-        Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().smoothContentSize().heightIn(min = 182.dp)) {
+        Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().workPreviewSize().heightIn(min = 182.dp)) {
             AuroraWorkStep(step, Modifier.testTag("work-step-demo"), expanded, { expanded = it })
         }
     }

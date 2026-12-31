@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class ApiDefaultsTest {
     // Check the actual declarations, including expressions such as remember { ... }.
     // The kit declares public parameters one per line with the closing parenthesis at column zero.
-    private val declaration = Regex("""(?ms)^fun (?:<[^>]+> )?(?:Modifier\.)?(\w+)\(\n(.*?)^\)""")
+    private val declaration = Regex("""(?ms)^fun (?:<[^>]+> )?(?:(?:Modifier|LazyListScope)\.)?(\w+)\(\n(.*?)^\)""")
 
     // Widget contracts also document the value objects passed to the entry point.
     private val constructor = Regex("""(?ms)^(?:data )?class (\w+)\(\n(.*?)^\)""")

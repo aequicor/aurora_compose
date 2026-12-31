@@ -80,7 +80,7 @@ class AgentChatInteractionTest {
     @Test fun runningStepKeepsItsExplicitDisclosureThroughCompletion() = runDesktopComposeUiTest(820, 720) {
         val turn = ChatTurn(ChatAttempt("live", 7), "p", "r")
         val step = WorkStep("stage", "Step", WorkStatus.Completed, events = listOf(
-            ToolEvent("tool", "Inspect", WorkStatus.Completed, "raw output"),
+            ToolEvent("tool", "Inspect", WorkStatus.Completed, content = listOf(ToolContent.Text("raw output"))),
             ToolEvent("two", "Test", WorkStatus.Completed),
         ))
         val reply = AgentMessage("r", status = ReplyStatus.Running, steps = listOf(step))

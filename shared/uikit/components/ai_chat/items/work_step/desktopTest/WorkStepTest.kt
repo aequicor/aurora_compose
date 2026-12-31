@@ -26,7 +26,7 @@ import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class WorkStepTest {
-    private val event = ToolEvent("read", "README.md", WorkStatus.Completed, "Ready", tool = ToolKind.Read)
+    private val event = ToolEvent("read", "README.md", WorkStatus.Completed, ToolKind.Read, content = listOf(ToolContent.Text("Ready")))
     private val step = WorkStep("check", "Inputs", WorkStatus.Completed, listOf(event))
 
     @Test fun singleEventKeepsTheHeadingAndItsOutputThroughUpdates() = runDesktopComposeUiTest(320, 440) {
@@ -43,7 +43,7 @@ class WorkStepTest {
         onNodeWithText("Ready").assertIsDisplayed()
         header.performClick()
         onNodeWithTag("tool-read").assertDoesNotExist()
-        runOnIdle { item = step.copy(events = listOf(event.copy(details = "Updated")), summary = "Done") }
+        runOnIdle { item = step.copy(events = listOf(event.copy(content = listOf(ToolContent.Text("Updated")))), summary = "Done") }
         onNodeWithText("Done").assertIsDisplayed()
         header.performClick()
         onNodeWithText("Updated").assertIsDisplayed()
@@ -147,7 +147,7 @@ class WorkStepTest {
     }
 
     @Test fun nestedStreamEndsWithoutTogglingParentOrSibling() = runDesktopComposeUiTest(320, 520) {
-        val thinking = ToolEvent("plan", "Plan", WorkStatus.Running, tool = ToolKind.Reasoning)
+        val thinking = ToolEvent("plan", "Plan", WorkStatus.Running, ToolKind.Think)
         var current by mutableStateOf(thinking)
         val changes = mutableListOf<Boolean>()
         setContent {
@@ -159,7 +159,7 @@ class WorkStepTest {
         val status = onNodeWithTag("stream-status", useUnmergedTree = true)
         val start = status.fetchSemanticsNode().boundsInRoot
         onNodeWithTag("tool-read").performClick()
-        runOnIdle { current = thinking.copy(details = "Check inputs") }
+        runOnIdle { current = thinking.copy(content = listOf(ToolContent.Text("Check inputs"))) }
         assertEquals(start, status.fetchSemanticsNode().boundsInRoot)
         runOnIdle { current = current.copy(status = WorkStatus.Completed) }
         status.assertDoesNotExist()

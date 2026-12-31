@@ -3,6 +3,11 @@
 package ru.aequicor.chat
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.text.TextRange
 import kotlinx.coroutines.awaitCancellation
@@ -16,8 +21,102 @@ import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraMotion
 import ru.aequicor.uikit.tokens.AuroraSpacing
+import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class PromptComposerTest {
+    @Test fun formattingFollowsSelectionWithoutChangingTheDraftOnDismiss() = runDesktopComposeUiTest(480, 480) {
+        val state = AgentChatState(ChatSnapshot("format", draft = ChatDraft("one two\nthree")))
+        setContent {
+            AuroraTheme(ThemeMode.AuroraLight) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    AuroraPromptComposer(state, {})
+                }
+            }
+        }
+        val field = onNodeWithTag("chat-input")
+        val trigger = onNodeWithTag("chat-format")
+        val menu = onNodeWithTag("chat-action-menu")
+        field.performClick()
+        trigger.assertDoesNotExist()
+        field.performTextInputSelection(TextRange(4, 7))
+        trigger.assertIsDisplayed().performMouseInput { click() }
+        menu.assertIsDisplayed()
+        onNodeWithText(S.ChatBold.ru).performClick()
+        field.assertIsFocused()
+        assertEquals("one **two**\nthree", state.draft.text)
+        assertEquals(TextRange(6, 9), state.draft.selection)
+        field.performTextInputSelection(TextRange(17, 12))
+        val before = state.draft
+        field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.F10) } }
+        menu.assertIsDisplayed().performKeyInput { pressKey(Key.Escape) }
+        menu.assertDoesNotExist()
+        field.assertIsFocused()
+        assertEquals(before, state.draft)
+        field.performTextInputSelection(TextRange(12))
+        trigger.assertDoesNotExist()
+    }
+
+    @Test fun bottomAlignedControlsAndNoActivityLine() = runDesktopComposeUiTest(320, 400) {
+        val state = AgentChatState("prompt")
+        val access = ChatFileAccess(pick = { emptyList() })
+        setContent {
+            AuroraTheme(ThemeMode.AuroraLight) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    AuroraPromptComposer(state, {}, services = ChatServices(files = access))
+                }
+            }
+        }
+        fun measure(action: String): Float {
+            mainClock.advanceTimeBy(700)
+            val bounds = onNodeWithTag("prompt-field").fetchSemanticsNode().boundsInRoot
+            for (tag in listOf("chat-attach", action)) {
+                val button = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertEquals(bounds.bottom, button.bottom)
+                assertEquals(32f, button.height)
+            }
+            val island = onNodeWithTag("chat-composer").fetchSemanticsNode().boundsInRoot
+            assertEquals(400f, island.bottom)
+            assertEquals(island.bottom - 9f, bounds.bottom)
+            return island.height
+        }
+        assertEquals(50f, measure("chat-send"))
+        val input = onNodeWithTag("chat-input")
+        input.performClick().performTextInput("Aurora ".repeat(12))
+        val wrapped = measure("chat-send")
+        assertTrue(wrapped > 50f)
+        input.performTextReplacement("line\n".repeat(30))
+        assertEquals(278f, measure("chat-send"))
+        input.performTextReplacement("line\n".repeat(50))
+        assertEquals(278f, measure("chat-send"))
+        onNodeWithTag("chat-send").performClick()
+        assertEquals(50f, measure("chat-stop"))
+        runOnIdle { state.delivery(requireNotNull(state.snapshot.turn).attempt) }
+        assertEquals(50f, measure("chat-stop"))
+        onNodeWithText(S.ChatWorking.ru).assertDoesNotExist()
+        onNodeWithTag("chat-stop").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+        onNodeWithTag("chat-stop").performClick().assertIsNotEnabled()
+        assertEquals(50f, measure("chat-stop"))
+        runOnIdle { state.stopFailed(requireNotNull(state.snapshot.turn).attempt, "Retry stop") }
+        onNodeWithText("Retry stop").assertIsDisplayed()
+        onNodeWithTag("chat-stop").assertIsEnabled()
+    }
+
+    @Test fun capabilitiesHideBothPickerAndFilesWithoutLosingDraft() = runDesktopComposeUiTest(360, 480) {
+        val state = AgentChatState("caps")
+        state.attach(ChatFile("log", "log.txt", "text/plain", progress = .4f))
+        val services = ChatServices(files = ChatFileAccess(pick = { emptyList() }, paste = { emptyList() }))
+        setContent { AuroraTheme(ThemeMode.AuroraDark) { AuroraPromptComposer(state, {}, services = services) } }
+        onNodeWithTag("draft-file-log").assertIsDisplayed()
+        onNodeWithTag("chat-attach").assertIsDisplayed()
+        onNodeWithTag("chat-send").assertIsNotEnabled()
+        runOnIdle { state.capabilities(ChatCapabilities(attachments = false)) }
+        onNodeWithTag("chat-attach").assertDoesNotExist()
+        onNodeWithTag("draft-file-log").assertDoesNotExist()
+        runOnIdle { state.capabilities(ChatCapabilities()) }
+        onNodeWithTag("draft-file-log").assertIsDisplayed()
+        assertEquals("log", state.draft.files.single().id)
+    }
+
     @Test fun sendAndStopAreSingleActionsWithoutAFeed() = runDesktopComposeUiTest(320, 380) {
         val state = AgentChatState("solo")
         val actions = mutableListOf<ChatAction>()
@@ -88,6 +187,8 @@ class PromptComposerTest {
         onNodeWithTag("file-confirm").performClick()
         onNodeWithTag("chat-send").assertIsEnabled()
         assertEquals("out.log", state.draft.files.single().name)
+        onNodeWithTag("remove-log").assertDoesNotExist()
+        onNodeWithTag("draft-file-log").performClick()
         onNodeWithTag("remove-log").performClick()
         onNodeWithTag("chat-send").assertIsNotEnabled()
         assertTrue(state.draft.files.isEmpty())

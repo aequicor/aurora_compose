@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraDepth
+import ru.aequicor.uikit.components.ai_chat.promptBackdropBlur
 
 /**
  * Keep the shadows outside the visible face. On a translucent panel differences between
@@ -25,6 +26,7 @@ internal fun Modifier.chatIsland(
     face: Color = Aurora.colors.chatComposer,
     rim: Color = Color.Unspecified,
     raised: Boolean = false,
+    glass: Boolean = false,
 ): Modifier {
     val dark = Aurora.colors.isDark
     val ambient = Shadow(
@@ -39,7 +41,9 @@ internal fun Modifier.chatIsland(
         offset = DpOffset(0.dp, 1.dp),
     )
     val surface = dropShadow(shape, ambient).dropShadow(shape, contact)
-        .clip(shape).background(face.copy(alpha = 1f))
+        .clip(shape)
+        .then(if (glass) Modifier.promptBackdropBlur() else Modifier)
+        .background(face.copy(alpha = if (glass) .72f else 1f))
         // Hit-test the full face, including the gutters between buttons. Never activate a
         // partially hidden message underneath a floating control.
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }

@@ -52,7 +52,7 @@ internal fun AttachmentControl(ui: ChatUi, modifier: Modifier = Modifier) {
     if (actions.size > 1 && !ui.importing) ChatMenu(TranscriptIcons.Attach, S.ChatAttachment.text, actions, modifier)
     else if (actions.isNotEmpty()) {
         ChatIcon(TranscriptIcons.Attach, S.ChatAttachment.text, modifier, enabled = !ui.importing,
-            selected = true, onClick = actions[0].choose)
+            iconSize = 22.dp, onClick = actions[0].choose)
     }
 }
 
@@ -157,6 +157,18 @@ internal fun AttachmentDialogs(ui: ChatUi) {
             width = if (current.image || image != null || !reviewing) 740.dp else 470.dp,
             actions = {
                 if (reviewing) {
+                    if (next == null) {
+                        ChatButton(S.ChatRemoveFile.text, Modifier.testTag("remove-${file.id}")) {
+                            ui.state.removeFile(file.id)
+                            close()
+                        }
+                        if (file.error != null && file.retryAllowed) {
+                            ChatButton(S.ChatRetry.text, Modifier.testTag("retry-file-${file.id}")) {
+                                close()
+                                ui.emit(ChatAction.RetryAttachment(ui.state.chatId, file))
+                            }
+                        }
+                    }
                     ChatButton(S.ChatCancel.text, onClick = close)
                     ChatButton(if (next == null) S.Save.text else S.ChatAdd.text,
                         Modifier.testTag("file-confirm"),

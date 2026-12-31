@@ -1,6 +1,8 @@
 package ru.aequicor.uikit.motion
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.LinearEasing
@@ -12,11 +14,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.util.lerp
@@ -55,7 +59,9 @@ internal fun chatDisclosure(
     expanded: Boolean, interactions: MutableInteractionSource, finishing: Boolean = false,
 ): ChatDisclosureMotion {
     if (LocalMotionFrame.current?.scenario == "chat-tool") return ChatDisclosureMotion.Open
-    LocalMotionFrame.current?.takeIf { it.scenario == "chat-history" }?.let {
+    LocalMotionFrame.current?.takeIf {
+        it.scenario == "chat-history" || (it.scenario == "cascade" && "arrow" in it.properties)
+    }?.let {
         val progress = it.properties["reveal"] ?: it.progress
         val arrow = it.properties["arrow"] ?: progress
         return ChatDisclosureMotion.fixed(progress, it.properties["scale"] ?: 1f,
@@ -226,25 +232,45 @@ internal fun workAccess(
     return revealMessageControl(admitted || pinned, pinned, "work header")
 }
 
-/** Heartbeat introduces a new streaming response with one downwards sweep.
- * The content is measured once, and newly received chunks never restart the sweep. */
+/** Resize inside the painted surface. A critically damped spring can follow new
+ * measurements mid-flight without restarting a fixed-duration entrance. */
 @Composable
-internal fun Modifier.replyArrival(enter: Boolean): Modifier {
+internal fun Modifier.replyGrowth(active: Boolean): Modifier {
+    val duration = Aurora.motion.fast.toMillisInt()
+    if (!active || duration == 0 || LocalMotionFrame.current != null) return this
+    val rate = 6000f / duration
+    return animateContentSize(spring(dampingRatio = 1f, stiffness = rate * rate))
+}
+
+/** One sweep per reply, outside the lazy slots. A change from a single bubble
+ * to multiple rows during the sweep must not dispose its clock or restart it. */
+@Composable
+internal fun Modifier.replyArrival(id: String?, list: LazyListState, firstRow: Int): Modifier {
     val duration = Aurora.motion.normal.toMillisInt() * 4
-    val fraction = remember { Animatable(if (enter && duration > 0) 0f else 1f) }
-    LaunchedEffect(enter, duration) {
-        if (enter && fraction.value < 1f) fraction.animateTo(1f, tween(duration, easing = LinearEasing))
-        else fraction.snapTo(1f)
+    if (id == null || duration == 0) return this
+    val fraction = remember(id) { Animatable(0f) }
+    LaunchedEffect(fraction, duration) {
+        fraction.animateTo(1f, tween(duration, easing = LinearEasing))
     }
-    if (!enter || fraction.value >= 1f) return this
+    val done by remember(fraction) { derivedStateOf { fraction.value >= 1f } }
+    if (done) return this
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val band = size.height * .25f
-        val front = (size.height + band) * fraction.value
-        if (band > 0f) drawRect(
-            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = front - band, endY = front),
-            blendMode = BlendMode.DstIn,
-        )
+        // Offsets are relative to the bottom padding in the reversed list.
+        val layout = list.layoutInfo
+        val visible = layout.visibleItemsInfo
+        val first = visible.lastOrNull { it.index <= firstRow } ?: return@drawWithContent
+        val last = visible.first()
+        val top = (layout.viewportEndOffset - first.offset - first.size).coerceAtLeast(0).toFloat()
+        val bottom = minOf(size.height, (layout.viewportEndOffset - last.offset).toFloat())
+        val band = (bottom - top) * .25f
+        val front = top + (bottom - top + band) * fraction.value
+        if (band > 0f) clipRect(top = top, bottom = bottom) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = front - band, endY = front),
+                blendMode = BlendMode.DstIn,
+            )
+        }
     }
 }
 

@@ -89,7 +89,7 @@ class GalleryLanguageMatrixTest {
                             val key = "stream-$width-$palette-$mode-$index-${locale.code}"
                             selector.assertTextEquals(states[index].resolve(locale))
                             assertEquals(origin, selector.fetchSemanticsNode().boundsInRoot, key)
-                            if (index == 0) onNodeWithTag("stream-status").assertIsDisplayed()
+                            if (index == 0) onNodeWithTag("stream-status", useUnmergedTree = true).assertIsDisplayed()
                             val count = inspect(key)
                             log.appendText("$key\t$count\n")
                             if (locale == GalleryLanguage.Russian) capture(key)

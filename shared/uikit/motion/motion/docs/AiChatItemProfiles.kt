@@ -39,9 +39,9 @@ internal val aiChatMessageActionItemMotion = MotionProfile(
 )
 
 internal val aiChatThinkingMotion = MotionProfile(
-    title = S.ExpandCollapse,
+    title = S.ThinkingTitle,
     description = S.ThinkingBehavior,
-    scenarios = listOf("cascade"),
+    scenarios = listOf("cascade", ru.aequicor.uikit.motion.ThinkingCompletionScenario),
     usage = "AuroraThinking(text, expanded = expanded, onExpandedChange = { expanded = it })",
 )
 
@@ -56,7 +56,7 @@ internal val aiChatToolOutputMotion = MotionProfile(
     title = S.StreamingTextMotion,
     description = S.AiToolOutputStates,
     scenarios = listOf("streaming-text"),
-    usage = "AuroraToolOutput(event.copy(status = WorkStatus.Running, kind = OutputKind.Markdown))",
+    usage = "AuroraToolOutput(event.copy(status = WorkStatus.Running, content = listOf(ToolContent.Markdown(text))))",
 )
 
 internal val aiChatWorkStepMotion = MotionProfile(

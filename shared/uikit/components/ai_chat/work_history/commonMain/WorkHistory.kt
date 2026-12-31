@@ -65,6 +65,8 @@ internal fun WorkHeader(
     message: AgentMessage, expanded: Boolean, title: String, toggle: () -> Unit,
     controls: MutableInteractionSource, reveal: MessageReveal, animation: ChatDisclosureMotion,
     selection: SelectionState, region: MessageRegion, modifier: Modifier,
+    // Floating transcript headings use the same glyph advances as preferredWorkWidth.
+    titleStyle: TextStyle = Aurora.typography.bodySmall.copy(platformStyle = null),
 ) {
     val colors = Aurora.colors
     val label = if (expanded) S.Expanded.text else S.Collapsed.text
@@ -90,7 +92,7 @@ internal fun WorkHeader(
                 scaleY = animation.scale
                 rotationZ = animation.arrowAngle
             }, tint = colors.chatTool)
-        val style = Aurora.typography.bodySmall.copy(color = colors.chatTool, platformStyle = null)
+        val style = titleStyle.copy(color = colors.chatTool)
         if (reveal.interactive && !getPlatform().usesTouchLayout) {
             SelectionContainer(state = selection) {
                 BasicText(title, Modifier.onGloballyPositioned { region.textCoordinates = it },
@@ -127,28 +129,32 @@ internal fun preferredWorkWidth(message: AgentMessage, title: String, expanded: 
 }
 
 @Composable
-internal fun WorkHistory(message: AgentMessage, ui: ChatUi, disclosure: WorkDisclosure, collapse: ChatOption?) {
+internal fun WorkHistory(
+    message: AgentMessage, ui: ChatUi, disclosure: WorkDisclosure, collapse: ChatOption?,
+    verticalInset: Dp = Aurora.spacing.small,
+) {
+    val live = LocalLiveToolOutput.current
     val touch = getPlatform().usesTouchLayout
     val space = Aurora.spacing
     val area = rememberMessageRegion(MessageTarget(MessagePart.History))
     Column(Modifier.fillMaxWidth().testTag("work-${message.id}")
         .messageRegion(area, workTitle(message.steps.size), fold = collapse)
-        .padding(vertical = space.small, horizontal = space.medium)) {
+        .padding(vertical = verticalInset, horizontal = space.medium)) {
+        if (!message.interim.isNullOrBlank()) {
+            ActivityStream(message, ui, Modifier.padding(bottom = space.small))
+        }
         message.steps.forEachIndexed { index, step ->
             key(step.id) {
                 val choice = disclosure.steps[step.id]
                 WorkStepContent(
                     step = step, expanded = choice ?: (step.status == WorkStatus.Running),
                     onExpandedChange = { disclosure.steps[step.id] = it }, manual = choice != null,
-                    eventExpanded = { disclosure.events[step.id to it] == true },
+                    eventExpanded = { disclosure.expanded(step.id, it, live) },
                     onEventChange = { id, open -> disclosure.events[step.id to id] = open },
                     ui = ui, before = index > 0, after = index < message.steps.lastIndex,
                     standalone = step.standalone(touch), running = message.status == ReplyStatus.Running,
                 )
             }
-        }
-        if (!message.interim.isNullOrBlank()) {
-            ActivityStream(message, ui, Modifier.padding(start = 18.dp, top = space.small, end = space.small))
         }
     }
 }

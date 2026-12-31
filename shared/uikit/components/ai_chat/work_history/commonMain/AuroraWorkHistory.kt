@@ -17,6 +17,7 @@ import ru.aequicor.uikit.motion.MessageReveal
 import ru.aequicor.uikit.motion.chatDisclosure
 import ru.aequicor.uikit.motion.rememberDisclosureTarget
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.LocalWorkTextStyle
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 /**
@@ -37,6 +38,43 @@ fun AuroraWorkHistory(
     val message = remember(steps, running) {
         AgentMessage("history", steps = steps, status = if (running) ReplyStatus.Running else ReplyStatus.Completed)
     }
+    HistoryPanel(message, modifier, title, expanded, onExpandedChange, services, onAction)
+}
+
+/** Keep the answer outside the disclosure, including for a reply with no work items. */
+@Composable
+fun AuroraWorkHistoryWithAnswer(
+    message: AgentMessage,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    services: ChatServices = ChatServices(),
+    onAction: (ChatAction) -> Unit = {},
+) {
+    key(message.id) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {
+            if (message.steps.isNotEmpty()) {
+                HistoryPanel(message, Modifier, title, expanded, onExpandedChange, services, onAction)
+            } else if (!message.interim.isNullOrBlank()) {
+                AuroraStreamingText(message.interim, message.status == ReplyStatus.Running,
+                    onLink = { onAction(ChatAction.OpenLink(it)) })
+            }
+            if (message.text.isNotBlank()) {
+                AuroraStreamingText(message.text, message.status == ReplyStatus.Running,
+                    presentation = StreamingTextPresentation.Response, onLink = { onAction(ChatAction.OpenLink(it)) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPanel(
+    message: AgentMessage, modifier: Modifier, title: String?, expanded: Boolean?,
+    onExpandedChange: ((Boolean) -> Unit)?, services: ChatServices, onAction: (ChatAction) -> Unit,
+) {
+    val steps = message.steps
+    val running = message.status == ReplyStatus.Running
     val state = remember { AgentChatState("history") }
     val ui = rememberStandaloneChatUi(state, onAction, services)
     val disclosure = remember { WorkDisclosure(initiallyRunning = false) }
@@ -61,6 +99,7 @@ fun AuroraWorkHistory(
             WorkHeader(
                 message, open, heading, toggle, controls, MessageReveal.Visible, transition,
                 rememberSelectionState(), rememberMessageRegion(MessageTarget(MessagePart.History)), anchor.modifier,
+                titleStyle = Aurora.typography.bodySmall.copy(platformStyle = LocalWorkTextStyle.current),
             )
             if (open || visible) {
                 ChatHistoryReveal(transition) {

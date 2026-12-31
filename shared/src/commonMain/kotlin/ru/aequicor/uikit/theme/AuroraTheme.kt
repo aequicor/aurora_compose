@@ -44,6 +44,7 @@ val LocalAuroraPalette = staticCompositionLocalOf { AuroraPalette.Classic }
 val LocalAuroraTypography = staticCompositionLocalOf {
     AuroraTypography.heartbeat(FontFamily.SansSerif, getPlatform().usesTouchLayout)
 }
+internal val LocalWorkTextStyle = staticCompositionLocalOf<PlatformTextStyle?> { null }
 val LocalAuroraSpacing = staticCompositionLocalOf { AuroraSpacing() }
 val LocalAuroraShapes = staticCompositionLocalOf { AuroraShapes() }
 val LocalAuroraFocus = staticCompositionLocalOf { AuroraFocus() }
@@ -118,6 +119,7 @@ fun AuroraTheme(
         LocalTextSelectionColors provides TextSelectionColors(colors.info, colors.info.copy(alpha = .25f)),
         LocalAuroraColors provides colors,
         LocalAuroraTypography provides typography,
+        LocalWorkTextStyle provides fonts.workRasterization,
         LocalAuroraSpacing provides spacing,
         LocalAuroraShapes provides shapes,
         LocalAuroraMotion provides motion,
@@ -135,6 +137,7 @@ internal data class PlatformFonts(
     val fields: FontFamily,
     val mono: FontFamily,
     val rasterization: PlatformTextStyle?,
+    val workRasterization: PlatformTextStyle? = rasterization,
     val fieldTextSpacing: TextUnit = 0.sp,
     val fieldLabelSpacing: TextUnit = 0.sp,
 )

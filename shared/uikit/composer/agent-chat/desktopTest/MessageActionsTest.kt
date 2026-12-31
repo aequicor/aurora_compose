@@ -22,8 +22,10 @@ import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class MessageActionsTest {
     private val task = WorkStep("tests", "Тесты", WorkStatus.Completed, listOf(
-        ToolEvent("unit", "Проверка модулей", WorkStatus.Completed, "отчёт **готов**", OutputKind.Markdown),
-        ToolEvent("verify", "Проверка клиента", WorkStatus.Completed, "+ Web\n- Старое", OutputKind.Diff),
+        ToolEvent("unit", "Проверка модулей", WorkStatus.Completed,
+            content = listOf(ToolContent.Markdown("отчёт **готов**"))),
+        ToolEvent("verify", "Проверка клиента", WorkStatus.Completed,
+            content = listOf(ToolContent.Diff("+ Web\n- Старое"))),
     ))
     private val answer = AgentMessage("bot","Ответ **готов**.", "12:34", steps = listOf(task))
     private val user = UserMessage("author", ChatDraft("Проверь проект"), "12:33")

@@ -48,21 +48,24 @@ internal fun ChatIcon(
     iconSize: Dp = 17.dp, size: Dp = 32.dp, sendFace: Boolean = false, onClick: () -> Unit,
 ) {
     val palette = Aurora.colors
-    val shape = if (primary || icon === TranscriptIcons.Attach && getPlatform().usesTouchLayout) Aurora.shapes.pill else Aurora.shapes.small
+    val attach = icon === TranscriptIcons.Attach
+    val shape = if (primary) Aurora.shapes.pill else Aurora.shapes.small
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val zoom = Press.Compact.scale(pressed)
     val touch = getPlatform().usesTouchLayout
     val surface = when {
-        sendFace && !touch -> if (icon == ChatIcons.Stop) palette.primary else palette.chatSend
+        attach -> palette.chatAttach
+        sendFace && !enabled -> Color.Transparent
+        sendFace -> if (icon == ChatIcons.Stop) palette.primary else palette.chatSend
         primary && enabled -> palette.primary
         primary -> palette.surfaceInset
         selected -> palette.primaryContainer
         else -> Color.Transparent
     }
     val ink = when {
-        sendFace && !touch -> palette.onPrimary
         !enabled -> palette.textTertiary.copy(alpha = .62f)
+        attach -> palette.chatAttachInk
         primary -> palette.onPrimary
         selected -> palette.onPrimaryContainer
         else -> palette.textSecondary
@@ -76,7 +79,7 @@ internal fun ChatIcon(
                 .hoverEffect(shape, interaction, surface, hover)
                 .auroraClickable(shape, interaction, enabled = enabled, onPrimary = primary, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, label, Modifier.size(iconSize), tint = ink) }
+        ) { Icon(icon, label, Modifier.size(if (attach) 16.dp else iconSize), tint = ink) }
     }
 }
 
@@ -126,6 +129,7 @@ internal typealias ChatOption = MessageAction
 internal class ChatPopupPosition(
     private val cursor: IntOffset? = null,
     private val gap: Int = 4,
+    private val alignEnd: Boolean = false,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -133,7 +137,9 @@ internal class ChatPopupPosition(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = cursor?.let { anchorBounds.left + it.x } ?: anchorBounds.left
+        val x = cursor?.let { anchorBounds.left + it.x }
+            ?: if (alignEnd && layoutDirection == LayoutDirection.Ltr) anchorBounds.right - popupContentSize.width
+            else anchorBounds.left
         val top = cursor?.let { anchorBounds.top + it.y } ?: anchorBounds.top
         val below = anchorBounds.bottom + gap
         val above = top - popupContentSize.height - gap

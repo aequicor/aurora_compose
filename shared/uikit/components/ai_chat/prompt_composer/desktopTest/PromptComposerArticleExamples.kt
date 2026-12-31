@@ -59,3 +59,19 @@ fun FilePromptExample() {
         if (event is ChatAction.Send) state.receive(event.turn.attempt, 1, AgentMessage(event.turn.replyId))
     }, Modifier.width(320.dp), ChatServices(files = access))
 }
+
+@Composable
+fun QuotedPromptExample() {
+    val state = remember {
+        AgentChatState("review").also {
+            it.addQuote(MessageReference("report", "Сборка готова", "Alex"))
+            val draft = it.draft
+            it.editDraft(draft.replace(draft.selection, "\nПроверь **тесты**.\nСверь `README`."))
+        }
+    }
+    AuroraPromptComposer(state, { action ->
+        if (action is ChatAction.Send) {
+            state.receive(action.turn.attempt, 1, AgentMessage(action.turn.replyId))
+        }
+    })
+}

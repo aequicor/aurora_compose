@@ -7,18 +7,22 @@ import kotlinx.coroutines.CompletableDeferred
 
 internal actual suspend fun writeMessageClip(clipboard: Clipboard, value: MessageClip) {
     val result = CompletableDeferred<Boolean>()
-    copyFormats(value.plain, value.markdown, value.html) { result.complete(it) }
+    val done: (Boolean) -> Unit = { result.complete(it) }
+    when (value) {
+        is MessageClip.Source -> copyFormats(value.text, null, null, done)
+        is MessageClip.Formatted -> copyFormats(value.plain, value.markdown, value.html, done)
+    }
     check(result.await())
 }
 
-private fun copyFormats(plain: String, markdown: String, html: String, done: (Boolean) -> Unit): Unit = js("""
+private fun copyFormats(plain: String, markdown: String?, html: String?, done: (Boolean) -> Unit): Unit = js("""
     (function () {
         const api = navigator.clipboard;
         const textOnly = function () {
             if (!api || !api.writeText) return done(false);
             api.writeText(plain).then(function () { done(true); }, function () { done(false); });
         };
-        if (!api || !api.write || typeof ClipboardItem === "undefined") return textOnly();
+        if (html == null || !api || !api.write || typeof ClipboardItem === "undefined") return textOnly();
         try {
             const formats = {
                 "text/plain": new Blob([plain], {type:"text/plain"}),

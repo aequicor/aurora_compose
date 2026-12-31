@@ -21,8 +21,9 @@ internal fun WorkHistoryRevealExample() {
 @Composable
 internal fun WorkHistorySummaryExample() {
     val check = ToolEvent("check", AuroraStrings.ChatDemoEvent.text, WorkStatus.Completed,
-        details = AuroraStrings.ChatDemoDetails.text)
+        content = listOf(ToolContent.Text(AuroraStrings.ChatDemoDetails.text)))
     val step = WorkStep("tests", AuroraStrings.ChatDemoStepTwo.text, WorkStatus.Completed,
-        events = listOf(check), summary = AuroraStrings.ChatDemoReady.text)
+        events = listOf(check, ToolEvent("review", AuroraStrings.ChatDemoReview.text, WorkStatus.Completed)),
+        summary = AuroraStrings.ChatDemoReady.text)
     AuroraWorkHistory(steps = listOf(step), expanded = true)
 }

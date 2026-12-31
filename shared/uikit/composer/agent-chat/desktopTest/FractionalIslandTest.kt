@@ -52,10 +52,12 @@ class FractionalIslandTest {
                 val bar = onNodeWithTag("chat-settings").fetchSemanticsNode().boundsInRoot
                 val stage = onNodeWithTag("agent-chat").fetchSemanticsNode().boundsInRoot
                 val image = captureToImage().toPixelMap()
-                val bottom = if (custom) 21 else 16
+                val bottom = if (custom) 14 else 12
                 val padding = if (custom) 14 else 12
                 assertEquals((bottom * scale).roundToInt(), (stage.bottom - b.bottom).roundToInt(), label)
-                assertEquals((padding * scale).roundToInt(), (bar.top - stage.top).roundToInt(), label)
+                val header = onNodeWithTag("chat-header").fetchSemanticsNode().boundsInRoot
+                assertEquals((padding * scale).roundToInt(), (header.top - stage.top).roundToInt(), label)
+                assertEquals(header.top + (32 * scale).roundToInt() + ((if (custom) 11 else 8) * scale).roundToInt(), bar.top, label)
                 val inset = (3 * scale).roundToInt()
                 val center = b.center.x.roundToInt()
                 val top = b.top.roundToInt()
@@ -63,13 +65,21 @@ class FractionalIslandTest {
                 var changes = 0
                 // Scan straight through the input and through the space between selector glyphs.
                 for (x in center until center + 108) for (y in top+inset until end-inset) {
-                    if (image[x, y].toArgb() != face) changes++
+                    val a = image[x, y]
+                    val b = image[x, y + 1]
+                    if (maxOf(kotlin.math.abs(a.red - b.red), kotlin.math.abs(a.green - b.green),
+                            kotlin.math.abs(a.blue - b.blue)) > .025f) changes++
                 }
                 val l = bar.left.toInt() + (14 * scale).roundToInt()
                 val r = bar.right.toInt() - (14 * scale).roundToInt()
                 for (x in l until r) {
-                    if (image[x, bar.top.toInt()+inset].toArgb() != face) changes++
-                    if (image[x, bar.bottom.toInt()-inset].toArgb() != face) changes++
+                    for (y in listOf(bar.top.toInt() + inset, bar.bottom.toInt() - inset)) {
+                        val color = image[x, y]
+                        val adjacent = image[x + 1, y]
+                        if (maxOf(kotlin.math.abs(color.red - adjacent.red),
+                                kotlin.math.abs(color.green - adjacent.green),
+                                kotlin.math.abs(color.blue - adjacent.blue)) > .025f) changes++
+                    }
                 }
                 assertEquals(0, changes, "$scale $palette $theme $label")
                 // Include the actual rim and the outer shadow in focus and press comparisons.

@@ -19,6 +19,8 @@ data class MessageTarget(
     val fileId: String? = null,
     val range: TextRange? = null,
     val blockStart: Int? = null,
+    val blockIndex: Int = 0,
+    val offset: Int = 0,
 )
 
 data class MessageReference(

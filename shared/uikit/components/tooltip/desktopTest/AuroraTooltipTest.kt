@@ -60,9 +60,13 @@ class AuroraTooltipTest {
         hint.assertDoesNotExist()
         anchor.performMouseInput { moveTo(center) }
         hint.assertIsDisplayed()
+        save("above-hover")
         anchor.performMouseInput { moveTo(Offset(center.x, -12f)) }
+        hint.assertDoesNotExist()
+        save("above-exit")
+        anchor.performMouseInput { moveTo(center) }
         hint.assertIsDisplayed()
-        anchor.performMouseInput { moveTo(center); press() }
+        anchor.performMouseInput { press() }
         assertEquals(0, clicks)
         anchor.performMouseInput { release(); moveTo(Offset(-40f, center.y)) }
         assertEquals(1, clicks)
@@ -102,10 +106,14 @@ class AuroraTooltipTest {
         val bounds = anchor.fetchSemanticsNode().boundsInWindow
         val label = hint.fetchSemanticsNode().boundsInWindow
         assertTrue(label.top >= bounds.bottom && label.right < 320)
-        for (y in 0..20 step 2) {
-            anchor.performMouseInput { moveTo(Offset(center.x, height + y.toFloat())) }
-            hint.assertIsDisplayed()
-        }
+        save("below-hover")
+        anchor.performMouseInput { moveTo(Offset(center.x, height + 1f)) }
+        hint.assertDoesNotExist()
+        save("below-exit")
+        anchor.performMouseInput { moveTo(center) }
+        hint.assertIsDisplayed()
+        anchor.performMouseInput { moveTo(label.center - bounds.topLeft) }
+        hint.assertDoesNotExist()
         anchor.performMouseInput { moveTo(center) }
         onNodeWithText("A").performMouseInput { moveTo(center) }
         hint.assertDoesNotExist()

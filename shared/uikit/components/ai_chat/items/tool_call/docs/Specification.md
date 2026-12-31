@@ -1,6 +1,6 @@
 # Вызов инструмента
 
-`AuroraToolCall` показывает отдельную операцию в истории агента. Строка сообщает статус и запрашивает раскрытие. Родитель решает, какой результат показать. Если нужно сразу вывести код, текст или файлы под заголовком, используйте [AuroraToolResult](../../../tool_result/docs/Specification.md).
+`AuroraToolCall` показывает отдельную операцию в истории агента. Строка сообщает статус и запрашивает раскрытие. Родитель решает, какой результат показать. Чтобы вывести код, текст или файлы под заголовком в общей ленте, используйте [LazyListScope.auroraToolResult](../../../tool_result/docs/Specification.md).
 
 ```kotlin
 import androidx.compose.runtime.*
@@ -29,19 +29,39 @@ fun StandaloneCallRow() {
 ```kotlin
 @Composable
 fun CallWithCustomResult() {
-    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Completed,
-        details = "Загружено 5 заметок", tool = ToolKind.Read)
+    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Completed, kind = ToolKind.Read)
     var open by remember { mutableStateOf(false) }
     Column {
         AuroraToolCall(event, open, onExpandedChange = { open = it })
-        if (open) BasicText(event.details)
+        if (open) BasicText("Загружено 5 заметок")
     }
 }
 ```
 
-Нажмите название. Под ним появится вывод, который добавляет условие в примере. Уберите строку `if (open) BasicText(event.details)`. Стрелка продолжит работать. При пустом обработчике `{}` она сохранит направление, потому что [AuroraToolCall](../commonMain/AuroraToolCall.kt) передаёт `!expanded` до обновления состояния владельцем. Поля `details`, `kind`, `files` и `command` сами по себе не создают панель.
+Нажмите название. Пример покажет подпись о загруженных заметках. Уберите условие `if (open)` вместе с подписью. Стрелка по-прежнему повернётся при нажатии. Если заменить обработчик на `{}`, стрелка останется на месте. [AuroraToolCall](../commonMain/AuroraToolCall.kt) запрашивает `!expanded`, а владелец хранит новое значение и показывает содержимое `event.content`.
 
-Тип операции задаёт [ToolKind.callAppearance](../commonMain/AuroraToolCall.kt). `Call` показывает общий вызов. `File`, `Read`, `Edit`, `Delete` и `Move` обозначают файл и операции с ним. `Search` и `Command` обозначают поиск и команду. `Reasoning` использует отдельный значок и заголовок без обычного префикса. Для самого текста размышлений есть [AuroraThinking](../../thinking/docs/Specification.md).
+[ToolKind.callAppearance](../commonMain/AuroraToolCall.kt) выбирает иконку из [AuroraIcons](../../../../../icons/icons/docs/IconsDemo.kt) и подпись по `event.kind`. В свойствах примера выберите `kind` → `delete`. Заголовок «Удаление · cache.tmp» уже содержит действие. Замените `title` на `cache.tmp` и убедитесь, что при достаточной ширине компонент сам добавляет «Удаление» ровно один раз.
+
+| Тип операции | Иконка Aurora | Пример заголовка |
+| --- | --- | --- |
+| `Read` | `FileText` | `NotesList.tsx` |
+| `Edit` | `FilePenLine` | `Settings.kt` |
+| `Delete` | `Trash2` | Удаление · `cache.tmp` |
+| `Move` | `FolderInput` | `old.kt → new.kt` |
+| `Search` | `SearchOutline` | `ToolContent` |
+| `Execute` | `Terminal` | `gradle check` |
+| `Think` | `Brain` | Размышления |
+| `Fetch` | `Globe` | Загрузка документации |
+| `SwitchMode` | `ArrowLeftRight` | Переход к планированию |
+| `Other` | `Wrench` | Проверка окружения |
+
+[ToolEvent.heading](../commonMain/AuroraToolCall.kt) сохраняет заданное название, включая путь к файлу. Для файлового действия с пустым или общим названием строка берёт имя файла из пути в `Diff`, `File` или `Image`. Из списка файлов нельзя определить направление перемещения, поэтому при переименовании передайте оба имени в заголовке.
+
+Если название уже содержит операцию, строка показывает её один раз. Например, «Удаление · cache.tmp» остаётся без дополнительной подписи слева. При смене языка [правила разбора заголовка](../commonMain/ToolHeading.kt) распознают и прежнюю локализованную подпись, и тип ACP. Название файла `delete-cache.kt` остаётся целым. [ToolHeadingTest](../commonTest/ToolHeadingTest.kt) проверяет разделители и пути, а [titlesAlreadyNamingAnOperationNeverGainASecondLabel](../desktopTest/ToolCallTest.kt) проверяет результат на всех языках.
+
+У `Execute` в заголовок попадает первая непустая строка команды из `Console`. Если команды нет, виден переданный заголовок. [titlesUseExplicitFileNamesAndTheFirstNonblankCommandLine](../desktopTest/ToolCallTest.kt) проверяет на Desktop оба варианта, имена файлов и отсутствие повторного префикса.
+
+У `Think` один локализованный заголовок «Размышления». При наведении появляется только стрелка. Передайте полный текст в [AuroraThinking](../../thinking/docs/Specification.md) или используйте [результат инструмента](../../../tool_result/docs/Specification.md), чтобы под заголовком появилось двухстрочное превью.
 
 [arrowAndKeyboardRequestExternalStateWithoutRenderingOutput](../desktopTest/ToolCallTest.kt) проверяет на Desktop нажатие в зоне стрелки, повторный запрос с неизменённым внешним значением и отсутствие автоматически созданного вывода.
 
@@ -50,23 +70,32 @@ fun CallWithCustomResult() {
 ```kotlin
 @Composable
 fun DisabledCallRow() {
-    val event = ToolEvent("check", "Проверить переносы в панели при ширине 320 dp",
-        WorkStatus.Failed, tool = ToolKind.Search)
+    val event = ToolEvent("check", "Проверить заголовок в панели при ширине 320 dp",
+        WorkStatus.Failed, kind = ToolKind.Search)
     AuroraToolCall(event, false, {}, Modifier.width(320.dp), enabled = false)
 }
 ```
 
-Оставьте указатель в стороне. Ошибка остаётся видимой, нажатие не отправляет запрос. Замените `Failed` на `Completed` и сравните вид при наведении. Остальные значения [WorkStatus](../../../../../composer/agent-chat/commonMain/ChatModel.kt) обозначают ожидание `Waiting`, работу `Running` и остановку `Stopped`. Вспомогательные технологии получают статус и, у доступной строки, состояние раскрытия. Отключённый вызов сохраняет место стрелки, но саму стрелку не показывает. При наведении по-прежнему можно прочитать статус.
+Оставьте указатель в стороне. Маркер ошибки виден слева. Наведите указатель, чтобы увидеть статус справа. При `enabled = false` стрелка скрыта и нажатие не отправляет запрос. Поменяйте `Failed` на `Completed`, затем сравните цвет маркера и подписи. В [WorkStatus](../../../../../composer/agent-chat/commonMain/ChatModel.kt) также есть ожидание `Waiting`, выполнение `Running` и остановка `Stopped`. Вспомогательным технологиям статус доступен постоянно, у активной строки они получают и состояние раскрытия.
 
-[ToolLabels и keepUnitsTogether](../commonMain/ToolLabels.kt) сохраняют исходный пробел при выделении и копировании. Если число и единица разделились при переносе, колонка названия сужается так, чтобы перенести число вместе с единицей. Это работает, пока сама группа помещается по ширине. При недостатке места сначала скрывается префикс операции. Название переносится, а статус выравнивается по первой строке. Для длинного текста заранее резервируется место под самую широкую локализованную подпись статуса. При коротком названии [toolHover](../../../../../motion/motion/commonMain/chat/ToolHoverMotion.kt) сначала выделяет место, затем проявляет действия. При уходе указателя порядок обратный. При нулевой длительности `Aurora.motion.fast` переход и поворот стрелки происходят сразу.
+[ToolLabels](../commonMain/ToolLabels.kt) оставляет одну строку. Если места мало, сначала скрывается префикс операции. У длинного заголовка [fadeOverflow](../commonMain/ToolLabels.kt) плавно снижает непрозрачность текста к правому краю. Заголовок сохраняет исходную строку без многоточия. В раскрытом результате можно прочитать полное название.
 
-[ToolCallItem](../commonMain/AuroraToolCall.kt) заполняет ширину родителя. Высота от 24 dp на компьютере и 48 dp в сенсорной раскладке. Начальный отступ 18 или 40 dp соответственно. Значок занимает 14 dp по ширине. Стандартный зазор до названия и конечный отступ по 8 dp. На сенсорном экране статус и стрелка доступной операции видны без наведения. При переносе значок и маркер ориентируются на первую строку. Отдельный вызов меняет высоту через [smoothContentSize](../../../../../motion/motion/commonMain/resize/ContentResize.kt). Внешнее расположение задаёт родитель.
+При наведении или фокусе с клавиатуры [toolHover](../../../../../motion/motion/commonMain/chat/ToolHoverMotion.kt) сначала выделяет место для самой длинной локализованной подписи статуса и стрелки, затем проявляет их. При уходе указателя порядок обратный. Начало названия и границы строки остаются на месте. При нулевой длительности `Aurora.motion.fast` переход и поворот стрелки происходят сразу.
+
+[ToolCallItem](../commonMain/AuroraToolCall.kt) заполняет ширину родителя. У отдельной строки минимальная высота 24 dp на компьютере и 48 dp на сенсорном экране. Начальный отступ равен 18 или 40 dp соответственно. Под значок отведено 14 dp по ширине. Зазор до названия и конечный отступ следуют `Aurora.spacing.small`. Сенсорная раскладка показывает элементы управления сразу. Изменение размера отдельной строки проходит через [smoothContentSize](../../../../../motion/motion/commonMain/resize/ContentResize.kt).
 
 ## TCL-03. Выделение и клавиатура
 
 В первом примере протяните мышью по названию. [selectableDisclosure](../../../../../composer/agent-chat/commonMain/messages/SelectableDisclosure.kt) оставляет жест выделению. Одиночное нажатие основной кнопкой без перемещения более 2 dp активирует строку при отпускании. Выход за пределы цели отменяет активацию. Сенсорная раскладка использует системное действие Aurora. Клик не добавляет обводку.
 
-Tab и Shift+Tab перемещают фокус между доступными действиями. На компьютере Enter, цифровой Enter и пробел активируют строку один раз при отпускании. Фокус нажатой кнопки компонент самостоятельно не перемещает. Esc и стрелки не переключают состояние. [narrowFailureStaysVisibleAndDragDoesNotToggle](../desktopTest/ToolCallTest.kt) проверяет на Desktop недоступную строку, видимость ошибки, связку числа и единицы, выделение и последующий клик. [scaledTitlesKeepSourceSpacesAndUnitsOnHover](../desktopTest/ToolCallTest.kt) сверяет исходные символы, номера строк начала и конца `320 dp` и границы при наведении в окне Desktop. В тесте ширина меняется от 320 до 1280 dp, масштаб шрифта от 1 до 1,6. [selectionCopiesTheOriginalSpacesAcrossLines](../desktopTest/ToolCallTest.kt) выделяет заголовок мышью и сравнивает содержимое тестового буфера обмена с исходной строкой. Поведение сенсорной раскладки описано по обработчику. В [Examples.kt](Examples.kt) можно переключить доступность и положение стрелки.
+Tab и Shift+Tab перемещают фокус между доступными действиями. На компьютере Enter, цифровой Enter и пробел активируют строку один раз при отпускании. Фокус нажатой кнопки компонент самостоятельно не перемещает. Esc и стрелки не переключают состояние. Сенсорная раскладка описана по обработчику. В [Examples.kt](Examples.kt) можно переключить доступность и положение стрелки.
+
+Проверки Desktop охватывают следующие сценарии.
+
+- [narrowFailureKeepsStatusInSemanticsAndDragDoesNotToggle](../desktopTest/ToolCallTest.kt) проверяет состояние ошибки, наведение, выделение и нажатие.
+- [scaledTitlesKeepSourceAndOneLineOnHover](../desktopTest/ToolCallTest.kt) сверяет исходный текст, одну строку и её положение при ширине от 320 до 1280 dp и масштабе шрифта от 1 до 1,6.
+- [allKindsKeepTheFullSourceAndOnlyThinkingHidesTheHoverStatus](../desktopTest/ToolCallTest.kt) проверяет затухание длинных заголовков без многоточия, единый заголовок размышлений и статус для каждого типа действия.
+- [selectionCopiesTheOriginalSpaces](../desktopTest/ToolCallTest.kt) выделяет заголовок мышью и сравнивает содержимое буфера обмена с исходной строкой.
 
 ## Публичный API
 

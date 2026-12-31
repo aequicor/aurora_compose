@@ -63,16 +63,21 @@ internal fun TranscriptAction(
 }
 
 @Composable
-internal fun WorkCopyButton(event: ToolEvent, ui: ChatUi) {
-    val output = event.details.ifBlank { event.command.orEmpty() }
-    var copies by remember(output) { mutableIntStateOf(0) }
-    val done = key(output) { copyFeedback(copies) }
+internal fun WorkCopyButton(
+    event: ToolEvent, ui: ChatUi, block: ToolContent? = event.content.firstOrNull(), blockIndex: Int = 0,
+) {
+    val command = (block as? ToolContent.Console)?.command.orEmpty()
+    val enabled = command.isNotBlank() || block?.source?.isNotBlank() == true
+    val suffix = if (blockIndex == 0) "" else "-$blockIndex"
+    var copies by remember(block) { mutableIntStateOf(0) }
+    val done = key(block) { copyFeedback(copies) }
     val copy = rememberMessageCopy(ui) { copies++ }
     TranscriptAction(
-        TranscriptIcons.Copy, S.ChatCopyOutput.text, Modifier.testTag("copy-output-${event.id}"),
+        TranscriptIcons.Copy, S.ChatCopyOutput.text, Modifier.testTag("copy-output-${event.id}$suffix"),
         size = 24.dp, tint = Aurora.colors.chatActionTint.copy(alpha = 26f / 255),
-        enabled = output.isNotBlank(), completed = done,
+        enabled = enabled, completed = done,
     ) {
-        copy(MessageReference(null, output, format = event.kind).asMarkdown(), output)
+        val output = block?.body.orEmpty().ifBlank { command }
+        if (block is ToolContent.Markdown) copy(output, output) else copy.source(output)
     }
 }

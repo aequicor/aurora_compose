@@ -3,7 +3,7 @@ package ru.aequicor.uikit.pages.ai_chat.streaming_text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.gallery.forCode
 import ru.aequicor.uikit.tokens.AuroraStrings
@@ -35,6 +35,30 @@ internal fun StreamingDisclosureExample() {
         streaming = false,
         expanded = expanded,
         onExpandedChange = { expanded = it },
-        maxHeight = 120.dp,
     )
+}
+
+@Composable
+internal fun StreamingHistoryExample() {
+    val done = WorkStatus.Completed
+    val events = listOf(
+        ToolEvent("plan", AuroraStrings.ChatToolReason.text, done, ToolKind.Think,
+            content = listOf(ToolContent.Markdown(AuroraStrings.ThinkingDemoPlan.text))),
+        ToolEvent("image", "read_image", done, ToolKind.Other),
+        ToolEvent("search", "grep", done, ToolKind.Other),
+        ToolEvent("files", "glob", done, ToolKind.Other),
+        ToolEvent("review", AuroraStrings.ChatToolReason.text, done, ToolKind.Think,
+            content = listOf(ToolContent.Markdown(AuroraStrings.ThinkingDemoReview.text))),
+        ToolEvent("command", "pwsh", done, ToolKind.Execute),
+    )
+    val step = WorkStep("request", AuroraStrings.StreamingRequestTitle.text, done, events)
+    var open by remember { mutableStateOf(true) }.forCode("open")
+    Column {
+        AuroraWorkHistory(listOf(step), expanded = open, onExpandedChange = { open = it })
+        AuroraStreamingText(
+            text = AuroraStrings.ChatDemoReady.text,
+            streaming = false,
+            presentation = StreamingTextPresentation.Response,
+        )
+    }
 }

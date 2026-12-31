@@ -20,18 +20,17 @@ fun StandaloneCallRow() {
 
 @Composable
 fun CallWithCustomResult() {
-    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Completed,
-        details = "Загружено 5 заметок", tool = ToolKind.Read)
+    val event = ToolEvent("read", "NotesList.tsx", WorkStatus.Completed, kind = ToolKind.Read)
     var open by remember { mutableStateOf(false) }
     Column {
         AuroraToolCall(event, open, onExpandedChange = { open = it })
-        if (open) BasicText(event.details)
+        if (open) BasicText("Загружено 5 заметок")
     }
 }
 
 @Composable
 fun DisabledCallRow() {
-    val event = ToolEvent("check", "Проверить переносы в панели при ширине 320 dp",
-        WorkStatus.Failed, tool = ToolKind.Search)
+    val event = ToolEvent("check", "Проверить заголовок в панели при ширине 320 dp",
+        WorkStatus.Failed, kind = ToolKind.Search)
     AuroraToolCall(event, false, {}, Modifier.width(320.dp), enabled = false)
 }

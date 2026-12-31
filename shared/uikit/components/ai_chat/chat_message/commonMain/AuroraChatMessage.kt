@@ -109,8 +109,7 @@ internal fun MessageFrameRow(
     MessageRow(outgoing, touch, row, body = {
         body(Modifier.widthIn(max = when {
             outgoing && (touch || message.files.isNotEmpty()) -> 520.dp
-            touch -> 632.dp
-            else -> 600.dp
+            else -> agentMessageWidth(touch)
         }))
     }, badge = {
         ChatMenu(

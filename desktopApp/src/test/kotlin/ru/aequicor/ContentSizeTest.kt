@@ -248,7 +248,7 @@ class ContentSizeTest {
                             // At 800 ms the demo is still emitting. Waiting for idle first
                             // would also complete the stream and automatically fold it.
                             selector.assertTextEquals(state)
-                            onNodeWithTag("stream-status").assertExists()
+                            onNodeWithTag("stream-status", useUnmergedTree = true).assertExists()
                             assertEquals(initial, selector.fetchSemanticsNode().boundsInRoot)
                         }
                     }) {
@@ -263,7 +263,7 @@ class ContentSizeTest {
                     if (liveStream) {
                         mainClock.advanceTimeBy(9000)
                         selector.assertTextEquals("Свёрнуто")
-                        onNodeWithTag("stream-status").assertDoesNotExist()
+                        onNodeWithTag("stream-status", useUnmergedTree = true).assertDoesNotExist()
                     } else selector.assertTextEquals(state)
                     assertEquals(initial, selector.fetchSemanticsNode().boundsInRoot)
                 }

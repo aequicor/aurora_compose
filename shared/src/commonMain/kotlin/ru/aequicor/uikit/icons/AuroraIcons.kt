@@ -33,6 +33,46 @@ object AuroraIcons {
         ).build()
     }
 
+    val FileText: ImageVector by lazy {
+        vector("FileText", "M13.5 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9L13.5 2.5Z" +
+            "M13.5 2.5V7a2 2 0 0 0 2 2H20M8 8h1.5M8 13h8M8 17h6", true)
+    }
+    val FilePenLine: ImageVector by lazy {
+        vector("FilePenLine", "M19 8.5l-6-6H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h3" +
+            "M13 2.5v4a2 2 0 0 0 2 2h4M8 12h4M12 21.5l.8-3.4 6.1-6.1a1.5 1.5 0 0 1 2.1 0l.5.5" +
+            "a1.5 1.5 0 0 1 0 2.1l-6.1 6.1-3.4.8Z", true)
+    }
+    val Trash2: ImageVector by lazy {
+        vector("Trash2", "M3 6h18M9 6V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v2" +
+            "M5.5 6l.9 13.5a2 2 0 0 0 2 2h7.2a2 2 0 0 0 2-2L18.5 6M10 10v7M14 10v7", true)
+    }
+    val FolderInput: ImageVector by lazy {
+        vector("FolderInput", "M2.5 9V6a2 2 0 0 1 2-2H9l2.5 2.5h8A2 2 0 0 1 21.5 8.5V18a2 2 0 0 1-2 2h-15" +
+            "a2 2 0 0 1-2-2v-.5M2 13h12M10.5 9.5 14 13l-3.5 3.5", true)
+    }
+    val SearchOutline: ImageVector by lazy {
+        vector("SearchOutline", "M17.75 10.25a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0ZM15.6 15.6l5.65 5.65", true)
+    }
+    val Terminal: ImageVector by lazy {
+        vector("Terminal", "M3.5 5.5 10 12l-6.5 6.5M12 18.5h8.5", true)
+    }
+    val Brain: ImageVector by lazy {
+        vector("Brain", "M12 6a3.5 3.5 0 0 0-7-.1 4 4 0 0 0-1.9 6.3A4.5 4.5 0 0 0 5 19a3.6 3.6 0 0 0 7-1V6Z" +
+            "M12 6a3.5 3.5 0 0 1 7-.1 4 4 0 0 1 1.9 6.3A4.5 4.5 0 0 1 19 19a3.6 3.6 0 0 1-7-1" +
+            "M5 6q0 2.5 2.2 3.2M19 6q0 2.5-2.2 3.2M7 15.5q5 0 5-5M17 15.5q-5 0-5-5", true)
+    }
+    val Globe: ImageVector by lazy {
+        vector("Globe", "M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0ZM2.5 12h19" +
+            "M12 2.5C6.8 6 6.8 18 12 21.5 17.2 18 17.2 6 12 2.5Z", true)
+    }
+    val ArrowLeftRight: ImageVector by lazy {
+        vector("ArrowLeftRight", "M21 7H3l4-4M3 7l4 4M3 17h18l-4-4M21 17l-4 4", true)
+    }
+    val Wrench: ImageVector by lazy {
+        vector("Wrench", "M21.1 6.9 17 11l-4-4 4.1-4.1A6.3 6.3 0 0 0 9.3 11L3 17.3" +
+            "a2.6 2.6 0 0 0 3.7 3.7l6.3-6.3a6.3 6.3 0 0 0 8.1-7.8Z", true)
+    }
+
     val Location: ImageVector by lazy {
         vector("Location", "M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0ZM14.5 10a2.5 2.5 0 1 1 -5 0a2.5 2.5 0 1 1 5 0Z", true)
     }

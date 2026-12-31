@@ -3,6 +3,7 @@
 package ru.aequicor.uikit.chat
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -51,10 +56,55 @@ internal fun ReferenceCard(
 ) {
     val source = ui.state.snapshot.messages.firstOrNull { it.id == reference.sourceId }
     val user = source is UserMessage || (source == null && reference.author == S.ChatYou.text)
-    AuroraChatReference(
-        reference = reference, modifier = modifier, outgoing = user, selected = selected,
-        onFollow = ui::jump, onRemove = onRemove,
-    )
+    if (onRemove == null) {
+        AuroraChatReference(reference, modifier, outgoing = user, selected = selected, onFollow = ui::jump)
+        return
+    }
+    var details by remember(reference) { mutableStateOf(false) }
+    var expanded by remember(reference) { mutableStateOf(false) }
+    val actions = modifier.semantics { onLongClick { details = true; true } }
+        .onPreviewKeyEvent {
+            if (it.type == KeyEventType.KeyDown && it.key == Key.F10 && it.isShiftPressed) {
+                details = true
+                true
+            } else false
+        }
+        .pointerInput(reference) {
+            awaitEachGesture {
+                // awaitFirstDown filters secondary mouse buttons on Desktop.
+                var press: PointerEvent
+                do { press = awaitPointerEvent(PointerEventPass.Initial) } while (press.type != PointerEventType.Press)
+                val down = press.changes.first()
+                if (currentEvent.buttons.isSecondaryPressed) {
+                    down.consume()
+                    details = true
+                } else if (down.type != PointerType.Mouse) {
+                    val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed || change.isConsumed ||
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        } while (true)
+                        true
+                    }
+                    if (ended == null) {
+                        details = true
+                        while (currentEvent.changes.any { it.pressed }) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            }
+        }
+    AuroraChatReference(reference, actions, outgoing = user, selected = selected,
+        expanded = expanded, onFollow = { if (it.sourceId == null) details = true else ui.jump(it) })
+    if (details) ChatDialog(S.ChatOriginal.text, { details = false }) {
+        AuroraChatReference(reference, outgoing = user, expanded = expanded,
+            onExpandedChange = { expanded = it; details = false },
+            onFollow = { details = false; ui.jump(it) },
+            onRemove = { details = false; onRemove() })
+    }
 }
 
 @Composable
@@ -123,6 +173,7 @@ internal fun DocumentCard(
             .testTag("chat-block-${block.kind}"),
         maxHeight = if (edit == null) 280.dp else 118.dp,
         actions = {
+            if (edit != null) return@ChatCodeFrame
             if (table || diagram && diagrams != null) TranscriptAction(
                 if (source) AuroraIcons.Eye else AuroraIcons.Code,
                 if (source) S.ChatPreview.text else S.ChatSource.text,
@@ -136,13 +187,10 @@ internal fun DocumentCard(
             val copy = owner?.let { rememberMessageCopy(it.ui) { copies++ } }
             ChatCodeCopyButton(block.content, copies) {
                 if (copy != null) {
-                    val format = if (block.language.isDiffLanguage()) OutputKind.Diff else OutputKind.Code
-                    copy(MessageReference(null, block.content, format = format).asMarkdown(), block.content)
+                    copy.source(block.content)
                 } else if (runCatching { clipboard.setText(AnnotatedString(block.content)) }.isSuccess) copies++
             }
-            if (edit != null) TranscriptAction(ChatIcons.Edit, S.ChatEdit.text, Modifier.testTag("chat-edit-block")) {
-                edit(block.range.min + block.contentStart())
-            }
+
         },
     ) {
         when {

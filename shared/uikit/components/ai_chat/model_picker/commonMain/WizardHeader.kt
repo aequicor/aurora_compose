@@ -31,6 +31,7 @@ import ru.aequicor.uikit.chat.TranscriptIcons
 import ru.aequicor.uikit.chat.chatIsland
 import ru.aequicor.uikit.components.AuroraTooltip
 import ru.aequicor.uikit.effects.hoverEffect
+import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
@@ -116,7 +117,7 @@ internal fun WizardHeader(
         }
     }
     if (values.isEmpty()) return
-    val surface = if (solid) Modifier.chatIsland(Aurora.shapes.small)
+    val surface = if (solid) Modifier.chatIsland(Aurora.shapes.small, glass = true)
         else Modifier.wizardSurface(colors.chatComposer.copy(alpha = .72f))
     Box(modifier.onGloballyPositioned {
         origin = it.positionInWindow().x.toInt()
@@ -133,6 +134,10 @@ internal fun WizardHeader(
             // label to an equal share truncated even short model names at 320 dp.
             val compact = maxWidth < 320.dp
             val pad = if (compact) space / 2 else space
+            val condensed = solid && maxWidth < 440.dp && WizardStep.Model in values
+            val target = if (touch) 48.dp else 32.dp
+            val segment = (maxWidth - (target + if (touch) 0.dp else 1.dp) * (values.size - 1)
+                - if (touch) space * 2 else 0.dp).coerceAtLeast(target)
             ParameterLayout(surface.horizontalScroll(rememberScrollState())
                 .then(if (touch) Modifier.padding(horizontal = space) else Modifier)) {
                 values.entries.forEachIndexed { index, (step, value) ->
@@ -140,6 +145,7 @@ internal fun WizardHeader(
                         val label = value.ifBlank { step.label.text }
                         val anchor = remember { BringIntoViewRequester() }
                         val selected = active == step
+                        val iconOnly = condensed && step != WizardStep.Model
                         var clipped by remember(label) { mutableStateOf(false) }
                         var textBounds by remember { mutableStateOf(IntRect.Zero) }
                         val outside = textBounds.left < panel.left || textBounds.right > panel.right
@@ -150,20 +156,33 @@ internal fun WizardHeader(
                             modifier = Modifier.bringIntoViewRequester(anchor).onGloballyPositioned {
                                 bounds[step] = it.boundsInWindow(clipBounds = false).roundToIntRect()
                             },
-                            visible = if (!touch && current == null && (clipped || outside)) null else false,
+                            visible = if (!touch && current == null && (condensed || clipped || outside)) null else false,
                         ) {
                             WizardButton(
                                 "${step.label.text}, $label",
                                 { opener = step; open(step) },
-                                Modifier.testTag(step.tag).focusRequester(focus.getValue(step)),
+                                Modifier.testTag(step.tag).focusRequester(focus.getValue(step))
+                                    .then(if (iconOnly) Modifier.width(target) else Modifier),
                                 height = if (touch) 48.dp else 32.dp,
                                 shape = if (touch) Aurora.shapes.small else RectangleShape,
                                 enabled = enabled,
-                                inset = PaddingValues(
+                                inset = if (condensed) PaddingValues(horizontal = space / 2) else PaddingValues(
                                     start = if (!touch && index == 0) pad * 2 else pad,
                                     end = if (!touch && index == values.size - 1) pad * 2 else pad,
                                 ),
                             ) {
+                                if (iconOnly) {
+                                    Icon(if (step == WizardStep.Engine) AuroraIcons.Terminal else AuroraIcons.Brain,
+                                        null, Modifier.size(16.dp), tint = colors.chatInk)
+                                    return@WizardButton
+                                }
+                                if (condensed) {
+                                    Box(Modifier.widthIn(max = segment - space)) {
+                                        WizardText(label, Modifier.horizontalScroll(rememberScrollState()),
+                                            style = if (compact) Aurora.typography.bodySmall else Aurora.typography.label)
+                                    }
+                                    return@WizardButton
+                                }
                                 WizardText(label,
                                     Modifier.weight(1f, fill = false).widthIn(max = 220.dp)
                                         .onGloballyPositioned { textBounds = it.boundsInWindow(clipBounds = false).roundToIntRect() },

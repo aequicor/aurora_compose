@@ -82,8 +82,8 @@ internal class NotesPlayback(val total: Int) {
 
     fun frame(run: NotesRun, reduced: Boolean): NotesFrame {
         val visible = when {
-            finished || reduced || showWhole || position == 0 -> 1f
-            else -> (elapsed / (run.duration(position) * .83f)).coerceIn(.04f, 1f)
+            finished || reduced || showWhole -> 1f
+            else -> (elapsed / (run.duration(position) * .88f)).coerceIn(.04f, 1f)
         }
         return run.frame(position, visible)
     }
@@ -98,8 +98,7 @@ internal fun rememberNotesPlayback(run: NotesRun): NotesPlayback {
         while (player.playing) {
             val at = player.position
             val duration = latest.duration(at)
-            // Only text-bearing events need intermediate revisions.
-            val quantum = if (reduced || !latest.streams(at)) duration else 90
+            val quantum = if (reduced) duration else 100
             val tick = minOf(quantum, duration - player.elapsed).coerceAtLeast(1)
             delay((tick / player.speed).coerceAtLeast(1).toLong())
             if (at == player.position) player.advance(tick, duration)

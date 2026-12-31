@@ -73,11 +73,17 @@ try {
     const b = await id('chat-settings').boundingBox();
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await frame(name + 'hover');
+    assert.equal(await id('chat-format').count(), 0);
+    await click(id('chat-input'));
+    await page.keyboard.insertText('Aurora');
+    await page.keyboard.press('Control+a');
     await click(id('chat-format'));
     await id('chat-action-menu').waitFor();
     await frame(name + 'share');
     await page.keyboard.press('Escape');
     await id('chat-action-menu').waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Backspace');
   }
   assert.deepEqual(errors, []);
   console.log('Islands captured at 100%, ' + target + ', ' + out);

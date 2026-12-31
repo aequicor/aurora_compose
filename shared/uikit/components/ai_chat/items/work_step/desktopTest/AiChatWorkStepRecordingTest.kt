@@ -14,8 +14,10 @@ import ru.aequicor.uikit.tokens.AuroraStrings as S
 class AiChatWorkStepRecordingTest {
     @Test fun showAndHideCalls() {
         val events = listOf(
-            ToolEvent("read", "Settings.kt", WorkStatus.Completed, "val port = 8080", tool = ToolKind.Read),
-            ToolEvent("build", "gradle check", WorkStatus.Completed, "BUILD SUCCESSFUL", tool = ToolKind.Command),
+            ToolEvent("read", "Settings.kt", WorkStatus.Completed, ToolKind.Read,
+                content = listOf(ToolContent.Text("val port = 8080"))),
+            ToolEvent("build", "gradle check", WorkStatus.Completed, ToolKind.Execute,
+                content = listOf(ToolContent.Console("gradle check", "BUILD SUCCESSFUL"))),
         )
         recordMotion("work-step", "cascade", 376, 148, 50,
             content = {

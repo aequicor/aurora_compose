@@ -40,7 +40,11 @@ internal fun workSection(
     running: Boolean = false,
     manual: Boolean = false,
     hasResult: Boolean = false,
+    stage: Boolean = false,
 ): WorkSectionMotion {
+    if (stage) LocalMotionFrame.current?.takeIf { it.scenario == "cascade" && "arrow" !in it.properties }?.let {
+        return WorkSectionMotion(it.progress > 0f, false, false, rememberUpdatedState(it.progress))
+    }
     val target = if (open) 1f else 0f
     val duration = workDuration()
     if (duration == 0) return WorkSectionMotion(open, false, false, rememberUpdatedState(target))
@@ -99,3 +103,8 @@ internal fun StageResult(section: WorkSectionMotion, content: @Composable () -> 
         }
     }) { content() }
 }
+
+/** Scrubbing owns the measured size directly. A second spring would trail the selected frame. */
+@Composable
+internal fun Modifier.workPreviewSize(): Modifier =
+    if (LocalMotionFrame.current != null || workDuration() == 0) this else smoothContentSize()

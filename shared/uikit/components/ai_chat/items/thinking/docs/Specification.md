@@ -1,4 +1,4 @@
-# Размышления агента
+# Размышления
 
 `AuroraThinking` показывает подготовленное приложением описание хода работы. Используйте блок, чтобы оставить в истории короткое пояснение и дать читателю раскрыть полный текст. Для обычной реплики в ленте подходит [AuroraStreamingText](../../../streaming_text/docs/Specification.md) в режиме `Response`.
 
@@ -22,12 +22,14 @@ fun ThinkingPlanExample() {
 }
 ```
 
-В примере используется текст демонстрации поиска по заметкам. Нажмите первые строки плана, затем заголовок `Thinking`. [AuroraThinking](../commonMain/AuroraThinking.kt) сначала показывает до двух строк и запоминает раскрытие локально. Для пустого `text` остаётся заголовок без действия раскрытия. Блок не запрашивает данные у модели.
+В примере используется текст демонстрации поиска по заметкам. Нажмите первые строки плана, затем заголовок «Размышления». [AuroraThinking](../commonMain/AuroraThinking.kt) сначала показывает до двух строк и запоминает раскрытие локально. Для пустого `text` остаётся заголовок без действия раскрытия. Строки без текста и строки из одних пробелов не занимают место в превью. Во время передачи остаются последние две непустые строки, после завершения видны первые две. Раскрытие возвращает исходные абзацы. Блок не запрашивает данные у модели.
 
 ## Состав
 
-- [Строка вызова](../../tool_call/docs/Specification.md) служит заголовком размышления. После завершения потока она позволяет раскрыть текст, если он есть.
-- [Потоковый текст](../../../streaming_text/docs/Specification.md) показывает новые фрагменты под заголовком, пока `streaming = true`.
+- [Строка вызова](../../tool_call/docs/Specification.md) служит заголовком размышления. Она позволяет раскрыть текст с первой непустой версии.
+- [Потоковый текст](../../../streaming_text/docs/Specification.md) использует тот же блок в режиме `Activity`.
+
+В [результате инструмента](../../../tool_result/docs/Specification.md) для `ToolKind.Think` всегда показана одна строка «Размышления» с иконкой. При раскрытии на месте двухстрочного превью появляется полный текст без дополнительной шапки. Переключатель остаётся на месте. У самостоятельного `AuroraThinking` можно задать собственный заголовок через `title`.
 
 ## THK-01. Управляемый документ
 
@@ -37,7 +39,7 @@ fun ControlledThinkingExample() {
     var open by remember { mutableStateOf(false) }
     AuroraThinking(
         text = "Проверяю **поиск**.\nСохраняю сортировку.\nПроверяю пустую папку.",
-        title = "Thinking · Проверка",
+        title = "Проверка",
         expanded = open,
         onExpandedChange = { open = it },
     )
@@ -54,6 +56,10 @@ Desktop-тест [previewAndTitleToggleOneDocument](../desktopTest/ThinkingTest.
 
 ## THK-02. От поступающего текста к превью
 
+Откройте «Анимация» и выберите «Завершение потока». В начале видны последние две строки. Нажмите «Пуск» или выберите кадр в раскадровке. График «Последние строки» показывает затухание превью, а «Первые строки» — ход появления слов в начале текста. В последнем кадре видны первые две непустые строки. Перейдите к началу или нажмите «Повторить», чтобы посмотреть переход ещё раз.
+
+[Запись перехода](../desktopTest/AiChatThinkingRecordingTest.kt) содержит кадры обеих тем. [ThinkingCompletion](../../../../../motion/motion/commonMain/chat/ThinkingCompletion.kt) применяет записанные значения к текущему тексту. В [ThinkingStoryboardTest](../desktopTest/ThinkingStoryboardTest.kt) проверяются начало, середина, конец, обратная перемотка и пауза.
+
 ```kotlin
 @Composable
 fun StreamingThinkingExample() {
@@ -62,7 +68,6 @@ fun StreamingThinkingExample() {
     Column {
         AuroraThinking(
             text = if (streaming) start else start + " Пустая папка и отсутствие совпадений теперь различаются.",
-            title = "Thinking · Итог проверки",
             streaming = streaming,
         )
         AuroraButton(if (streaming) "Завершить" else "Повторить", { streaming = !streaming })
@@ -70,13 +75,21 @@ fun StreamingThinkingExample() {
 }
 ```
 
-Нажмите «Завершить». Под прежним заголовком появится превью полной версии. Пример управляет сменой текста вручную. В приложении передавайте всю накопленную строку на каждом обновлении. Передайте `streaming = false` с итоговой версией. Признак раскрытия определяет вид готового документа, а не доступность потока.
+Увеличьте начальный текст до четырёх строк. Во время передачи видны две последние строки с учётом переносов по ширине. Раскройте заголовок или подзаголовок. Все полученные строки доступны сразу, новые фрагменты продолжают появляться в конце. Нажмите «Завершить». Если блок открыт, весь текст останется на экране. Если он свёрнут, последние строки плавно исчезнут, а первые две непустые строки проявятся по словам. Это происходит один раз при завершении передачи. Уже готовый ответ сразу показывает начало. Если раскрыть блок или начать новую передачу, повторное появление прервётся. Передавайте накопленную строку целиком, включая итоговую версию.
 
-[ThinkingItem](../commonMain/AuroraThinking.kt) выводит один [ToolCallItem](../../tool_call/commonMain/AuroraToolCall.kt) на протяжении всего потока. Пока текст поступает, заголовок сообщает о работе, место под стрелку уже выделено, действие раскрытия недоступно. При завершении с непустым текстом стрелка появляется при наведении или клавиатурном фокусе на компьютере. В сенсорной раскладке она видна сразу. Повтор запуска в том же экземпляре сохраняет локальный выбор раскрытия. Для независимой задачи оберните вызов в `key(taskId)`.
+[ThinkingItem](../commonMain/AuroraThinking.kt) сохраняет один [ToolCallItem](../../tool_call/commonMain/AuroraToolCall.kt). Во время передачи заголовок сообщает о работе. На компьютере стрелка видна при наведении и клавиатурном фокусе, на сенсорном экране — сразу. Для независимой задачи используйте `key(taskId)`.
 
-[StreamingThought](../commonMain/AuroraThinking.kt) использует [AuroraStreamingText](../../../streaming_text/commonMain/AuroraStreamingText.kt) в режиме `Response`. Начало строки совпадает с началом готового превью. Для проверки вставьте в `start` несколько строк с общей высотой больше 180 dp. [streamContentMotion и streamEdges](../../../../../motion/motion/commonMain/streaming/StreamingMotion.kt) оставят видимым конец текста и приглушат верхний край. После завершения закрытое превью снова показывает начало. Если выделить часть текста во время поступления данных, новые порции будут ожидать снятия выделения или завершения потока. Для итогового документа создаётся отдельное состояние выделения.
+[ReasoningBody](../commonMain/ReasoningBody.kt) использует [streamedPrefix](../../../../../motion/motion/commonMain/streaming/StreamingMotion.kt) и [revealResponseWords](../../../../../motion/motion/commonMain/streaming/WordReveal.kt). Выделение временно фиксирует видимый текст до снятия выделения или завершения передачи. При отключённом движении новые фрагменты видны сразу.
 
-В Desktop-тестах [finishingStreamKeepsHeadingAndOneCopyOfText](../desktopTest/ThinkingTest.kt) проверяет единственность итоговых заголовка и текста, а [streamAndPreviewKeepTheSameWrappedTitleAndTextOrigin](../desktopTest/ThinkingTest.kt) сверяет границы многострочного заголовка и начало первой строки при отключённом движении для Markdown и обычного текста.
+[thinkingPreview](../../../../../motion/motion/commonMain/chat/ThinkingCompletion.kt) сохраняет последние видимые строки до конца затухания. Первые строки используют тот же [WordReveal](../../../../../motion/motion/commonMain/streaming/WordReveal.kt), что и входящие слова. Текст измеряется до появления, поэтому слова не меняют переносы по ходу перехода. [ThinkingCompletionTest](../desktopTest/ThinkingCompletionTest.kt) проверяет обе темы, обычную и ленивую ленту, порядок появления строк, неизменность границ и раскрытие во время перехода.
+
+В Desktop-тестах [finishingStreamKeepsHeadingAndOneCopyOfText](../desktopTest/ThinkingTest.kt) проверяет единственность итоговых заголовка и текста, а [streamAndPreviewKeepTheSameWrappedTitleAndTextOrigin](../desktopTest/ThinkingTest.kt) сверяет положение длинного заголовка и начало первой строки при отключённом движении для Markdown и обычного текста.
+
+В ленте чата [LazyThinkingPreview](../commonMain/LazyThinkingPreview.kt) берёт две непустые строки из текстовых блоков `ToolContent.Text` и `ToolContent.Markdown`. Если длинный абзац переносится, [reasoningViewport](../../../../../motion/motion/commonMain/chat/ReasoningMotion.kt) оставляет видимыми две строки с нужного края. При раскрытии заголовок сохраняется, а фрагменты документа занимают место превью.
+
+[ThinkingPreviewSourceTest](../commonTest/ThinkingPreviewSourceTest.kt) проверяет выбор строк из нескольких блоков и ограничение объёма текста для превью. В Desktop-тесте [lazyPreviewTracksTheStreamAndKeepsTheSameHeight](../desktopTest/ThinkingTest.kt) проверяются нажатие, смена строк после завершения и границы превью для документа из 100 000 строк.
+
+В [ленивой ленте](../../../tool_result/commonMain/AuroraToolResult.kt) превью и открытые текстовые фрагменты используют [AuroraStreamingText](../../../streaming_text/commonMain/AuroraStreamingText.kt) в режиме `Response`. Переключение последних и первых строк выполняет общий [ReasoningBody](../commonMain/ReasoningBody.kt). На Desktop [lazyThinkingHasOneLocalizedTitleAndNoSecondHeader](../desktopTest/ThinkingTest.kt) проверяет русскую подпись, переход от обычного текста к Markdown и отсутствие второй шапки при повторном сворачивании.
 
 ## THK-03. Фокус и движение
 
@@ -94,10 +107,10 @@ fun StreamingThinkingExample() {
 | --- | --- | --- | --- | --- |
 | `text` | Накопленная версия пояснения | `String` | Да | — |
 | `modifier` | Ограничения и внешнее оформление блока | `Modifier` | Нет | `Modifier` |
-| `title` | Видимый заголовок в потоке и после завершения | `String` | Нет | `"Thinking"` |
+| `title` | Видимый заголовок в потоке и после завершения | `String` | Нет | `S.ChatToolReason.text` |
 | `streaming` | Передача текста продолжается | `Boolean` | Нет | `false` |
 | `markdown` | Встроенное оформление Markdown | `Boolean` | Нет | `true` |
-| `expanded` | Раскрытие готового текста. При `null` хранится локально | `Boolean?` | Нет | `null` |
+| `expanded` | Раскрытие во время и после передачи. При `null` хранится локально | `Boolean?` | Нет | `null` |
 | `onExpandedChange` | Получает запрос раскрытия или закрытия | `((Boolean) -> Unit)?` | Нет | `null` |
 | `services` | Дополнительные службы отображения документа | `ChatServices` | Нет | `ChatServices()` |
 | `onAction` | Принимает действия документа | `(ChatAction) -> Unit` | Нет | `{}` |

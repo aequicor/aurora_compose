@@ -23,10 +23,12 @@ import ru.aequicor.uikit.theme.ThemeMode
 /** The same strings and timestamps as Heartbeat-v2/AuroraPencilConversation.kt and the layout fixtures. */
 class PairedMotionCaptureTest {
     private val steps = listOf(WorkStep("verify", "Проверка повторной отправки", WorkStatus.Completed, listOf(
-        ToolEvent("read", "Читаю контракт сессии", WorkStatus.Completed, "Отмена: running → stopping → stopped\n" +
-            "Повторная отправка доступна до running", command = "session-contract.md", tool = ToolKind.Read),
-        ToolEvent("search", "Ищу обработчик остановки", WorkStatus.Completed, tool = ToolKind.Search),
-        ToolEvent("think", "Размышления", WorkStatus.Completed, "Сопоставляю состояние отмены с повторной отправкой…", tool = ToolKind.Reasoning),
+        ToolEvent("read", "Читаю контракт сессии", WorkStatus.Completed, ToolKind.Read,
+            content = listOf(ToolContent.Text("session-contract.md"), ToolContent.Text("Отмена: running → stopping → stopped\n" +
+            "Повторная отправка доступна до running"))),
+        ToolEvent("search", "Ищу обработчик остановки", WorkStatus.Completed, ToolKind.Search),
+        ToolEvent("think", "Размышления", WorkStatus.Completed, ToolKind.Think,
+            content = listOf(ToolContent.Text("Сопоставляю состояние отмены с повторной отправкой…"))),
     ), "Повторная отправка доступна до подтверждения остановки."))
 
 
@@ -40,7 +42,10 @@ class PairedMotionCaptureTest {
             val answer = if (narrow) "Итог." else "Проверки прошли. Осталось сверить интерфейс на узком экране и приложить снимки."
             val fixtureSteps = if (kind != "markdown") steps else steps.map { step ->
                 step.copy(events = step.events.map {
-                    if (it.id == "think") it.copy(kind = OutputKind.Markdown) else it
+                    if (it.id == "think") {
+                        val source = it.content.single() as ToolContent.Text
+                        it.copy(content = listOf(ToolContent.Markdown(source.text)))
+                    } else it
                 })
             }
             val rows = List(if (kind == "tail") 20 else 0) { AgentMessage("older$it", "Строка ${19 - it}") } +

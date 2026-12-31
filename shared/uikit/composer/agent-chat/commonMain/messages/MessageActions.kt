@@ -4,8 +4,11 @@ import androidx.compose.runtime.Composable
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
-internal fun copySelection(parts: List<SelectedPart>, copy: (String, String?) -> Unit) {
-    copy(parts.joinToString("\n") { it.reference.asMarkdown() }, parts.joinToString("\n") { it.plain })
+internal fun copySelection(parts: List<SelectedPart>, copy: MessageCopy) {
+    val plain = parts.joinToString("\n") { it.plain }
+    if (parts.all { it.reference.format == OutputKind.Markdown }) {
+        copy(parts.joinToString("\n") { it.reference.text }, plain)
+    } else copy.source(plain)
 }
 
 /** The badge operates on the original message. A context click operates on the hit
@@ -18,7 +21,7 @@ internal fun messageOptions(
     touch: Boolean,
     context: MessageContext?,
     work: ChatOption?,
-    copy: (String, String?) -> Unit,
+    copy: MessageCopy,
 ): List<ChatOption> {
     val options = mutableListOf<ChatOption>()
     val state = ui.state
@@ -28,10 +31,11 @@ internal fun messageOptions(
     val reply = if (canReply && primary.text.isNotBlank()) ChatOption(S.ChatReply.text, ChatIcons.Reply) {
         val hit = primary.target
         val event = (message as? AgentMessage)?.steps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
+        val command = (event?.content?.firstOrNull() as? ToolContent.Console)?.command
         val reference = if (event == null) source.takeIf { it.text.isNotBlank() } ?: primary
-        else primary.copy(text = event.command ?: event.title,
+        else primary.copy(text = command ?: event.title,
             target = MessageTarget(MessagePart.Tool, hit.stepId, event.id),
-            format = if (event.command == null) OutputKind.Text else OutputKind.Code)
+            format = if (command == null) OutputKind.Text else OutputKind.Code)
         state.editDraft(state.draft.copy(replyTo = reference))
         ui.selection.clear()
         ui.focusInput()
@@ -49,7 +53,8 @@ internal fun messageOptions(
             options += ChatOption(S.ChatCopySelection.text, ChatIcons.ReferenceCopy) { copySelection(context.selected, copy) }
         } else if (primary.text.isNotEmpty()) {
             options += ChatOption(S.ChatCopyText.text, ChatIcons.ReferenceCopy) {
-                copy(primary.asMarkdown(), primary.text.takeUnless { primary.format == OutputKind.Markdown })
+                if (primary.format == OutputKind.Markdown) copy(primary.text, null)
+                else copy.source(primary.text)
             }
         }
         context.fold?.let(options::add)

@@ -18,18 +18,17 @@ fun AgentExample() {
             state.delivery(turn.attempt)
             state.receive(turn.attempt, 1, AgentMessage(turn.replyId, "Принято"))
         }
-    })
+    }, header = ChatHeader(project = "Heartbeat-v2", title = "План релиза", contextPercent = 20))
 }
 
 @Composable
 fun HistoryExample() {
     val state = remember {
         val step = WorkStep("review", "Проверка", WorkStatus.Completed, listOf(
-            ToolEvent("read", "Смотрю текст", WorkStatus.Completed, "Файл открыт",
-                command = "article.md", tool = ToolKind.Read),
-            ToolEvent("thought", "Размышления", WorkStatus.Completed,
-                "Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки.",
-                OutputKind.Markdown, tool = ToolKind.Reasoning),
+            ToolEvent("read", "article.md", WorkStatus.Completed, ToolKind.Read,
+                content = listOf(ToolContent.Text("Файл открыт"))),
+            ToolEvent("thought", "Размышления", WorkStatus.Completed, ToolKind.Think,
+                content = listOf(ToolContent.Markdown("Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки."))),
         ))
         AgentChatState(ChatSnapshot("review", listOf(
             UserMessage("question", ChatDraft("Всё готово?"), "14:02"),

@@ -41,7 +41,8 @@ class DisclosureAnchorTest {
         for (kind in listOf("short", "tail", "middle")) {
             runDesktopComposeUiTest(width = 780, height = 696) {
                 val step = WorkStep("one", "Подготовка", WorkStatus.Completed, events = listOf(
-                    ToolEvent("first", "Читаю", WorkStatus.Completed, (1..24).joinToString("\n") { "Вывод $it" }),
+                    ToolEvent("first", "Читаю", WorkStatus.Completed,
+                        content = listOf(ToolContent.Text((1..24).joinToString("\n") { "Вывод $it" }))),
                     ToolEvent("other", "Проверяю", WorkStatus.Completed),
                 ))
                 val reply = AgentMessage("pin", "Проверки завершены.\n\nВсе проверки пройдены.\n\nПодробности выше.",
@@ -120,7 +121,7 @@ class DisclosureAnchorTest {
     @Test fun reversalAtTrailingEdgeAndExplicitScrollTakePriority() {
         for (density in listOf(1f, 1.5f)) runDesktopComposeUiTest(1140, 930) {
             val task = WorkStep("first", "Проверить изменения", WorkStatus.Completed, events = listOf(
-                ToolEvent("run", "Сборка", WorkStatus.Completed, "Вывод теста"),
+                ToolEvent("run", "Сборка", WorkStatus.Completed, content = listOf(ToolContent.Text("Вывод теста"))),
                 ToolEvent("scan", "Проверка", WorkStatus.Completed),
             ))
             val messages = List(40) { AgentMessage("earlier-$it","Сообщение $it", "10:00") } +

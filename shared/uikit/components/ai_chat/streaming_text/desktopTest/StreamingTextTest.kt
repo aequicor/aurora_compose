@@ -39,7 +39,7 @@ private fun DesktopComposeUiTest.capture(key: String) {
 class StreamingTextTest {
     private val long = (1..17).joinToString("\n") { "Строка **$it** с `кодом`." }
 
-    @Test fun theStreamFollowsThenFoldsAndReopensAtTheStart() = runDesktopComposeUiTest(552, 530) {
+    @Test fun theStreamFollowsThenFoldsAndReopensAtTheStart() = runDesktopComposeUiTest(552, 630) {
         var text by mutableStateOf("Первая строка")
         var receiving by mutableStateOf(true)
         val events = mutableListOf<Boolean>()
@@ -51,52 +51,61 @@ class StreamingTextTest {
                 }
             }
         }
-        val panel = onNodeWithTag("stream-viewport")
+        val button = onNodeWithTag("stream-toggle")
+        val panel = onNodeWithTag("tool-preview-thinking")
         fun height() = panel.fetchSemanticsNode().size.height
-        fun offset() = onNodeWithTag("stream-list").fetchSemanticsNode().positionInRoot.y -
-            panel.fetchSemanticsNode().positionInRoot.y
         fun settle() { mainClock.advanceTimeBy(1050); waitForIdle() }
+        val document = onNodeWithText("Строка 1 с кодом.", substring = true, useUnmergedTree = true)
         settle()
-        assertEquals(180,height())
-        assertEquals(0f,offset())
-        onNodeWithTag("stream-toggle").assertDoesNotExist()
+        val firstHeight = height()
+        val top = button.fetchSemanticsNode().boundsInRoot.top
         runOnIdle { text = long }
-        mainClock.advanceTimeBy(280)
         settle()
         capture("following")
-        val end = 180 - onNodeWithTag("stream-list").fetchSemanticsNode().size.height
-        assertTrue(end<0)
-        assertEquals(end.toFloat(),offset(),1f)
-        onNodeWithTag("stream-row-16", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals(180,height())
-        panel.performMouseInput { moveTo(center); scroll(-15f) }
+        val compact = height()
+        val layouts = mutableListOf<TextLayoutResult>()
+        document.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val lines = layouts.single()
+        assertEquals(17, lines.lineCount)
+        // Inline code can raise the line height above the normal 18 sp.
+        assertEquals(lines.size.height - lines.getLineTop(15), compact - 4f, 1f)
+        assertTrue(firstHeight < compact)
+        fun assertTail() {
+            val layout = document.fetchSemanticsNode()
+            assertEquals(panel.fetchSemanticsNode().boundsInRoot.bottom,
+                layout.positionInRoot.y + layout.size.height, 1f)
+        }
+        assertTail()
+        button.performMouseInput { moveTo(center); press(); release(); exit() }
         settle()
-        assertEquals(end.toFloat(),offset(),1f)
-        mainClock.autoAdvance = false
-        runOnUiThread { receiving = false }
-        mainClock.advanceTimeBy(48)
-        assertEquals(end.toFloat(), offset(), 1f, "The last lines must stay in view as the log folds")
-        mainClock.autoAdvance = true
+        button.assertIsFocused()
+        val open = onNodeWithTag("tool-output-thinking")
+        assertTrue(open.fetchSemanticsNode().size.height > 180)
+        capture("live-open")
+        runOnIdle { text += "\nНовый токен" }
         settle()
-        panel.assertDoesNotExist()
-        assertEquals(listOf(false), events)
-        val button = onNodeWithTag("stream-toggle")
-        button.assertIsDisplayed().requestFocus().performKeyInput { pressKey(Key.Enter) }
-        settle()
-        assertEquals(0f,offset())
-        assertEquals(listOf(false,true), events)
-        onNodeWithText("Рассуждал 1 мин 5 с").assertIsDisplayed()
-        capture("review")
-        button.performKeyInput { pressKey(Key.MoveEnd) }
-        settle()
-        assertEquals(end.toFloat(),offset(),1f)
+        onNodeWithText("Новый токен", substring = true, useUnmergedTree = true).assertIsDisplayed()
         button.performKeyInput { pressKey(Key.Spacebar) }
         settle()
-        panel.assertDoesNotExist()
-        button.assertIsFocused().performTouchInput { click() }
+        assertTail()
+        runOnIdle { receiving = false }
         settle()
-        assertEquals(0f,offset())
-        assertEquals(listOf(false,true,false,true), events)
+        capture("finished")
+        assertEquals(compact, height())
+        assertEquals(panel.fetchSemanticsNode().boundsInRoot.top + 4, document.fetchSemanticsNode().positionInRoot.y, 1f)
+        assertEquals(top, button.fetchSemanticsNode().boundsInRoot.top)
+        onNodeWithText("Рассуждал 1 мин 5 с", useUnmergedTree = true).assertIsDisplayed()
+        button.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        settle()
+        open.assertIsDisplayed()
+        button.performTouchInput { click() }
+        settle()
+        panel.assertIsDisplayed()
+        button.performTouchInput { click() }
+        settle()
+        open.assertIsDisplayed()
+        assertEquals(listOf(true, false, true, false, true), events)
+        capture("review")
     }
 
     @Test fun multipleInstancesExternalStateReducedMotionAndTypography() = runDesktopComposeUiTest(440, 670) {
@@ -121,11 +130,13 @@ class StreamingTextTest {
         }
         onNodeWithText("Сводка").performClick()
         assertEquals(listOf(true),changes)
-        onNodeWithText("Строка 1 с кодом.").assertDoesNotExist()
-        val panel = onNodeWithTag("stream-viewport").fetchSemanticsNode()
-        assertEquals(60,panel.size.height) // 24 sp-scaled line plus two pairs of configured insets
+        onNodeWithTag("tool-output-thinking").assertDoesNotExist()
+        val panels = onAllNodesWithTag("tool-preview-thinking").fetchSemanticsNodes()
+        assertEquals(2, panels.size)
+        assertTrue(panels[0].size.height > panels[1].size.height)
+        assertEquals(7f + 18f * 1.2f, panels[1].size.height.toFloat(), 1f)
         runOnIdle { open = true; latest = "Обновлённый **текст**" }
-        onNodeWithText("Строка 1 с кодом.").assertIsDisplayed()
+        onNodeWithText("Строка 1 с кодом.", substring = true, useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("Обновлённый текст").assertIsDisplayed()
         onNodeWithText("**Исходник**").assertIsDisplayed()
         capture("custom")
@@ -172,7 +183,7 @@ class StreamingTextTest {
         }
         val live = AgentMessage("reply", "**Собир", status = ReplyStatus.Running, interim = "Проверяю `код")
         runOnIdle { state.receive(turn.attempt, 0, live) }
-        onNodeWithTag("stream-status").assertIsDisplayed()
+        onNodeWithTag("stream-status", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("Проверяю код").assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         onNodeWithText("Собир",useUnmergedTree=true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
@@ -185,7 +196,7 @@ class StreamingTextTest {
         mainClock.advanceTimeBy(750)
         waitForIdle()
         onNodeWithText("Готово",useUnmergedTree=true).assertIsDisplayed()
-        onNodeWithTag("stream-viewport").assertDoesNotExist()
+        onNodeWithTag("tool-preview-thinking").assertIsDisplayed()
         val toggle = onNodeWithTag("stream-toggle")
         val initial = toggle.fetchSemanticsNode().boundsInRoot
         toggle.performMouseInput { moveTo(center); click() }
@@ -194,7 +205,7 @@ class StreamingTextTest {
         assertTrue(abs(reopened.top - initial.top) <= 1f, "$initial → $reopened")
         assertEquals("Черновик",state.draft.text)
         assertEquals("**Готово**",state.snapshot.messages.last().text)
-        onNodeWithText("Строка 1 с кодом.", useUnmergedTree=true).assertIsDisplayed()
+        onNodeWithText("Строка 1 с кодом.", substring = true, useUnmergedTree=true).assertIsDisplayed()
         capture("chat-review")
     }
 
@@ -217,7 +228,7 @@ class StreamingTextTest {
             replay.performClick()
             mainClock.autoAdvance = false
             mainClock.advanceTimeBy(850)
-            onNodeWithTag("stream-status").assertExists()
+            onNodeWithTag("stream-status", useUnmergedTree = true).assertExists()
             capture("playing-$width")
             mainClock.advanceTimeBy(7400)
             mainClock.autoAdvance = true

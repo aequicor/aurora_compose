@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,7 +76,38 @@ fun AuroraMessageActions(
             message = true,
             outgoing = outgoing,
             canHover = !touch,
+            openOnHover = !touch,
         )
+    }
+}
+
+// The popup covers its trigger. Track the same hit area in both layers so dismissal
+// under a stationary pointer does not count as a second entry.
+private class TriggerHover {
+    private var inside = false
+    private var target = IntSize.Zero
+
+    fun update(position: Offset) {
+        inside = position.x >= 0 && position.x < target.width && position.y >= 0 && position.y < target.height
+    }
+
+    fun observe(controller: ChatMenuState) = Modifier.pointerInput(controller) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val mouse = event.changes.firstOrNull { it.type == PointerType.Mouse } ?: continue
+                val wasInside = inside
+                target = size
+                update(mouse.position)
+                if (!wasInside && inside && event.type == PointerEventType.Enter && !mouse.pressed && !controller.open) {
+                    controller.show(byHover = true)
+                }
+            }
+        }
+    }
+
+    fun updateFromPanel(position: Offset, anchor: IntOffset) {
+        update(position - anchor.toOffset() + target.center.toOffset())
     }
 }
 
@@ -87,6 +119,7 @@ internal fun ActionMenu(
     holdForActions: Boolean = false,
     badge: MessageReveal = MessageReveal.Visible,
     preview: Boolean = false,
+    openOnHover: Boolean = false,
     visibleBounds: () -> IntRect? = { null },
 ) {
     // An updated message can lose its last action while the popup is visible.
@@ -114,6 +147,7 @@ internal fun ActionMenu(
     }
     retainMenuHover(open && controller.hover, onTrigger || onMenu, controller.entered) { controller.close() }
     val desktopMessage = message && !touch
+    val hover = if (openOnHover && available) remember { TriggerHover() } else null
     val reveal = if (desktopMessage) rememberMessageMenuMotion(open, context == null, preview) else null
     val transition = if (desktopMessage) null else popupTransition(
         open, instant = Aurora.motion.normal.inWholeMilliseconds == 0L, reduceMotion = false,
@@ -146,7 +180,7 @@ internal fun ActionMenu(
                 detectTapGestures { tapped() }
             } else Modifier
             var armed by remember { mutableStateOf<Key?>(null) }
-            Box(modifier.fillMaxSize().then(pointer).focusRequester(anchor)
+            Box(modifier.fillMaxSize().then(hover?.observe(controller) ?: Modifier).then(pointer).focusRequester(anchor)
                 .onFocusChanged { if (!it.isFocused) armed = null }
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
@@ -179,7 +213,7 @@ internal fun ActionMenu(
                 }
             }
         } else ChatIcon(icon, title, modifier.focusRequester(anchor),
-            selected = open || icon === TranscriptIcons.Attach, size = size, onClick = toggle)
+            selected = open, size = size, iconSize = if (icon === TranscriptIcons.Attach) 22.dp else 17.dp, onClick = toggle)
         val density = LocalDensity.current
         val viewport = if (message && present) visibleBounds() else null
         val position = remember(message, outgoing, controller.pointer, density, reveal, viewport) {
@@ -220,11 +254,12 @@ internal fun ActionMenu(
                 context != null && !touch -> colors.surfaceContainer
                 else -> colors.chatBadge
             }
-            val trackHover = if (open && controller.hover) Modifier.pointerInput(controller) {
+            val trackHover = if (open && (controller.hover || hover != null)) Modifier.pointerInput(controller) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.none { it.type == PointerType.Mouse }) continue
+                        val mouse = event.changes.firstOrNull { it.type == PointerType.Mouse } ?: continue
+                        reveal?.anchorInPanel?.let { hover?.updateFromPanel(mouse.position, it) }
                         when (event.type) {
                             PointerEventType.Enter, PointerEventType.Move -> controller.visit()
                             PointerEventType.Exit -> if (controller.hover && controller.entered) controller.close()

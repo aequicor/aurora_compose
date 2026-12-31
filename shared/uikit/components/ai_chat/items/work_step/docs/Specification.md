@@ -1,6 +1,6 @@
 # Этап работы
 
-`AuroraWorkStep` группирует действия агента под одним названием. В карточке проверки можно оставить итог видимым, пока список вызовов закрыт. Для нескольких этапов с общей шкалой используйте [AuroraWorkHistory](../../../work_history/docs/Specification.md), для вывода одной операции без этапа — [AuroraToolResult](../../../tool_result/docs/Specification.md).
+`AuroraWorkStep` группирует действия агента под одним названием. В карточке проверки можно оставить итог видимым, пока список вызовов закрыт. Для нескольких этапов с общей шкалой используйте [AuroraWorkHistory](../../../work_history/docs/Specification.md), для вывода одной операции без этапа — [auroraToolResult](../../../tool_result/docs/Specification.md).
 
 Разместите пример в `AuroraTheme`. Импорты подходят для всех примеров статьи.
 
@@ -31,7 +31,8 @@ fun WorkStepSummaryExample() {
 ```kotlin
 @Composable
 fun WorkStepOutputExample() {
-    val call = ToolEvent("read", "README.md", WorkStatus.Completed, "Сборка готова", tool = ToolKind.Read)
+    val call = ToolEvent("read", "README.md", WorkStatus.Completed, ToolKind.Read,
+        content = listOf(ToolContent.Text("Сборка готова")))
     AuroraWorkStep(WorkStep("inputs", "Чтение проекта", WorkStatus.Completed, listOf(call)))
 }
 ```
@@ -40,7 +41,7 @@ fun WorkStepOutputExample() {
 2. Закройте сам этап и снова откройте. Вложенная панель вернётся в открытом состоянии.
 3. При обновлении данных передайте новый текст с прежними `step.id` и `event.id`. Открытая панель покажет новую версию. Смена идентификатора этапа сбрасывает локальный выбор, а новый идентификатор вызова начинает со скрытого вывода.
 
-[Автономный компонент](../commonMain/AuroraWorkStep.kt) сохраняет заголовок даже для единственного вызова без итога. В [WorkHistory](../../../work_history/commonMain/WorkHistory.kt) тот же этап на компьютере показывает сразу строку операции, если итог отсутствует или пуст и нет дочернего агента. В сенсорной раскладке заголовок сохраняется. В полной истории состояние вложенных результатов хранится по паре идентификаторов этапа и вызова. Для соседних вызовов выбирайте разные идентификаторы.
+[Автономный компонент](../commonMain/AuroraWorkStep.kt) сохраняет заголовок даже для единственного вызова без итога. В [WorkHistory](../../../work_history/commonMain/WorkHistory.kt) завершённый этап из одного события на компьютере показывает сразу строку операции. Промежуточный итог остаётся под ней. В сенсорной раскладке заголовок сохраняется. В полной истории состояние вложенных результатов хранится по паре идентификаторов этапа и вызова. Для соседних вызовов выбирайте разные идентификаторы.
 
 [ToolOutputBody](../../tool_output/commonMain/ToolOutput.kt) отвечает за текст, Markdown, код, изменения и вложения. Для просмотра файла передайте его в `ToolEvent.files`. Файловые операции и диаграммы подключаются через `services`, а запросы открыть ссылку поступают в `onAction`. [Автономная панель](../../../../../composer/agent-chat/commonMain/ChatUi.kt) не загружает переписку дочернего агента. Для переходов в неё используйте [виджет чата](../../../../../composer/agent-chat/docs/Specification.md).
 
@@ -51,7 +52,8 @@ fun WorkStepOutputExample() {
 fun WorkStepCompletionExample() {
     var running by remember { mutableStateOf(true) }
     val status = if (running) WorkStatus.Running else WorkStatus.Completed
-    val call = ToolEvent("build", "gradle check", status, "12 тестов пройдено", tool = ToolKind.Command)
+    val call = ToolEvent("build", "gradle check", status, ToolKind.Execute,
+        content = listOf(ToolContent.Console("gradle check", "12 тестов пройдено")))
     val result = if (running) null else "Проверка завершена"
     Column {
         AuroraWorkStep(WorkStep("tests", "Запуск тестов", status, listOf(call), result))
@@ -68,13 +70,9 @@ fun WorkStepCompletionExample() {
 @Composable
 fun WorkStepNestedStreamExample() {
     var streaming by remember { mutableStateOf(true) }
-    val thought = ToolEvent(
-        "plan", "План проверки",
-        if (streaming) WorkStatus.Running else WorkStatus.Completed,
-        if (streaming) "Проверяю поиск" else "Проверяю поиск и **порядок заметок**.",
-        OutputKind.Markdown, tool = ToolKind.Reasoning,
-    )
-    val check = ToolEvent("check", "Сортировка", WorkStatus.Completed, "Порядок сохранён")
+    val thought = ToolEvent("plan", "План проверки", if (streaming) WorkStatus.Running else WorkStatus.Completed, ToolKind.Think,
+        content = listOf(ToolContent.Markdown(if (streaming) "Проверяю поиск" else "Проверяю поиск и **порядок заметок**.")))
+    val check = ToolEvent("check", "Сортировка", WorkStatus.Completed, content = listOf(ToolContent.Text("Порядок сохранён")))
     Column {
         AuroraWorkStep(WorkStep("review", "Проверка", WorkStatus.Running, listOf(thought, check)))
         AuroraButton(if (streaming) "Готово" else "Повторить", { streaming = !streaming })
@@ -92,7 +90,7 @@ fun WorkStepNestedStreamExample() {
 @Composable
 fun ControlledWorkStepExample() {
     var open by remember { mutableStateOf(false) }
-    val call = ToolEvent("verify", "Сравнение", WorkStatus.Completed, "Отличий нет")
+    val call = ToolEvent("verify", "Сравнение", WorkStatus.Completed, content = listOf(ToolContent.Text("Отличий нет")))
     val step = WorkStep("audit", "Сравнение результатов\nна двух платформах",
         WorkStatus.Completed, listOf(call), summary = "Готово")
     Column {

@@ -70,7 +70,8 @@ class NotesRunUiTest {
         onNodeWithTag("tool-plan-thought").assertExists()
         onNodeWithTag("notes-finish").performClick()
         waitForIdle()
-        onNodeWithTag("step-release").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("step-clear-search").performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag("tool-check-thought").performScrollTo().assertIsDisplayed()
         chatCapture("notes-history-end")
     }
 }

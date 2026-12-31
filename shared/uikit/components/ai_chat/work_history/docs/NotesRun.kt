@@ -1,6 +1,8 @@
 package ru.aequicor.uikit.pages.ai_chat.work_history
 
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.WorkEntry
+import ru.aequicor.uikit.components.ai_chat.workMessage
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 import ru.aequicor.uikit.tokens.GalleryLanguage
 
@@ -10,22 +12,18 @@ import ru.aequicor.uikit.tokens.GalleryLanguage
  * process, network, clipboard or file-system access.
  */
 internal data class NotesFrame(
-    val steps: List<WorkStep>,
+    val entries: List<WorkEntry>,
     val agents: List<ChatSubagent>,
-    val reply: String,
     val finished: Boolean,
-    val commentary: String? = null,
 ) {
-    fun message(id: String) = AgentMessage(
-        id, reply, if (finished) "10:25" else "",
-        steps = steps,
-        status = if (finished) ReplyStatus.Completed else ReplyStatus.Running,
-        interim = commentary,
-    )
+    val history = workMessage("history", entries,
+        if (finished) ReplyStatus.Completed else ReplyStatus.Running, if (finished) "10:25" else "")
+    val steps get() = history.steps
+    val reply get() = history.text
+    fun message(id: String) = history.copy(id = id)
 }
 
-private data class RecordedCall(val event: ToolEvent, val note: String?)
-private data class RecordedStage(val id: String, val title: String, val calls: List<RecordedCall>)
+private data class RecordedCall(val event: ToolEvent, val note: String?, val heading: String)
 
 private fun paragraphs(vararg parts: String) = parts.joinToString("\n\n")
 private fun String.plainHeading() = replace("**", "").replace("`", "")
@@ -33,11 +31,8 @@ private fun String.fenceBody() = substringAfter('\n').substringBeforeLast("\n```
 
 internal class NotesRun(private val language: GalleryLanguage) {
     private fun t(key: S) = key.resolve(language)
-    private fun stage(id: String, title: S, vararg calls: RecordedCall) =
-        RecordedStage(id, t(title), calls.toList())
-
     private fun action(
-        id: String, heading: String, output: String, kind: ToolKind,
+        stage: S, id: String, heading: String, output: String, kind: ToolKind,
         note: String? = null, command: String? = null, agent: String? = null, failed: Boolean = false,
     ): RecordedCall {
         val patch = output.startsWith("```diff\n")
@@ -47,154 +42,139 @@ internal class NotesRun(private val language: GalleryLanguage) {
             val summary = if (id == "index") t(S.NotesFind) else source.replace("\n", " · ")
             summary + " · " + caption.substringAfterLast('·').trim()
         } else caption
-        // Keep patches selectable as diffs. In every other case keep the
-        // arguments, commentary and response together as structured Markdown.
-        val details = if (patch) output.fenceBody() else listOfNotNull(note, output).joinToString("\n\n")
+        val block = when {
+            patch -> ToolContent.Diff(output.fenceBody())
+            source != null -> ToolContent.Console(source, output.fenceBody(), exitCode = if (failed) 1 else 0)
+            else -> ToolContent.Markdown(output)
+        }
         return RecordedCall(
             ToolEvent(
                 id = id, title = label, status = if (failed) WorkStatus.Failed else WorkStatus.Completed,
-                details = details, kind = if (patch) OutputKind.Diff else OutputKind.Markdown,
-                command = source, subagentId = agent, tool = kind,
-            ), note,
+                kind = kind, content = listOf(block), subagentId = agent,
+            ), note, t(stage),
         )
     }
 
-    private fun thought(id: String, block: String): RecordedStage {
+    private fun thought(stage: S, id: String, block: String): RecordedCall {
         val title = block.substringBefore('\n').removePrefix("> ").plainHeading()
         val details = block.lineSequence().drop(1).map { it.removePrefix(">").trimStart() }.joinToString("\n").trim()
-        val event = ToolEvent(id, title, WorkStatus.Completed, details, OutputKind.Markdown, tool = ToolKind.Reasoning)
-        return RecordedStage(id, title, listOf(RecordedCall(event, null)))
+        val event = ToolEvent(id, title, WorkStatus.Completed, ToolKind.Think,
+            content = listOf(ToolContent.Markdown(details)))
+        return RecordedCall(event, null, t(stage))
     }
 
     val question = t(S.NotesQuestion)
-    private val stages = listOf(
-        stage("inspect", S.NotesPrepare,
-            action(
-                "index", t(S.NotesIndexTitle), NotesPayload.indexData, ToolKind.Command,
-                note = paragraphs(t(S.NotesIndexNote1), t(S.NotesIndexNote2)),
-                command = NotesPayload.indexCommand,
-            ),
-            action(
-                "read-files", t(S.NotesReadFilesTitle), paragraphs(NotesPayload.readFilesData1, NotesPayload.readFilesData2), ToolKind.Read,
-            ),
+    private val calls = listOf(
+        action(
+            S.NotesPrepare, "index", t(S.NotesIndexTitle), NotesPayload.indexData, ToolKind.Execute,
+            note = paragraphs(t(S.NotesIndexNote1), t(S.NotesIndexNote2)),
+            command = NotesPayload.indexCommand,
         ),
-        stage("delegate", S.NotesDelegate,
-            action(
-                "start-tests", t(S.NotesStartTestsTitle), paragraphs(NotesPayload.startTestsData1, NotesPayload.startTestsData2), ToolKind.Call,
-                note = paragraphs(t(S.NotesStartTestsNote1), t(S.NotesStartTestsNote2), t(S.NotesStartTestsNote3)),
-                agent = "agent-tests",
-            ),
-            action(
-                "start-mobile", t(S.NotesStartMobileTitle), paragraphs(NotesPayload.startMobileData1, NotesPayload.startMobileData2), ToolKind.Call,
-                agent = "agent-mobile",
-            ),
-            action("progress", t(S.NotesProgress), t(S.NotesProgressData), ToolKind.Call),
+        action(
+            S.NotesPrepare, "read-files", t(S.NotesReadFilesTitle), paragraphs(NotesPayload.readFilesData1, NotesPayload.readFilesData2), ToolKind.Read,
         ),
-        thought("plan-thought", t(S.NotesPlanThought)),
-        stage("filter", S.NotesFilters,
-            action(
-                "read-styles", t(S.NotesReadStylesTitle), paragraphs(NotesPayload.readStylesData1, NotesPayload.readStylesData2), ToolKind.Read,
-            ),
-            action(
-                "search-wai", t(S.NotesSearchWaiTitle), paragraphs(NotesPayload.searchWaiData1, NotesPayload.searchWaiData2), ToolKind.Search,
-                note = paragraphs(t(S.NotesSearchWaiNote1), t(S.NotesSearchWaiNote2)),
-            ),
-            action("write-search", t(S.NotesWriteSearchTitle), NotesPayload.writeSearchData, ToolKind.Edit),
-            action(
-                "write-toolbar", t(S.NotesWriteToolbarTitle), NotesPayload.writeToolbarData, ToolKind.Edit,
-                note = paragraphs(t(S.NotesWriteToolbarNote1), t(S.NotesWriteToolbarNote2)),
-            ),
-            action("write-list", t(S.NotesWriteListTitle), NotesPayload.writeListData, ToolKind.Edit),
-            action(
-                "notify-tests", t(S.NotesNotifyTestsTitle), paragraphs(NotesPayload.notifyTestsData1, NotesPayload.notifyTestsData2), ToolKind.Call,
-            ),
+        action(
+            S.NotesDelegate, "start-tests", t(S.NotesStartTestsTitle), paragraphs(NotesPayload.startTestsData1, NotesPayload.startTestsData2), ToolKind.Other,
+            note = paragraphs(t(S.NotesStartTestsNote1), t(S.NotesStartTestsNote2), t(S.NotesStartTestsNote3)),
+            agent = "agent-tests",
         ),
-        stage("layout", S.NotesEmpty,
-            action(
-                "mobile-review", t(S.NotesMobileReviewTitle), paragraphs(t(S.NotesMobileReviewData1), t(S.NotesMobileReviewData2), t(S.NotesMobileReviewData3), t(S.NotesMobileReviewData4), t(S.NotesMobileReviewData5), t(S.NotesMobileReviewData6), t(S.NotesMobileReviewData7)), ToolKind.Call,
-                agent = "agent-mobile",
-            ),
-            action(
-                "write-styles", t(S.NotesWriteStylesTitle), NotesPayload.writeStylesData, ToolKind.Edit,
-                note = t(S.NotesWriteStylesNote),
-            ),
+        action(
+            S.NotesDelegate, "start-mobile", t(S.NotesStartMobileTitle), paragraphs(NotesPayload.startMobileData1, NotesPayload.startMobileData2), ToolKind.Other,
+            agent = "agent-mobile",
         ),
-        thought("empty-thought", t(S.NotesEmptyThought)),
-        stage("regression", S.NotesReproduce,
-            action("write-fallback", t(S.NotesWriteFallbackTitle), NotesPayload.writeFallbackData, ToolKind.Edit),
-            action(
-                "first-tests", t(S.NotesFirstTestsTitle), NotesPayload.firstTestsData, ToolKind.Command,
-                note = t(S.NotesFirstTestsNote),
-                command = NotesPayload.firstTestsCommand,
-            ),
-            action(
-                "test-report", t(S.NotesTestReportTitle), paragraphs(t(S.NotesTestReportData1), t(S.NotesTestReportData2)), ToolKind.Call,
-                agent = "agent-tests",
-            ),
-            action(
-                "new-test", t(S.NotesNewTestTitle), NotesPayload.newTestData, ToolKind.Edit,
-                note = t(S.NotesNewTestNote),
-            ),
-            action(
-                "failed-test", t(S.NotesFailedTestTitle), NotesPayload.failedTestData, ToolKind.Command,
-                command = NotesPayload.failedTestCommand,
-                failed = true,
-            ),
-            action(
-                "fix-folder", t(S.NotesFixFolderTitle), NotesPayload.fixFolderData, ToolKind.Edit,
-                note = t(S.NotesFixFolderNote),
-            ),
+        action(S.NotesDelegate, "progress", t(S.NotesProgress), t(S.NotesProgressData), ToolKind.Other),
+        thought(S.NotesDelegate, "plan-thought", t(S.NotesPlanThought)),
+        action(
+            S.NotesDelegate, "read-styles", t(S.NotesReadStylesTitle), paragraphs(NotesPayload.readStylesData1, NotesPayload.readStylesData2), ToolKind.Read,
         ),
-        stage("types", S.NotesRetest,
-            action("notify-mobile", t(S.NotesNotifyMobileTitle), NotesPayload.notifyMobileData, ToolKind.Call),
-            action(
-                "check-types", t(S.NotesCheckTypesTitle), NotesPayload.checkTypesData, ToolKind.Command,
-                command = NotesPayload.checkTypesCommand,
-                failed = true,
-            ),
-            action(
-                "fix-types", t(S.NotesFixTypesTitle), NotesPayload.fixTypesData, ToolKind.Edit,
-                note = t(S.NotesFixTypesNote),
-            ),
-            action(
-                "retest-types", t(S.NotesRetestTypesTitle), NotesPayload.retestTypesData, ToolKind.Command,
-                command = NotesPayload.retestTypesCommand,
-            ),
+        action(
+            S.NotesFilters, "search-wai", t(S.NotesSearchWaiTitle), paragraphs(NotesPayload.searchWaiData1, NotesPayload.searchWaiData2), ToolKind.Search,
+            note = paragraphs(t(S.NotesSearchWaiNote1), t(S.NotesSearchWaiNote2)),
         ),
-        stage("browser", S.NotesBrowser,
-            action(
-                "open-app", t(S.NotesOpenAppTitle), NotesPayload.openAppData, ToolKind.Call,
-                note = t(S.NotesOpenAppNote),
-            ),
-            action("check-search", t(S.NotesCheckSearchTitle), NotesPayload.checkSearchData, ToolKind.Call),
-            action(
-                "mobile-report", t(S.NotesMobileReportTitle), paragraphs(t(S.NotesMobileReportData1), t(S.NotesMobileReportData2)), ToolKind.Call,
-                agent = "agent-mobile",
-            ),
-            action(
-                "viewports", t(S.NotesViewportsTitle), paragraphs(NotesPayload.viewportsData1, t(S.NotesViewportsData2)), ToolKind.Call,
-            ),
-            action(
-                "clear-search", t(S.NotesClearSearchTitle), NotesPayload.clearSearchData, ToolKind.Call,
-                note = paragraphs(t(S.NotesClearSearchNote1), t(S.NotesClearSearchNote2)),
-            ),
+        action(S.NotesFilters, "write-search", t(S.NotesWriteSearchTitle), NotesPayload.writeSearchData, ToolKind.Edit),
+        action(
+            S.NotesFilters, "write-toolbar", t(S.NotesWriteToolbarTitle), NotesPayload.writeToolbarData, ToolKind.Edit,
+            note = paragraphs(t(S.NotesWriteToolbarNote1), t(S.NotesWriteToolbarNote2)),
         ),
-        thought("check-thought", t(S.NotesCheckThought)),
-        stage("release", S.NotesDelivery,
-            action(
-                "build-app", t(S.NotesBuildAppTitle), NotesPayload.buildAppData, ToolKind.Command,
-                command = NotesPayload.buildAppCommand,
-            ),
-            action(
-                "inspect-diff", t(S.NotesInspectDiffTitle), NotesPayload.inspectDiffData, ToolKind.Command,
-                command = NotesPayload.inspectDiffCommand,
-            ),
-            action("review-changes", t(S.NotesReviewChangesTitle), NotesPayload.reviewChangesData, ToolKind.Read),
-            action("final-table", t(S.NotesSummary), t(S.NotesFinalTableData), ToolKind.Call),
+        action(S.NotesFilters, "write-list", t(S.NotesWriteListTitle), NotesPayload.writeListData, ToolKind.Edit),
+        action(
+            S.NotesFilters, "notify-tests", t(S.NotesNotifyTestsTitle), paragraphs(NotesPayload.notifyTestsData1, NotesPayload.notifyTestsData2), ToolKind.Other,
         ),
+        action(
+            S.NotesFilters, "mobile-review", t(S.NotesMobileReviewTitle), paragraphs(t(S.NotesMobileReviewData1), t(S.NotesMobileReviewData2), t(S.NotesMobileReviewData3), t(S.NotesMobileReviewData4), t(S.NotesMobileReviewData5), t(S.NotesMobileReviewData6), t(S.NotesMobileReviewData7)), ToolKind.Other,
+            agent = "agent-mobile",
+        ),
+        action(
+            S.NotesEmpty, "write-styles", t(S.NotesWriteStylesTitle), NotesPayload.writeStylesData, ToolKind.Edit,
+            note = t(S.NotesWriteStylesNote),
+        ),
+        thought(S.NotesEmpty, "empty-thought", t(S.NotesEmptyThought)),
+        action(S.NotesEmpty, "write-fallback", t(S.NotesWriteFallbackTitle), NotesPayload.writeFallbackData, ToolKind.Edit),
+        action(
+            S.NotesReproduce, "first-tests", t(S.NotesFirstTestsTitle), NotesPayload.firstTestsData, ToolKind.Execute,
+            note = t(S.NotesFirstTestsNote),
+            command = NotesPayload.firstTestsCommand,
+        ),
+        action(
+            S.NotesReproduce, "test-report", t(S.NotesTestReportTitle), paragraphs(t(S.NotesTestReportData1), t(S.NotesTestReportData2)), ToolKind.Other,
+            agent = "agent-tests",
+        ),
+        action(
+            S.NotesReproduce, "new-test", t(S.NotesNewTestTitle), NotesPayload.newTestData, ToolKind.Edit,
+            note = t(S.NotesNewTestNote),
+        ),
+        action(
+            S.NotesReproduce, "failed-test", t(S.NotesFailedTestTitle), NotesPayload.failedTestData, ToolKind.Execute,
+            command = NotesPayload.failedTestCommand,
+            failed = true,
+        ),
+        action(
+            S.NotesReproduce, "fix-folder", t(S.NotesFixFolderTitle), NotesPayload.fixFolderData, ToolKind.Edit,
+            note = t(S.NotesFixFolderNote),
+        ),
+        action(S.NotesReproduce, "notify-mobile", t(S.NotesNotifyMobileTitle), NotesPayload.notifyMobileData, ToolKind.Other),
+        action(
+            S.NotesReproduce, "check-types", t(S.NotesCheckTypesTitle), NotesPayload.checkTypesData, ToolKind.Execute,
+            command = NotesPayload.checkTypesCommand,
+            failed = true,
+        ),
+        action(
+            S.NotesRetest, "fix-types", t(S.NotesFixTypesTitle), NotesPayload.fixTypesData, ToolKind.Edit,
+            note = t(S.NotesFixTypesNote),
+        ),
+        action(
+            S.NotesRetest, "retest-types", t(S.NotesRetestTypesTitle), NotesPayload.retestTypesData, ToolKind.Execute,
+            command = NotesPayload.retestTypesCommand,
+        ),
+        action(
+            S.NotesBrowser, "open-app", t(S.NotesOpenAppTitle), NotesPayload.openAppData, ToolKind.Other,
+            note = t(S.NotesOpenAppNote),
+        ),
+        action(S.NotesBrowser, "check-search", t(S.NotesCheckSearchTitle), NotesPayload.checkSearchData, ToolKind.Other),
+        action(
+            S.NotesBrowser, "mobile-report", t(S.NotesMobileReportTitle), paragraphs(t(S.NotesMobileReportData1), t(S.NotesMobileReportData2)), ToolKind.Other,
+            agent = "agent-mobile",
+        ),
+        action(
+            S.NotesBrowser, "viewports", t(S.NotesViewportsTitle), paragraphs(NotesPayload.viewportsData1, t(S.NotesViewportsData2)), ToolKind.Other,
+        ),
+        action(
+            S.NotesDelivery, "clear-search", t(S.NotesClearSearchTitle), NotesPayload.clearSearchData, ToolKind.Other,
+            note = paragraphs(t(S.NotesClearSearchNote1), t(S.NotesClearSearchNote2)),
+        ),
+        thought(S.NotesDelivery, "check-thought", t(S.NotesCheckThought)),
+        action(
+            S.NotesDelivery, "build-app", t(S.NotesBuildAppTitle), NotesPayload.buildAppData, ToolKind.Execute,
+            command = NotesPayload.buildAppCommand,
+        ),
+        action(
+            S.NotesDelivery, "inspect-diff", t(S.NotesInspectDiffTitle), NotesPayload.inspectDiffData, ToolKind.Execute,
+            command = NotesPayload.inspectDiffCommand,
+        ),
+        action(S.NotesDelivery, "review-changes", t(S.NotesReviewChangesTitle), NotesPayload.reviewChangesData, ToolKind.Read),
+        action(S.NotesDelivery, "final-table", t(S.NotesSummary), t(S.NotesFinalTableData), ToolKind.Other),
     )
-    private val calls = stages.flatMap { it.calls }
-    val plan = calls.first { it.event.tool == ToolKind.Reasoning }.event
+    val plan = calls.first { it.event.kind == ToolKind.Think }.event
     val finalAnswer = paragraphs(
         t(S.NotesFinal1), t(S.NotesFinal2), t(S.NotesFinal3), t(S.NotesFinal4),
         t(S.NotesFinal5), t(S.NotesFinal6), t(S.NotesFinal7), t(S.NotesFinal8),
@@ -206,12 +186,12 @@ internal class NotesRun(private val language: GalleryLanguage) {
         if (done <= indexOf(start)) return null
         val history = calls.take(done).mapNotNull { record ->
             val event = record.event
-            if (event.subagentId != id || event.id == start) null
-            else AgentMessage(event.id, event.details)
+            if (event.subagentId != id) null
+            else AgentMessage(event.id, event.thoughtText)
         }
         return ChatSubagent(
             id, t(name), if (done <= indexOf(last)) WorkStatus.Running else WorkStatus.Completed,
-            history = history.takeIf { it.isNotEmpty() } ?: listOf(AgentMessage(start, calls[indexOf(start)].event.details)),
+            history = history,
         )
     }
 
@@ -219,64 +199,82 @@ internal class NotesRun(private val language: GalleryLanguage) {
     fun frame(completed: Int, progress: Float): NotesFrame {
         val done = completed.coerceIn(0, total)
         val amount = progress.coerceIn(0f, 1f)
-        var offset = 0
-        val rows = buildList {
-            for (stage in stages) {
-                if (offset > done) break
-                val count = stage.calls.size
-                val remaining = done - offset
-                val active = remaining < count
-                val events = stage.calls.take(remaining + 1).mapIndexed { index, record ->
-                    val event = record.event
-                    if (index < remaining) event else event.copy(
-                        status = WorkStatus.Running,
-                        details = if (event.tool == ToolKind.Reasoning) prefix(event.details, amount) else "",
-                    )
-                }
-                val explanation = stage.calls.firstOrNull { it.event.kind == OutputKind.Diff }?.note
-                add(WorkStep(
-                    stage.id, stage.title,
-                    if (active) WorkStatus.Running else WorkStatus.Completed, events,
-                    // Preserve the explanation that preceded a patch without embedding it in the diff.
-                    summary = explanation?.plainHeading()?.takeUnless { active },
-                ))
-                offset += count
-            }
-        }
         val final = done == total
-        val commentary = calls.getOrNull(done)?.note?.let { prefix(it, amount) }?.takeUnless { it.isEmpty() }
+        val entries = buildList {
+            for (index in 0..minOf(done, calls.lastIndex)) {
+                val record = calls[index]
+                val event = record.event
+                record.note?.plainHeading()?.let { note ->
+                    // The note precedes the call, even at the first tick of its animation.
+                    val text = if (index == done) prefix(note, amount / .32f).ifBlank { note.take(1) } else note
+                    add(WorkEntry.Text("before-${event.id}", text))
+                }
+                val current = if (index < done) event else record.running(amount)
+                add(WorkEntry.Item(current, record.heading))
+            }
+            if (final) add(WorkEntry.Text("answer", prefix(finalAnswer, amount)))
+        }
         val agents = listOfNotNull(
             agentHistory("agent-tests", S.NotesTests, "start-tests", "test-report", done),
             agentHistory("agent-mobile", S.NotesMobile, "start-mobile", "mobile-report", done),
         )
-        return NotesFrame(rows, agents, if (final) prefix(finalAnswer, amount) else "", final && amount == 1f, commentary)
+        return NotesFrame(entries, agents, final && amount == 1f)
     }
 
-    fun heading(index: Int): String {
-        var position = index
-        for (stage in stages) {
-            if (position < stage.calls.size) return stage.title
-            position -= stage.calls.size
+    fun heading(index: Int): String = calls.getOrNull(index)?.heading ?: t(S.NotesResult)
+
+    /** A call first shows its command, then a growing output. Completion owns the exit code. */
+    private fun RecordedCall.running(amount: Float): ToolEvent {
+        val start = when {
+            event.kind == ToolKind.Think -> 0f
+            note != null -> .4f
+            else -> .18f
         }
-        return t(S.NotesResult)
+        val fraction = ((amount - start) / (1f - start)).coerceIn(0f, 1f)
+        return event.streaming(fraction)
     }
 
-    fun streams(index: Int) = index >= total || calls[index].note != null ||
-        calls[index].event.tool == ToolKind.Reasoning
-
-    fun duration(index: Int): Int = when {
-        index >= total -> 2050
-        calls[index].event.tool == ToolKind.Reasoning -> 2600
-        calls[index].event.status == WorkStatus.Failed -> 1900
-        calls[index].note != null -> 1500
-        else -> 730
+    fun duration(index: Int): Int {
+        val call = calls.getOrNull(index) ?: return 4800
+        val latency = when (call.event.kind) {
+            ToolKind.Execute -> 2000
+            ToolKind.Think -> 2400
+            ToolKind.Edit -> 1450
+            else -> 1050
+        }
+        val reading = call.note?.let { (it.length * 6).coerceIn(650, 1800) } ?: 0
+        return latency + reading + (call.event.content.single().body.length * 3).coerceAtMost(3000)
     }
 
-    private fun prefix(text: String, progress: Float): String {
-        if (progress >= 1f) return text
-        val end = (text.length * progress).toInt()
-        return text.take(if (end > 0 && text[end - 1].isHighSurrogate()) end - 1 else end)
+}
+
+private fun prefix(text: String, progress: Float): String {
+    if (progress >= 1f) return text
+    val end = (text.length * progress).toInt()
+    return text.take(if (end > 0 && text[end - 1].isHighSurrogate()) end - 1 else end)
+}
+
+internal fun ToolEvent.streaming(progress: Float): ToolEvent {
+    var remaining = (content.sumOf { it.body.length } * progress.coerceIn(0f, 1f)).toInt()
+    val blocks = buildList {
+        for (block in content) {
+            val text = block.body
+            val part = if (remaining >= text.length) text else prefix(text, remaining.toFloat() / text.length)
+            if (part.isEmpty() && block !is ToolContent.Console) break
+            add(when (block) {
+                is ToolContent.Console -> block.copy(output = part, exitCode = null)
+                is ToolContent.Diff -> block.copy(text = part)
+                is ToolContent.Markdown -> block.copy(text = part)
+                is ToolContent.Text -> block.copy(text = part)
+                is ToolContent.Code -> block.copy(text = part)
+                is ToolContent.Image, is ToolContent.File -> break
+            })
+            remaining -= text.length
+            if (remaining <= 0) break
+        }
     }
+    return copy(status = WorkStatus.Running, content = blocks,
+        title = if (kind == ToolKind.Think) title else title.substringBefore(" · "))
 }
 
 // Responses and source snippets are a static transcript. Nothing here is executed.

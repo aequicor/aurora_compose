@@ -10,9 +10,8 @@ fun SettingsToolOutput() {
         id = "settings",
         title = "Settings.kt",
         status = WorkStatus.Completed,
-        details = "-val retries = 2\n+val retries = 3",
-        kind = OutputKind.Diff,
-        tool = ToolKind.Edit,
+        kind = ToolKind.Edit,
+        content = listOf(ToolContent.Diff("-val retries = 2\n+val retries = 3", "Settings.kt")),
     ))
 }
 
@@ -23,9 +22,10 @@ fun ReportToolOutput(onAction: (ChatAction) -> Unit) {
             id = "report",
             title = "Отчёт о проверке",
             status = WorkStatus.Completed,
-            details = "**Проверки пройдены.** [Отчёт](https://example.com/report)",
-            kind = OutputKind.Markdown,
-            files = listOf(ChatFile("report-file", "report.md", "text/markdown", size = 96)),
+            content = listOf(
+                ToolContent.Markdown("**Проверки пройдены.** [Отчёт](https://example.com/report)"),
+                ToolContent.File(ChatFile("report-file", "report.md", "text/markdown", size = 96)),
+            ),
         ),
         onAction = onAction,
     )

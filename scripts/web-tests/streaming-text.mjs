@@ -42,8 +42,9 @@ async function verify(target) {
     const area = await control.boundingBox();
     assert.ok(area && area.width>0 && area.height>0, 'Missing '+name);
     const x=area.x+Math.min(22,area.width/2), y=area.y+area.height/2;
-    await page.mouse.move(x,y,{steps:5});
-    await wait(360);
+    const live = name.startsWith('live-');
+    await page.mouse.move(x,y,{steps:live ? 1 : 5});
+    if (!live) await wait(360);
     const b=await control.boundingBox();
     // Keep the pointer still. Compare actual accessibility bounds at each browser frame.
     await control.evaluate(el=>{
@@ -61,8 +62,9 @@ async function verify(target) {
     await wait(55);
     await page.mouse.up();
     await page.waitForTimeout(75);
-    await capture(name+'-during');
-    await wait(690);
+    // Keep screenshot encoding out of the timed part of a live replay.
+    if (!live) await capture(name+'-during');
+    await wait(live ? 300 : 690);
     const samples=await page.evaluate(()=>{window.collectFrames=false;return window.probe;});
     const end=await control.boundingBox();
     samples.push(end?[end.x,end.y,end.width,end.height]:null);
@@ -70,7 +72,7 @@ async function verify(target) {
     const misses=samples.filter(r=>!r || x<r[0] || x>=r[0]+r[2] || y<r[1] || y>=r[1]+r[3]);
     const maximum=Math.max(...deltas.flat().map(Math.abs));
     metrics.push({name,tag,initial:b,point:[x,y],maximum,misses:misses.length,samples});
-    await capture(name);
+    if (!live) await capture(name);
     assert.ok(samples.length>=3 && maximum<=1 && misses.length===0,
       name+' moved '+maximum+'px, pointer missed '+misses.length+'/'+samples.length+' frames');
     if (required) await id(required).waitFor();
@@ -85,30 +87,36 @@ async function verify(target) {
       const row=page.getByText('Потоковый текст',{exact:true}).first();
       await row.waitFor();await wait();await click(row);
     }
-    await id('stream-status').waitFor({state:'detached', timeout:15000});
+    // Compose merges the running label into the clickable heading on web.
+    const state = label => id('preview-state').filter({hasText:label});
+    await state('Свёрнуто').waitFor({timeout:15000});
     await wait();
-    if (await page.locator('#stream-viewport').count()<2) await choose(1);
+    if (await page.locator('#tool-output-thinking').count()<2) await choose(1);
     await capture('component');
     const selector=await id('preview-state').boundingBox();
     await track('stream-toggle','closed');
     // The accessibility tree is committed after canvas painting on some Wasm frames.
     await id('preview-state').filter({hasText:'Свёрнуто'}).waitFor();
-    await page.locator('#stream-viewport').nth(1).waitFor({state:'detached'});
-    assert.equal(await page.locator('#stream-viewport').count(),1,'only the usage example remains open');
+    await page.locator('#tool-output-thinking').nth(1).waitFor({state:'detached'});
+    assert.equal(await page.locator('#tool-output-thinking').count(),1,'only the usage example remains open');
     await page.keyboard.press('Enter');
     await id('preview-state').filter({hasText:'Развёрнуто'}).waitFor();
-    await page.locator('#stream-viewport').nth(1).waitFor();
-    assert.equal(await page.locator('#stream-viewport').count(),2);
+    await page.locator('#tool-output-thinking').nth(1).waitFor();
+    assert.equal(await page.locator('#tool-output-thinking').count(),2);
     await click(id('stream-replay'));
-    await id('stream-status').waitFor();
-    await wait(810);
-    await capture('working');
-    await wait(2200);
+    await state('Идёт передача').waitFor();
+    await wait(180);
+    await id('tool-preview-thinking').waitFor();
+    const partial = await id('tool-preview-thinking').innerText();
+    await track('stream-toggle','live-open','tool-output-thinking');
+    assert.ok((await id('tool-output-thinking').innerText()).length > partial.length, 'text continues while open');
+    await state('Идёт передача').waitFor();
+    await track('stream-toggle','live-close','tool-preview-thinking');
     await capture('following');
-    await id('stream-status').waitFor({state:'detached'});
+    await state('Свёрнуто').waitFor({timeout:15000});
     await wait();
     assert.deepEqual(await id('preview-state').boundingBox(), selector);
-    await track('stream-toggle','review','stream-row-0');
+    await track('stream-toggle','review','tool-output-thinking');
     await page.keyboard.press('End');
     await wait(700);
     await capture('read-end');
@@ -136,16 +144,16 @@ async function verify(target) {
     await track('toggle-work-result','history-close');
     await id('step-tests').waitFor({state:'detached'});
     await choose(19);
-    await id('stream-status').waitFor();
+    await id('tool-preview-thinking').waitFor();
     await wait(1150);
     await capture('chat-reasoning');
     await click(id('chat-input'));
     await page.keyboard.insertText('Keep this draft');
-    await id('stream-status').waitFor({state:'detached',timeout:15000});
+    await page.getByText('Заголовок остаётся на месте', {exact:false}).first().waitFor({timeout:15000});
     await id('stream-toggle').waitFor();
     await wait();
     await capture('chat-completed');
-    await track('stream-toggle','chat-review','stream-row-0');
+    await track('stream-toggle','chat-review','tool-output-thinking');
     await id('chat-input').filter({hasText:'Keep this draft'}).waitFor();
     await page.setViewportSize({width:320,height:970});await wait(650);
     await capture('chat-narrow');

@@ -47,6 +47,7 @@ internal class ChatUi(
         }
     var notice by mutableStateOf<S?>(null)
     var importing by mutableStateOf(false)
+    var applyingMode by mutableStateOf(false)
     var review by mutableStateOf<List<ChatFile>>(emptyList())
     var preview by mutableStateOf<ChatFile?>(null)
     var editFile by mutableStateOf<ChatFile?>(null)
@@ -63,7 +64,7 @@ internal class ChatUi(
     fun focusInput() { if (child == null) input.requestFocus() }
 
     fun send() {
-        if (importing || review.isNotEmpty()) return
+        if (applyingMode || importing || review.isNotEmpty()) return
         val effect = state.send(services.clock()) ?: return
         navigation.cancel()
         selection.clear()
@@ -132,6 +133,8 @@ internal class ChatUi(
     }
 }
 
+internal val LocalLiveToolOutput = staticCompositionLocalOf { false }
+
 @Stable
 internal class WorkDisclosure(initiallyRunning: Boolean) {
     var open by mutableStateOf(initiallyRunning)
@@ -139,6 +142,10 @@ internal class WorkDisclosure(initiallyRunning: Boolean) {
     var interimOpen by mutableStateOf<Boolean?>(null)
     val steps = mutableStateMapOf<String, Boolean>()
     val events = mutableStateMapOf<Pair<String, String>, Boolean>()
+
+    fun expanded(step: String, event: ToolEvent, live: Boolean): Boolean =
+        events[step to event.id] ?: (live && event.status == WorkStatus.Running &&
+            event.kind != ToolKind.Think && event.hasOutput)
 
     fun fullyExpanded(history: List<WorkStep>, touch: Boolean): Boolean = open && history.all { step ->
         val visible = step.standalone(touch) || !step.expandable || steps[step.id] == true ||
@@ -169,13 +176,13 @@ internal class WorkDisclosure(initiallyRunning: Boolean) {
         if (active != running) {
             running = active
             open = active
-            interimOpen = null
+            if (active) interimOpen = null
         }
     }
 }
 
 internal val WorkStep.expandable get() = events.isNotEmpty()
 internal fun WorkStep.standalone(touch: Boolean) =
-    !touch && events.size == 1 && summary.isNullOrBlank() && events.first().subagentId == null
-internal val ToolEvent.hasOutput get() = details.isNotEmpty() || command != null || files.isNotEmpty()
-internal val ToolEvent.disclosable get() = hasOutput || (tool != ToolKind.Reasoning && subagentId == null)
+    !touch && events.size == 1 && status != WorkStatus.Running
+internal val ToolEvent.hasOutput get() = content.any { it is ToolContent.File || it is ToolContent.Image || it is ToolContent.Console || it.body.isNotEmpty() }
+internal val ToolEvent.disclosable get() = hasOutput || (kind != ToolKind.Think && subagentId == null)

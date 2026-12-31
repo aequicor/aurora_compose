@@ -63,12 +63,12 @@ internal val aiChatToolMotion = MotionProfile(
     title = AuroraStrings.ExpandCollapse,
     description = AuroraStrings.ToolResultBehavior,
     scenarios = listOf("cascade"),
-    usage = "AuroraToolResult(event, expanded = expanded, onExpandedChange = onExpand)",
+    usage = "auroraToolResult(event, expanded = expanded, onExpandedChange = onExpand)",
 )
 
 internal val aiChatHistoryMotion = MotionProfile(
-    title = AuroraStrings.ExpandCollapse,
+    title = AuroraStrings.ChatHistory,
     description = AuroraStrings.WorkHistoryBehavior,
-    scenarios = listOf("cascade"),
+    scenarios = listOf("cascade", ru.aequicor.uikit.motion.ThinkingCompletionScenario),
     usage = "AuroraWorkHistory(steps, expanded = expanded, onExpandedChange = onExpand)",
 )

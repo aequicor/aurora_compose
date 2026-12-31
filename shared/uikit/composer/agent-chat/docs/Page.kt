@@ -15,7 +15,7 @@ internal val page = Page(
     searchAliases = S.AgentChatKeywords,
     content = { AgentChatDemo() },
     includes = listOf(
-        "chat-message", "message-actions", "work-history", "prompt-composer",
+        "chat-message", "message-actions", "work-history", "prompt-composer", "working-bubble",
         "agent-request", "model-picker", "streaming-text", "chat-attachment",
         "chat-reference", "chat-code",
     ),
@@ -68,8 +68,26 @@ internal val page = Page(
             ApiParameter("modifier: Modifier = Modifier", S.ApiModifier),
             ApiParameter("services: ChatServices = ChatServices()", S.AgentChatApiServices),
             ApiParameter("backdropColor: Color = Color.Unspecified", S.AgentChatApiBackdrop),
+            ApiParameter("header: ChatHeader? = null", S.ChatHeaderHelp),
         ),
         parts = listOf(
+            ApiOverload("ChatHeader", listOf(
+                ApiParameter("project: String? = null", S.ChatProjectTitle),
+                ApiParameter("title: String? = null", S.ChatTitleLabel),
+                ApiParameter("contextPercent: Int? = null", S.ChatContextHelp),
+                ApiParameter("onRename: ((String) → Unit)? = null", S.ChatRenameHelp),
+                ApiParameter("engineSettings: (@Composable (String) → Unit)? = null", S.ChatEngineHelp),
+                ApiParameter("mode: ChatAgentMode? = null", S.ChatModeTitle),
+            )),
+            ApiOverload("ChatAgentMode", listOf(
+                ApiParameter("engineId: String", S.ChatEngine),
+                ApiParameter("selected: String?", S.ChatModeConfirmed),
+                ApiParameter("choices: Map<String, String>", S.ChatModeChoices),
+                ApiParameter("onSelect: ((String) → Unit)? = null", S.ChatModeSelect),
+                ApiParameter("pending: String? = null", S.ChatModeApplying),
+                ApiParameter("error: String? = null", S.ChatStatusError),
+                ApiParameter("descriptions: Map<String, String> = emptyMap()", S.ChatModeHints),
+            )),
             ApiOverload("ChatSnapshot", listOf(
                 ApiParameter("chatId: String", S.ChatSnapshotChatId),
                 ApiParameter("messages: List<ChatMessage> = emptyList()", S.ChatSnapshotMessages),

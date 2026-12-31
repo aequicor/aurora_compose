@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.AuroraButton
-import ru.aequicor.uikit.components.ai_chat.AuroraWorkHistory
+import ru.aequicor.uikit.components.ai_chat.*
 
 @Composable
 fun CompletedHistoryExample() {
@@ -30,7 +30,7 @@ fun ControlledHistoryExample() {
 fun LiveHistoryExample() {
     var running by remember { mutableStateOf(true) }
     val status = if (running) WorkStatus.Running else WorkStatus.Completed
-    val calls = listOf(ToolEvent("build", "Сборка", status, "Модули проверены"))
+    val calls = listOf(ToolEvent("build", "Сборка", status, content = listOf(ToolContent.Text("Модули проверены"))))
     Column {
         AuroraWorkHistory(listOf(
             WorkStep("verify", "Проверки", status, calls, if (running) "Идёт сборка" else "Готово"),
@@ -41,12 +41,25 @@ fun LiveHistoryExample() {
 
 @Composable
 fun NestedHistoryExample() {
-    val check = ToolEvent(
-        "verify", "Запуск тестов", WorkStatus.Completed,
-        details = "12 тестов пройдено", command = "gradle check", tool = ToolKind.Command,
-    )
+    val check = ToolEvent("verify", "Запуск тестов", WorkStatus.Completed, ToolKind.Execute,
+        content = listOf(ToolContent.Console("gradle check", "12 тестов пройдено")))
     AuroraWorkHistory(
-        listOf(WorkStep("tests", "Тесты", WorkStatus.Completed, listOf(check), "Успешно")),
+        listOf(WorkStep("tests", "Тесты", WorkStatus.Completed,
+            listOf(check, ToolEvent("lint", "Проверка стиля", WorkStatus.Completed)), "Успешно")),
         expanded = true,
     )
+}
+
+@Composable
+fun OrderedHistoryExample() {
+    val done = WorkStatus.Completed
+    val entries = listOf(
+        WorkEntry.Item(ToolEvent("plan", "Thinking", done, ToolKind.Think,
+            content = listOf(ToolContent.Text("Нужно проверить сборку")))),
+        WorkEntry.Item(ToolEvent("read", "Открыть журнал", done, content = listOf(ToolContent.Text("12 тестов"))), "Проверка сборки"),
+        WorkEntry.Text("report", "Все тесты прошли."),
+        WorkEntry.Item(ToolEvent("save", "Сохранить отчёт", done, content = listOf(ToolContent.Text("report.txt")))),
+        WorkEntry.Text("answer", "Отчёт готов."),
+    )
+    AuroraWorkHistoryWithAnswer(message = workMessage("reply", entries), expanded = true)
 }

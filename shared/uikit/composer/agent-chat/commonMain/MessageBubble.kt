@@ -72,7 +72,7 @@ internal fun Modifier.messageHold(label: String, open: (Offset?) -> Unit): Modif
 
 @Composable
 internal fun MessageBubble(
-    message: ChatMessage, ui: ChatUi, modifier: Modifier, holdForActions: Boolean, older: ChatMessage?,
+    message: ChatMessage, ui: ChatUi, modifier: Modifier, holdForActions: Boolean, older: ChatMessage?, detached: Boolean = false,
 ) {
     val menu = remember { ChatMenuState() }
     val interactions = remember(ui, message.id, menu) { MessageInteraction(ui, menu, message.id) }
@@ -83,14 +83,14 @@ internal fun MessageBubble(
         }
     }
     CompositionLocalProvider(LocalMessageInteraction provides interactions) {
-        MessageFrame(message, ui, modifier, holdForActions, interactions, older)
+        MessageFrame(message, ui, modifier, holdForActions, interactions, older, detached)
     }
 }
 
 @Composable
 private fun MessageFrame(
     message: ChatMessage, ui: ChatUi, modifier: Modifier, holdForActions: Boolean, targets: MessageInteraction,
-    older: ChatMessage?,
+    older: ChatMessage?, detached: Boolean,
 ) {
     val touch = getPlatform().usesTouchLayout
     val user = message as? UserMessage
@@ -114,7 +114,7 @@ private fun MessageFrame(
     LaunchedEffect(menu.open, holdForActions) {
         if (menu.open && holdForActions) targets.regions.forEach { it.selection?.clear() }
     }
-    val history = agent?.takeIf { it.steps.isNotEmpty() && ui.state.snapshot.capabilities.showTools }
+    val history = agent?.takeIf { !detached && it.steps.isNotEmpty() && ui.state.snapshot.capabilities.showTools }
     val running = agent?.status == ReplyStatus.Running
     val disclosure = remember(ui, message.id, ui.child) { ui.disclosure(message.id, running) }
     val expanded = history != null && (running || disclosure.open && !disclosure.running)
@@ -151,14 +151,11 @@ private fun MessageFrame(
     val safety = with(density) { Aurora.spacing.small.roundToPx() }
     val placement = if (inlineHeader || !access) null else targets.headingPlacement(older, safety)
     val separate = placement == MessageInteraction.HeadingPlacement.InFlow
-    val room = if (placement == MessageInteraction.HeadingPlacement.LimitedLift) {
+    val room = if (placement == MessageInteraction.HeadingPlacement.LimitedLift && ui.barBounds.isEmpty) {
         minOf(headerHeight, with(density) { Aurora.spacing.medium.roundToPx() })
     } else headerHeight
     val showSpace = expanded || separate && overlay.interactive
     val clearance = if (placement != null) historyClearance(showSpace, room, animation) else null
-    val newReply = remember(message.id) {
-        running && ui.shown.add(message.id) && history != null && agent.interim.isNullOrBlank()
-    }
     val anchor = rememberDisclosureTarget()
     val toggle = {
         if (access) {
@@ -207,7 +204,9 @@ private fun MessageFrame(
         }
         val face = surface.then(keyboard).testTag("message-${message.id}")
             .messageRegion(bodyRegion, raw, textSelection)
-        val workWidth = timeline?.let { preferredWorkWidth(it, title, true) }
+        val liveWork = running && history != null
+        val workWidth = if (liveWork || detached) agentMessageWidth(touch)
+            else timeline?.let { preferredWorkWidth(it, title, true) }
         val closedWidth = history?.let { preferredWorkWidth(it, title, false) }
         // Measure the header at full size and animate only its clearance.
         // It shares the disclosure clock with the timeline and the moving timestamp.
@@ -220,11 +219,13 @@ private fun MessageFrame(
                     headerSelection, headerRegion, anchor.modifier.then(area).onSizeChanged { headerHeight = it.height })
             }
         }, {
-            SubcomposeLayout(face.then(pointer.body).hoverable(interaction).replyArrival(newReply)
-                .messageFace(message, overlay)) { constraints ->
+            SubcomposeLayout(face.then(pointer.body).hoverable(interaction)
+                .messageFace(message, if (detached) MessageReveal.Visible else overlay)
+                .replyGrowth(liveWork || detached && running)) { constraints ->
                 val hasBody = message.text.isNotEmpty() || message.files.isNotEmpty() ||
                     message is RequestRecord || agent?.error != null || !running || history == null
-                val minimum = (closedWidth?.roundToPx() ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+                val minimum = if (liveWork || detached) constraints.maxWidth
+                    else (closedWidth?.roundToPx() ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
                 val answer = if (hasBody) subcompose("answer") {
                     MessageContent(message, content, ui, touch, textSelection, bodyRegion, workWidth,
                         if (finishing) ChatDisclosureMotion.Closed else animation)
@@ -241,7 +242,7 @@ private fun MessageFrame(
                 val work = if (timeline != null && (expanded || progress > 0f)) subcompose("work") {
                     ChatHistoryReveal(animation) {
                         Box(Modifier.onFocusChanged { inside = it.hasFocus }.focusGroup()) {
-                            WorkHistory(timeline, ui, disclosure, collapse)
+                            WorkHistory(timeline, ui, disclosure, collapse, Aurora.spacing.large)
                         }
                     }
                 }.single().measure(Constraints.fixedWidth(if (finishing) handoff.timelineWidth
@@ -262,26 +263,7 @@ private fun MessageFrame(
                     } else answer?.placeRelative(0, historyHeight)
                 }
             }
-        }), modifier = targets.modifier().then(hold).onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when {
-                event.key == Key.F10 && event.isShiftPressed -> {
-                    targets.openContext()
-                    true
-                }
-                event.key == Key.C && (event.isCtrlPressed || event.isMetaPressed) -> {
-                    val parts = ui.selection.selected(targets.activeSelection())
-                    if (parts.isNotEmpty()) copySelection(parts, copy)
-                    parts.isNotEmpty()
-                }
-                event.key == Key.Escape && (targets.selecting || ui.selection.kept.isNotEmpty()) -> {
-                    targets.regions.forEach { it.selection?.clear() }
-                    ui.selection.clear()
-                    true
-                }
-                else -> false
-            }
-        }) { (heading, reply), constraints ->
+        }), modifier = targets.modifier().then(hold).messageShortcuts(targets, copy)) { (heading, reply), constraints ->
             val body = reply.single().measure(constraints)
             val header = heading.singleOrNull()?.measure(Constraints.fixedWidth(body.width))
             val above = if (inlineHeader) {

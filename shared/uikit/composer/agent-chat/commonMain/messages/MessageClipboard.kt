@@ -21,19 +21,21 @@ import ru.aequicor.uikit.primitives.markdown.MarkdownInk
 import ru.aequicor.uikit.primitives.markdown.markdownInk
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
-/** Keep the displayed text separate from the Markdown passed back to a capable editor. */
-internal data class MessageClip(val plain: String, val markdown: String, val html: String)
+/** Code and logs are literal. A formatted message also has alternate representations for rich editors. */
+internal sealed interface MessageClip {
+    data class Source(val text: String) : MessageClip
+    data class Formatted(val plain: String, val markdown: String, val html: String) : MessageClip
+}
 
 internal expect suspend fun writeMessageClip(clipboard: Clipboard, value: MessageClip)
 
-internal suspend fun ChatUi.copyFormatted(
-    clipboard: Clipboard,
-    ink: MarkdownInk,
-    markdown: String,
-    plain: String?,
-): Boolean = try {
+private fun formattedClip(ink: MarkdownInk, markdown: String, plain: String?): MessageClip.Formatted {
     val styled = streamMarkup(markdown, ink) { }
-    writeMessageClip(clipboard, MessageClip(plain ?: styled.text, markdown, styled.clipboardHtml()))
+    return MessageClip.Formatted(plain ?: styled.text, markdown, styled.clipboardHtml())
+}
+
+private suspend fun ChatUi.copyClip(clipboard: Clipboard, value: () -> MessageClip): Boolean = try {
+    writeMessageClip(clipboard, value())
     true
 } catch (cancelled: CancellationException) {
     throw cancelled
@@ -42,15 +44,29 @@ internal suspend fun ChatUi.copyFormatted(
     false
 }
 
+internal suspend fun ChatUi.copyFormatted(
+    clipboard: Clipboard,
+    ink: MarkdownInk,
+    markdown: String,
+    plain: String?,
+): Boolean = copyClip(clipboard) { formattedClip(ink, markdown, plain) }
+
+internal class MessageCopy(private val ink: MarkdownInk, private val send: (() -> MessageClip) -> Unit) {
+    operator fun invoke(markdown: String, plain: String?) = send { formattedClip(ink, markdown, plain) }
+
+    // A paste target can prefer HTML over plain text. Do not offer markup or wrap literal source in fences.
+    fun source(text: String) = send { MessageClip.Source(text) }
+}
+
 @Composable
-internal fun rememberMessageCopy(ui: ChatUi, onSuccess: (() -> Unit)? = null): (String, String?) -> Unit {
+internal fun rememberMessageCopy(ui: ChatUi, onSuccess: (() -> Unit)? = null): MessageCopy {
     val feedback by rememberUpdatedState(onSuccess)
     val clipboard = LocalClipboard.current
     val ink = markdownInk()
     return remember(ui, clipboard, ink) {
-        { markdown, plain ->
+        MessageCopy(ink) { value ->
             ui.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                if (ui.copyFormatted(clipboard, ink, markdown, plain)) {
+                if (ui.copyClip(clipboard, value)) {
                     feedback?.invoke() ?: run { ui.notice = S.ChatCopied }
                 }
             }

@@ -83,7 +83,8 @@ class AgentChatRecordingTest {
                     val state = remember { AgentChatState(ChatSnapshot("hover", listOf(
                         AgentMessage("item", "Готово.", "14:06", steps = listOf(
                             WorkStep("s", "Проверка", WorkStatus.Completed, listOf(
-                                ToolEvent("action", "Сборка", WorkStatus.Completed, "BUILD SUCCESSFUL"),
+                                ToolEvent("action", "Сборка", WorkStatus.Completed,
+                                    content = listOf(ToolContent.Text("BUILD SUCCESSFUL"))),
                             )),
                         )),
                     ))) }

@@ -5,7 +5,6 @@ package ru.aequicor.chat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asSkiaBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
@@ -23,7 +22,7 @@ import ru.aequicor.uikit.theme.*
 /** The shadow must only be visible outside an island. Scan across the text and graphics layer
  * boundaries on Skia, including a 2x desktop backing store and the normal 100% density. */
 class FloatingIslandsTest {
-    @Test fun solidSurfacesInBothPalettes() {
+    @Test fun glassSurfacesInBothPalettes() {
         val pass = System.getenv("AURORA_CHAT_CAPTURE")
         val out = File("build/visual-gate/agent-chat/islands").apply { mkdirs() }
         val failures = mutableListOf<String>()
@@ -32,11 +31,10 @@ class FloatingIslandsTest {
             val name = "$color-${if (mode.isDark) "dark" else "light"}-$scale"
             runDesktopComposeUiTest(width = 880 * scale, height = 640 * scale) {
                 val example = GalleryCatalog.requireById("agent-chat")
-                var face = 0
+
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(scale.toFloat(), 1f)) {
                         AuroraTheme(mode, palette = palette) {
-                            face = Aurora.colors.chatComposer.toArgb()
                             example.content()
                         }
                     }
@@ -53,9 +51,9 @@ class FloatingIslandsTest {
                 fun capture(phase: String, hover: Boolean = false, popup: Boolean = false) {
                     settle()
                     val bitmap = captureToImage()
-                    val stages = listOf("agent-chat", "chat-settings", "chat-format", "chat-composer",
+                    val stages = listOf("agent-chat", "chat-settings", "chat-composer",
                         "chat-attach", "chat-input", "chat-send", "message-question", "message-result") +
-                        if (popup) listOf("chat-action-menu") else emptyList()
+                        if (popup) listOf("chat-format", "chat-action-menu") else emptyList()
                     if (pass != null) {
                         val filename = "pass-$pass-$name-$phase"
                         Image.makeFromBitmap(bitmap.asSkiaBitmap()).use { image ->
@@ -74,19 +72,23 @@ class FloatingIslandsTest {
                     val panel = composer.fetchSemanticsNode().boundsInRoot
                     val top = settings.fetchSemanticsNode().boundsInRoot
                     val edit = field.fetchSemanticsNode().boundsInRoot
-                    val format = formatter.fetchSemanticsNode().boundsInRoot
-                    assertTrue(format.left > top.right)
+                    formatter.assertDoesNotExist()
                     assertTrue(edit.left > panel.left && edit.right < panel.right)
-                    for (part in listOf("settings", "composer", "format")) {
+                    for (part in listOf("settings", "composer")) {
                         if (hover && part == "settings") continue
-                        val rect = when (part) { "settings" -> top; "format" -> format; else -> panel }
+                        val rect = if (part == "settings") top else panel
                         val xs = if (part == "composer") edit.center.x.toInt() until edit.right.toInt() - scale
                             else rect.left.toInt() + 9 * scale until rect.right.toInt() - 9 * scale
                         val ys = rect.top.toInt() + 2 * scale until rect.bottom.toInt() - 2 * scale
                         var invalid = 0
                         for (y in ys) for (x in xs) {
                             if (part != "composer" && y >= rect.top + 6 * scale && y < rect.bottom - 6 * scale) continue
-                            if (pixels[x, y].toArgb() != face) invalid++
+                            // Both glass surfaces transmit color without sharp edges.
+                            val color = pixels[x, y]
+                            val adjacent = pixels[x + 1, y]
+                            if (maxOf(kotlin.math.abs(color.red - adjacent.red),
+                                    kotlin.math.abs(color.green - adjacent.green),
+                                    kotlin.math.abs(color.blue - adjacent.blue)) > .025f) invalid++
                         }
                         if (invalid > 0) failures += "$name $phase $part ($invalid)"
                     }
@@ -96,19 +98,26 @@ class FloatingIslandsTest {
                 capture("open")
                 settings.performMouseInput { moveTo(center) }
                 capture("hover", hover = true)
+                field.performClick().performTextReplacement("Aurora")
+                field.performTextInputSelection(androidx.compose.ui.text.TextRange(0, 6))
+                formatter.assertIsDisplayed()
                 formatter.performMouseInput { moveTo(center); click() }
                 onNodeWithTag("chat-action-menu").assertIsDisplayed()
                 capture("share", popup = true)
                 onNodeWithTag("chat-action-menu").performKeyInput { pressKey(Key.Escape) }
                 anchor.performMouseInput { moveTo(Offset(width - 2f, height / 2f)) }
-                field.performClick().performTextInput("**Aurora**")
+                field.performClick().performTextReplacement("**Aurora**")
                 field.performKeyInput { pressKey(Key.Tab); keyDown(Key.ShiftLeft); pressKey(Key.Tab); keyUp(Key.ShiftLeft) }
                 field.assertIsFocused()
                 capture("filled")
                 assertEquals(32 * scale, settings.fetchSemanticsNode().size.height)
                 assertEquals(50 * scale, composer.fetchSemanticsNode().size.height)
+                assertEquals(panelBottom(composer) - 9 * scale, panelBottom(onNodeWithTag("chat-send")))
+                assertEquals(panelBottom(onNodeWithTag("prompt-field")), panelBottom(onNodeWithTag("chat-send")))
             }
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
+
+    private fun panelBottom(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot.bottom
 }

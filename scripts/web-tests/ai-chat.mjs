@@ -19,7 +19,8 @@ const group = 'Components/ai-chat';
 const height = 1050;
 // The generated registry is a separate completeness oracle. The actual IDs
 // and localized navigation labels below come exclusively from the rendered UI.
-const index = await fs.readFile('shared/build/generated/aurora/catalog/AuroraIndex.kt','utf8');
+const registryPath = process.env.AURORA_CATALOG_INDEX ?? 'shared/build/generated/aurora/catalog/AuroraIndex.kt';
+const index = await fs.readFile(registryPath, 'utf8');
 const registry = new Map();
 for (const [,prefix,id] of index.matchAll(/\.pages\.ai_chat\.((?:\w+\.)*)\w+\.page\.register\("([^"]+)"\)/g)) {
   const nested = prefix.split('.').filter(Boolean).map(part => part.replaceAll('_','-'));
@@ -189,6 +190,35 @@ async function exercise(browser, target, width, url) {
       await fs.writeFile(path.join(out,'history-'+name+'.json'),JSON.stringify(result,null,2));
     };
     await measure('initial');
+    const headingText = () => section.locator('#toggle-work-history').textContent();
+    assert.match(await headingText(), /2 этапа/);
+    const answer = section.locator('#stream-response');
+    await answer.waitFor();
+    assert.ok(await answer.evaluate(node => !node.closest('#work-history-view')));
+    await click(id('edit-summary'));
+    await settle(550);
+    assert.match(await headingText(), /1 этап/);
+    const combined = section.locator('#step-plan-thought');
+    assert.match(await combined.textContent(), /(?:^|\s)4\s/);
+    await click(combined);
+    await settle(480);
+    await section.locator('[id="tool-task"]').waitFor({timeout: 15000});
+    const groupRows = section.locator('[id="tool-plan-thought"], [id="tool-read"], [id="tool-verify"], [id="tool-task"]');
+    assert.deepEqual(await groupRows.evaluateAll(nodes => nodes.map(node => node.id)),
+      ['tool-plan-thought', 'tool-read', 'tool-verify', 'tool-task']);
+    await click(combined);
+    await settle(480);
+    await measure('combined');
+    await click(id('edit-summary'));
+    await settle(550);
+    assert.match(await headingText(), /2 этапа/);
+    await click(section.locator('#toggle-work-history'));
+    await settle(400);
+    assert.equal(await section.locator('#work-history').count(), 0);
+    await answer.waitFor();
+    await measure('answer');
+    await click(section.locator('#toggle-work-history'));
+    await settle(450);
     const panel=section.locator('#work-history-demo');
     // The stacked inspector can push the final tool outside the window. Scroll
     // in the preview gutter, never over an interactive child or the sidebar.
@@ -201,7 +231,9 @@ async function exercise(browser, target, width, url) {
       await page.mouse.wheel(0,delta);
       await settle(460);
     }
-    for (const [key, child] of [['step-build','tool-read'],['step-tests','tool-verify'],
+    await section.locator('#tool-plan-thought').waitFor();
+    assert.equal(await section.locator('#step-plan-thought').count(), 0);
+    for (const [key, child] of [['step-read','tool-read'],['tool-read','tool-output-read'],
         ['tool-verify','tool-output-verify'],['tool-task','tool-output-task']]) {
       await click(section.locator('[id="'+key+'"]'));
       await page.mouse.move(pane.x+6,start.y+12);

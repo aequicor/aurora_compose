@@ -68,6 +68,10 @@ try {
   await shot('expanded');
   await clickCenter(page, history);
   await id('step-tests').waitFor({state:'detached'});
+  assert.equal(await id('chat-format').count(), 0);
+  await clickCenter(page, id('chat-input'));
+  await page.keyboard.insertText('Selection');
+  await page.keyboard.press('Control+a');
   await clickCenter(page, id('chat-format'));
   await menu.waitFor();
   await settle();
@@ -87,6 +91,8 @@ try {
   await page.keyboard.insertText('Pen input');
   await id('chat-input').filter({hasText:'Pen input'}).waitFor();
   await shot('pen-up');
+  await page.keyboard.press('Control+a');
+  await id('chat-format').waitFor();
   const format = await center(id('chat-format'));
   await page.touchscreen.tap(format.x, format.y);
   await menu.waitFor();

@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.text.TextLayoutResult
@@ -192,6 +193,31 @@ internal class MessageInteraction(val ui: ChatUi, val menu: ChatMenuState, val i
                 }
             }
         }
+    }
+}
+
+/** Consume both halves of Copy. Foundation can otherwise overwrite the rich
+ * clipboard entry with a second plain-text copy on key release. */
+internal fun Modifier.messageShortcuts(
+    owner: MessageInteraction, copy: MessageCopy,
+): Modifier = onPreviewKeyEvent { event ->
+    when {
+        event.key == Key.C && (event.isCtrlPressed || event.isMetaPressed) -> {
+            val parts = owner.selection.selected(owner.activeSelection())
+            if (parts.isNotEmpty() && event.type == KeyEventType.KeyDown) copySelection(parts, copy)
+            parts.isNotEmpty()
+        }
+        event.type != KeyEventType.KeyDown -> false
+        event.key == Key.F10 && event.isShiftPressed -> {
+            owner.openContext()
+            true
+        }
+        event.key == Key.Escape && (owner.selecting || owner.selection.kept.isNotEmpty()) -> {
+            owner.regions.forEach { it.selection?.clear() }
+            owner.selection.clear()
+            true
+        }
+        else -> false
     }
 }
 

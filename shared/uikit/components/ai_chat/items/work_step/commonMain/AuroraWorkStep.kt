@@ -24,6 +24,7 @@ import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.LocalWorkTextStyle
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 /** A single stage always retains its title, even for one tool call without a summary. */
@@ -51,7 +52,7 @@ fun AuroraWorkStep(
                         onExpandedChange?.invoke(it)
                     },
                     manual = expanded != null || manual != null,
-                    eventExpanded = { events[it] == true },
+                    eventExpanded = { events[it.id] == true },
                     onEventChange = { id, open -> events[id] = open },
                     ui = ui, before = false, after = false, standalone = false, running = running,
                 )
@@ -77,8 +78,9 @@ private class StepAlignment(private val region: MessageRegion) : Alignment.Verti
 @Composable
 internal fun WorkStepContent(
     step: WorkStep, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, manual: Boolean,
-    eventExpanded: (String) -> Boolean, onEventChange: (String, Boolean) -> Unit,
+    eventExpanded: (ToolEvent) -> Boolean, onEventChange: (String, Boolean) -> Unit,
     ui: ChatUi, before: Boolean, after: Boolean, standalone: Boolean, running: Boolean,
+    headingOnly: Boolean = false,
 ) {
     val touch = getPlatform().usesTouchLayout
     val space = Aurora.spacing
@@ -93,11 +95,14 @@ internal fun WorkStepContent(
     val hasEvents = step.expandable
     val summary = step.summary?.takeIf { it.isNotBlank() }
     val section = workSection(expanded || standalone, running = step.status == WorkStatus.Running,
-        manual = manual, hasResult = summary != null)
+        manual = manual, hasResult = summary != null, stage = true)
+    observeMotion("work-step") {
+        mapOf("reveal" to section.progress)
+    }
     // Each keyed arrival captures its initial decision once. Distinguish restored
     // calls from later inserts without rebuilding an ID set on every stream update.
     val history = remember { object { var restored = false } }
-    val arrivals = step.events.map { call ->
+    val arrivals = if (headingOnly || !section.present) emptyList() else step.events.map { call ->
         key(call.id) {
             rememberWorkArrival(history.restored && !touch && running && section.open)
         }
@@ -134,7 +139,7 @@ internal fun WorkStepContent(
                             onTextLayout = { stepArea.textLayout = it },
                             style = Aurora.typography.titleMedium.copy(
                                 color = if (current) colors.chatInk else colors.chatTool,
-                                fontWeight = FontWeight.Normal, platformStyle = null))
+                                fontWeight = FontWeight.Normal, platformStyle = LocalWorkTextStyle.current))
                     }
                     if (hasEvents) {
                         val opacity = stageHoverAlpha(touch || hovered || focus.visible)
@@ -148,21 +153,20 @@ internal fun WorkStepContent(
                 }
                 if (hasEvents) {
                     val count = countLabel(step.events.size, S.ChatCallOne, S.ChatCallFew, S.ChatCallMany)
-                    BasicText(count, Modifier.align(alignment), style = Aurora.typography.caption.copy(color = colors.chatTool, platformStyle = null))
+                    BasicText(count, Modifier.align(alignment), style = Aurora.typography.caption.copy(color = colors.chatTool, platformStyle = LocalWorkTextStyle.current))
                 }
             }
         }
-        WorkDetails(section) {
+        if (!headingOnly) WorkDetails(section) {
             Column {
                 step.events.forEachIndexed { i, event ->
                     key(event.id) {
                         val entrance = arrivals[i]
                         val next = arrivals.getOrNull(i + 1)
-                        val thinking = event.tool == ToolKind.Reasoning && event.status == WorkStatus.Running
-                        WorkEventSlot(entrance, thinking) {
+                        WorkEventSlot(entrance) {
                             if (!standalone || i > 0) Spacer(Modifier.height(space.small).workLine(entrance))
                             ToolEventRow(
-                                event, step.id, eventExpanded(event.id),
+                                event, step.id, eventExpanded(event),
                                 { onEventChange(event.id, it) }, ui, before || !standalone || i > 0,
                                 after || i < step.events.lastIndex || summary != null, offset,
                                 entrance, next,
@@ -173,7 +177,7 @@ internal fun WorkStepContent(
             }
         }
         // A stage result remains readable when the event list is folded.
-        if (summary != null) {
+        if (!headingOnly && summary != null) {
             StageResult(section) {
                 BasicText(summary, Modifier.fillMaxWidth().workLine()
                     .padding(start = offset, top = if (hasEvents) space.small else space.extraSmall),

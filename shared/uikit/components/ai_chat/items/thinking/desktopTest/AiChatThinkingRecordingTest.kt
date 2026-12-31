@@ -3,6 +3,7 @@
 package ru.aequicor
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
@@ -12,6 +13,22 @@ import ru.aequicor.uikit.components.ai_chat.items.AuroraThinking
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class AiChatThinkingRecordingTest {
+    @Test fun finishStream() {
+        var streaming by mutableStateOf(true)
+        recordMotion(
+            "thinking", "thinking-completion", 376, 104, 24,
+            content = {
+                Box(Modifier.fillMaxSize().padding(12.dp)) {
+                    AuroraThinking(S.ThinkingDemoPlan.text, streaming = streaming)
+                }
+            },
+            before = { runOnIdle { streaming = true } },
+            keyframes = listOf(0, 6, 10, 13, 17, 24),
+        ) { frame ->
+            if (frame == 3) runOnUiThread { streaming = false }
+        }
+    }
+
     @Test fun expandAndCollapse() = recordMotion(
         "thinking", "cascade", 376, 216, 44,
         content = {

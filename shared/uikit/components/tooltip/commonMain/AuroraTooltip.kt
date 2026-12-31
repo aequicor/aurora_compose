@@ -70,18 +70,17 @@ fun AuroraTooltip(
                 popupPositionProvider = remember(group, inset) { TooltipPosition(group, inset) },
                 properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
             ) {
-                // Include the gap in the hover region so the pointer can reach the hint.
-                TooltipLabel(text, leading, Modifier.hoverable(hover))
+                TooltipLabel(text, leading)
             }
         }
     }
 }
 
 @Composable
-private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?, modifier: Modifier) {
+private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?) {
     val spacing = Aurora.spacing
     Row(
-        modifier = modifier.widthIn(max = 280.dp).padding(vertical = spacing.extraSmall)
+        modifier = Modifier.widthIn(max = 280.dp).padding(vertical = spacing.extraSmall)
             .background(Aurora.colors.textPrimary, Aurora.shapes.small)
             .padding(horizontal = spacing.medium, vertical = spacing.small)
             .smoothContentSize(),

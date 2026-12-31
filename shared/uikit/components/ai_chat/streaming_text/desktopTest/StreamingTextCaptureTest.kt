@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.*
@@ -65,10 +66,14 @@ class StreamingTextCaptureTest {
                 mainClock.advanceTimeBy(1000)
                 waitForIdle()
                 val prefix = "pass-$pass-$name"
-                val tags = mapOf("root" to "streaming-text","trigger" to "stream-toggle",
-                    "viewport" to "stream-viewport","list" to "stream-list")
-                dir.resolve("$prefix.tsv").writeText(tags.entries.joinToString("\n") { (k,v) ->
-                    val node = onNodeWithTag(v, useUnmergedTree = true).fetchSemanticsNode()
+                val body = hasAnyAncestor(hasTestTag("tool-output-thinking")) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+                val regions = mapOf(
+                    "root" to hasTestTag("streaming-text"), "trigger" to hasTestTag("stream-toggle"),
+                    "viewport" to hasTestTag("tool-output-thinking"), "list" to body,
+                )
+                dir.resolve("$prefix.tsv").writeText(regions.entries.joinToString("\n") { (k, matcher) ->
+                    val node = onNode(matcher, useUnmergedTree = true).fetchSemanticsNode()
                     val xy = node.positionInRoot
                     listOf(k,xy.x.roundToInt(),xy.y.roundToInt(), node.size.width,node.size.height).joinToString("\t")
                 }+"\n")
@@ -82,7 +87,7 @@ class StreamingTextCaptureTest {
             capture("open")
             button.performMouseInput { moveTo(center) }
             capture("share")
-            onNodeWithTag("stream-viewport").performMouseInput { moveTo(center); scroll(45f) }
+            onNodeWithTag("tool-output-thinking").performMouseInput { moveTo(center); scroll(45f) }
             capture("bottom")
         }
     }

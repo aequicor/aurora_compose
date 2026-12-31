@@ -23,7 +23,7 @@ fun ControlledThinkingExample() {
     var open by remember { mutableStateOf(false) }
     AuroraThinking(
         text = "Проверяю **поиск**.\nСохраняю сортировку.\nПроверяю пустую папку.",
-        title = "Thinking · Проверка",
+        title = "Проверка",
         expanded = open,
         onExpandedChange = { open = it },
     )
@@ -36,7 +36,6 @@ fun StreamingThinkingExample() {
     Column {
         AuroraThinking(
             text = if (streaming) start else start + " Пустая папка и отсутствие совпадений теперь различаются.",
-            title = "Thinking · Итог проверки",
             streaming = streaming,
         )
         AuroraButton(if (streaming) "Завершить" else "Повторить", { streaming = !streaming })

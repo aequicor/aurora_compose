@@ -3,8 +3,8 @@ package ru.aequicor.uikit.gallery.motion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -13,9 +13,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import ru.aequicor.uikit.motion.LocalMotionFrame
 import ru.aequicor.uikit.motion.MotionFrame
-import kotlin.math.abs
+import ru.aequicor.uikit.motion.ThinkingCompletionScenario
 
 /** The player owns time. Direct interaction hands control back to the demo. */
 @Stable
@@ -71,6 +72,7 @@ internal fun <T> rememberExampleValue(key: String, initial: T): MutableState<T> 
 /** Map recorded distances to the current example's layout, including translated content. */
 internal fun Recording.previewFrames(scenario: String): List<MotionFrame> {
     val channel = when (scenario) {
+        ThinkingCompletionScenario -> "headReveal"
         "press-expand" -> "height"
         "hover" -> "luminance"
         "focus", "glide" -> "y"

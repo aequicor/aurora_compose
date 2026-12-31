@@ -1,34 +1,34 @@
-376	252	2	5	0	7	15	23	32
-0	width=344.0	height=32.0
-16	width=344.0	height=32.0
-92	width=344.0	height=32.0
-108	width=344.0	height=32.0
-124	width=344.0	height=33.5
-140	width=344.0	height=39.0
-156	width=344.0	height=50.5
-172	width=344.0	height=70.5
-188	width=344.0	height=91.5
-204	width=344.0	height=108.5
-220	width=344.0	height=120.0
-236	width=344.0	height=128.5
-252	width=344.0	height=134.5
-268	width=344.0	height=138.5
-284	width=344.0	height=141.0
-300	width=344.0	height=143.0
-316	width=344.0	height=144.0
-392	width=344.0	height=144.0
-408	width=344.0	height=144.0
-424	width=344.0	height=142.5
-440	width=344.0	height=137.0
-456	width=344.0	height=125.5
-472	width=344.0	height=105.5
-488	width=344.0	height=84.5
-504	width=344.0	height=67.5
-520	width=344.0	height=56.0
-536	width=344.0	height=47.5
-552	width=344.0	height=41.5
-568	width=344.0	height=37.5
-584	width=344.0	height=35.0
-600	width=344.0	height=33.0
-616	width=344.0	height=32.0
-632	width=344.0	height=32.0
+376	252	2	5	0	7	16	23	32
+0	alpha=0.0	reveal=0.0	scale=1.0	arrow=0.0	width=344.0	height=32.0
+32	alpha=0.0	reveal=0.0	scale=1.0	arrow=0.0	width=344.0	height=32.0
+48	alpha=0.0	reveal=0.0	scale=1.0	arrow=0.0	width=344.0	height=32.0
+64	alpha=1.0	reveal=0.0	scale=1.0	arrow=0.0	width=344.0	height=32.0
+80	alpha=1.0	reveal=0.012837067	scale=1.0	arrow=0.04993081	width=344.0	height=33.5
+96	alpha=1.0	reveal=0.061304048	scale=1.0	arrow=0.27805388	width=344.0	height=39.0
+112	alpha=1.0	reveal=0.16713871	scale=1.0	arrow=0.6135948	width=344.0	height=50.5
+128	alpha=1.0	reveal=0.34249297	scale=1.0	arrow=0.814432	width=344.0	height=70.5
+144	alpha=1.0	reveal=0.53328544	scale=1.0	arrow=0.92077625	width=344.0	height=91.5
+160	alpha=1.0	reveal=0.68165153	scale=1.0	arrow=0.9752677	width=344.0	height=108.5
+176	alpha=1.0	reveal=0.78678226	scale=1.0	arrow=0.9975597	width=344.0	height=120.0
+192	alpha=1.0	reveal=0.8610593	scale=1.0	arrow=1.0	width=344.0	height=128.5
+208	alpha=1.0	reveal=0.9136674	scale=1.0	arrow=1.0	width=344.0	height=134.5
+224	alpha=1.0	reveal=0.9504689	scale=1.0	arrow=1.0	width=344.0	height=138.5
+240	alpha=1.0	reveal=0.9752677	scale=1.0	arrow=1.0	width=344.0	height=141.0
+256	alpha=1.0	reveal=0.9906355	scale=1.0	arrow=1.0	width=344.0	height=143.0
+288	alpha=1.0	reveal=1.0	scale=1.0	arrow=1.0	width=344.0	height=144.0
+304	alpha=1.0	reveal=1.0	scale=1.0	arrow=1.0	width=344.0	height=144.0
+320	alpha=1.0	reveal=1.0	scale=1.0	arrow=1.0	width=344.0	height=144.0
+336	alpha=0.98716295	reveal=0.98716295	scale=1.0	arrow=0.9500692	width=344.0	height=142.5
+352	alpha=0.93869597	reveal=0.93869597	scale=1.0	arrow=0.7219461	width=344.0	height=137.0
+368	alpha=0.8328613	reveal=0.8328613	scale=1.0	arrow=0.38640523	width=344.0	height=125.5
+384	alpha=0.65750706	reveal=0.65750706	scale=1.0	arrow=0.18556798	width=344.0	height=105.5
+400	alpha=0.46671456	reveal=0.46671456	scale=1.0	arrow=0.07922369	width=344.0	height=84.5
+416	alpha=0.31834847	reveal=0.31834847	scale=1.0	arrow=0.024732292	width=344.0	height=67.5
+432	alpha=0.21321774	reveal=0.21321774	scale=1.0	arrow=0.0024403334	width=344.0	height=56.0
+448	alpha=0.13894069	reveal=0.13894069	scale=1.0	arrow=0.0	width=344.0	height=47.5
+464	alpha=0.08633262	reveal=0.08633262	scale=1.0	arrow=0.0	width=344.0	height=41.5
+480	alpha=0.049531102	reveal=0.049531102	scale=1.0	arrow=0.0	width=344.0	height=37.5
+496	alpha=0.024732292	reveal=0.024732292	scale=1.0	arrow=0.0	width=344.0	height=35.0
+512	alpha=0.009364486	reveal=0.009364486	scale=1.0	arrow=0.0	width=344.0	height=33.0
+528	alpha=0.0016174912	reveal=0.0016174912	scale=1.0	arrow=0.0	width=344.0	height=32.0
+544	alpha=0.0	reveal=0.0	scale=1.0	arrow=0.0	width=344.0	height=32.0

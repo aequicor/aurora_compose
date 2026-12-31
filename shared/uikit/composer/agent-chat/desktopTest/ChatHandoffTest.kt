@@ -75,7 +75,7 @@ class ChatHandoffTest {
             onNodeWithTag("message-same").performMouseInput { moveTo(center) }
             settle()
             onNodeWithTag("toggle-work-same").performClick()
-            onNodeWithTag("step-check").performClick()
+            onNodeWithTag("step-check").assertDoesNotExist()
             settle()
             val open = onNodeWithTag("subagent-review")
             open.performClick()
@@ -113,8 +113,8 @@ class ChatHandoffTest {
     @Test fun aQuoteRevealsAStoppedToolEvenWhenItsReplyFinishedOffscreen() {
         for (width in listOf(320, 1280)) runDesktopComposeUiTest(width, 768) {
             val step = WorkStep("check", "Проверка", WorkStatus.Completed, listOf(
-                ToolEvent("unit", "Модули", WorkStatus.Completed, "Готово"),
-                ToolEvent("verify", "Клиент", WorkStatus.Completed, "Результат"),
+                ToolEvent("unit", "Модули", WorkStatus.Completed, content = listOf(ToolContent.Text("Готово"))),
+                ToolEvent("verify", "Клиент", WorkStatus.Completed, content = listOf(ToolContent.Text("Результат"))),
             ))
             val turn = ChatTurn(ChatAttempt("stream", 1), null, "live")
             val reply = AgentMessage("live", "Ответ", steps = listOf(step), status = ReplyStatus.Running)

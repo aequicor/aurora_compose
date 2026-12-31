@@ -1,0 +1,297 @@
+package ru.aequicor.uikit.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.rememberSelectionState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import ru.aequicor.getPlatform
+import ru.aequicor.uikit.components.ai_chat.*
+import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
+import ru.aequicor.uikit.motion.*
+import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.AuroraStrings as S
+
+// A few short labels can share the original message's lazy slot and Motion clock.
+// Cap both item count and source size. Never measure large bodies to make this choice.
+private fun List<WorkStep>.isCompactSummary(linesPerBlock: Int = 24): Boolean {
+    var remaining = 8
+    var budget = 2048
+    if (size > remaining) return false
+    for (step in this) {
+        remaining -= step.events.size
+        if (remaining < 0) return false
+        budget -= step.summary?.length ?: 0
+        for (event in step.events) {
+            if (event.content.size > 2) return false
+            for (block in event.content) {
+                if (block is ToolContent.Image || block is ToolContent.File) return false
+                budget -= block.source.length
+                if (budget < 0 || block.source.count { it == '\n' } >= linesPerBlock) return false
+            }
+        }
+    }
+    return budget >= 0
+}
+
+/** One interval per block. Neither the list keys nor the strings for offscreen slices
+ * are built when a user expands a long result. Positions are stored in reading order. */
+internal class TranscriptRows(
+    messages: List<ChatMessage>, ui: ChatUi, touch: Boolean, showTools: Boolean, val live: Boolean,
+) {
+    internal class Interval(
+        val start: Int, val message: ChatMessage, val older: ChatMessage?, val type: String,
+        val step: WorkStep? = null, val event: ToolEvent? = null, val blockIndex: Int = 0,
+        val block: ToolContent? = null, val before: Boolean = false, val after: Boolean = false,
+    ) {
+        val prefix = buildString {
+            fun segment(id: String) { append(id.length).append(':').append(id) }
+            segment(message.id)
+            step?.let { segment(it.id) }
+            event?.let { segment(it.id) }
+            append(':').append(type).append(':').append(blockIndex)
+        }
+        fun key(row: Int): String = if (type == "bubble") message.id else "work:$prefix:$row"
+    }
+
+    private val spans = ArrayList<Interval>(messages.size)
+    private val first = mutableMapOf<String, Int>()
+    var size = 0
+        private set
+    val newestFirstRow: Int
+
+    init {
+        messages.forEachIndexed { index, message ->
+            val older = messages.getOrNull(index - 1)
+            first[message.id] = spans.size
+            fun add(
+                type: String, step: WorkStep? = null, event: ToolEvent? = null, blockIndex: Int = 0,
+                block: ToolContent? = null, before: Boolean = false, after: Boolean = false,
+            ) {
+                spans.add(Interval(size, message, older, type, step, event, blockIndex, block, before, after))
+                size += if (block == null) 1 else block.slices.size - if (blockIndex == 0) 1 else 0
+            }
+            val agent = message as? AgentMessage
+            val running = agent?.status == ReplyStatus.Running
+            val work = if (showTools && agent != null && agent.steps.isNotEmpty())
+                ui.disclosure(agent.id, running) else null
+            fun visible(step: WorkStep) = step.standalone(touch) ||
+                (work?.steps?.get(step.id) ?: (step.status == WorkStatus.Running))
+            // Keep a single animated surface for a bounded summary. The choice is
+            // independent of disclosure, so opening a step never replaces its anchor.
+            if (work == null || agent == null || !(running || work.open && !work.running) ||
+                (agent.steps.size <= 8 && agent.steps.none { it.expandable && visible(it) }) ||
+                agent.steps.isCompactSummary()) {
+                add("bubble")
+                return@forEachIndexed
+            }
+            add("history")
+            if (!agent.interim.isNullOrBlank()) add("interim")
+            agent.steps.forEachIndexed stage@{ i, step ->
+                val standalone = step.standalone(touch)
+                val following = i < agent.steps.lastIndex
+                // An isolated stage can keep two short slices together under
+                // the same 2 KiB budget. Its calls then fold as the summary grows.
+                if (listOf(step).isCompactSummary(linesPerBlock = 48)) {
+                    add("stage", step, before = i > 0, after = following)
+                    return@stage
+                }
+                if (!standalone) add("step", step, before = i > 0, after = following)
+                if (visible(step)) step.events.forEachIndexed { j, event ->
+                    val opened = work.expanded(step.id, event, live) && event.disclosable
+                    add("tool", step, event, before = i > 0 || !standalone || j > 0,
+                        after = following || j < step.events.lastIndex || !step.summary.isNullOrBlank())
+                    if (event.disclosable) add("panel", step, event)
+                    if (opened) {
+                        event.outputBlocks.forEachIndexed { k, block ->
+                            if (k > 0 || block.slices.size > 1) add("output-" + block.typeKey, step, event, k, block)
+                        }
+                    }
+                }
+                if (!step.summary.isNullOrBlank()) add("summary", step)
+            }
+            if (!running || agent.text.isNotEmpty() || agent.files.isNotEmpty() || agent.error != null) {
+                add("divider")
+                add("answer")
+            } else add("end")
+        }
+        newestFirstRow = messages.lastOrNull()?.let { size - 1 - spans[first.getValue(it.id)].start } ?: 0
+    }
+
+    fun interval(index: Int): Interval {
+        val position = size - 1 - index
+        val hit = spans.binarySearchBy(position) { it.start }
+        return spans[if (hit >= 0) hit else -hit - 2]
+    }
+
+    fun key(index: Int): String {
+        val span = interval(index)
+        return span.key(size - 1 - index - span.start)
+    }
+
+    fun position(id: String, target: MessageTarget): Int? {
+        val begin = first[id] ?: return null
+        val fallback = size - 1 - spans[begin].start
+        for (i in begin until spans.size) {
+            val span = spans[i]
+            if (span.message.id != id) break
+            if (span.type == "bubble") return fallback
+            if (target.stepId != null && target.stepId != span.step?.id) continue
+            if (span.type == "stage" && target.stepId != null) return size - 1 - span.start
+            if (target.eventId != null && target.eventId != span.event?.id) continue
+            val matches = when (target.part) {
+                MessagePart.History -> span.type == "history"
+                MessagePart.Step -> span.type == "step"
+                MessagePart.Interim -> span.type == "interim"
+                MessagePart.Tool -> span.type == "tool"
+                MessagePart.Body -> span.type == "answer"
+                else -> if (target.eventId == null) span.type == "answer"
+                    else if (target.blockIndex == 0 && target.offset == 0) span.type == "panel"
+                    else span.block != null && target.blockIndex == span.blockIndex
+            }
+            if (matches) {
+                val skip = if (span.block != null && span.blockIndex == 0) 1 else 0
+                return size - 1 - span.start - ((span.block?.slices?.indexAt(target.offset) ?: 0) - skip).coerceAtLeast(0)
+            }
+        }
+        return fallback
+    }
+}
+
+@Composable
+internal fun TranscriptRows.RowAt(
+    index: Int, ui: ChatUi, list: LazyListState, holdForActions: Boolean,
+    arrival: WorkArrival?,
+) {
+    val span = interval(index)
+    val message = span.message
+    val previous = span.older
+    val touch = getPlatform().usesTouchLayout
+    val space = Aurora.spacing
+    val gap = when {
+        previous == null || (span.type != "bubble" && span.type != "history") -> 0.dp
+        touch -> 14.dp
+        message is AgentMessage && previous is AgentMessage &&
+            (message.promptId ?: message.id) == (previous.promptId ?: previous.id) -> space.small
+        message is UserMessage && previous is UserMessage &&
+            (message.promptId ?: message.id) == (previous.promptId ?: previous.id) -> space.small
+        else -> space.medium
+    }
+    if (span.type == "bubble" || span.type == "answer") {
+        MessageBubble(message, ui, Modifier.padding(top = gap), holdForActions, previous,
+            detached = span.type == "answer")
+        return
+    }
+    val agent = message as AgentMessage
+    val running = agent.status == ReplyStatus.Running
+    val work = ui.disclosure(agent.id, running)
+    val step = span.step
+    val event = span.event
+    val slice = size - 1 - index - span.start
+    val rowKey = span.key(slice)
+    WorkRowFrame(agent, ui, rowKey, gap, touch, span.type, arrival) {
+        when (span.type) {
+            "history" -> {
+                val region = rememberMessageRegion(MessageTarget(MessagePart.History))
+                val title = workTitle(agent.steps.size)
+                val selection = rememberSelectionState()
+                val anchor = rememberDisclosureTarget()
+                val toggle = { anchor.hold(); work.open = false }
+                val interaction = remember { MutableInteractionSource() }
+                Column(Modifier.testTag("work-${agent.id}").then(if (running && agent.text.isEmpty()) Modifier.testTag("message-${agent.id}") else Modifier)) {
+                    if (!running) WorkHeader(agent, true, title, toggle, interaction, MessageReveal.Visible,
+                        chatDisclosure(true, interaction), selection, region,
+                        anchor.modifier.messageRegion(region, title, selection, format = OutputKind.Text))
+                    Spacer(Modifier.height(space.large))
+                }
+            }
+            "end" -> Spacer(Modifier.height(space.large))
+            "divider" -> {
+                Spacer(Modifier.height(space.large))
+                Spacer(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.borderStrong))
+            }
+            "interim" -> ActivityStream(agent, ui, Modifier.padding(bottom = space.small))
+            "stage", "step" -> {
+                requireNotNull(step)
+                val choice = work.steps[step.id]
+                WorkStepContent(step, choice ?: (step.status == WorkStatus.Running),
+                    { work.steps[step.id] = it }, choice != null,
+                    { work.expanded(step.id, it, live) },
+                    { id, open -> work.events[step.id to id] = open },
+                    ui, span.before, span.after, step.standalone(touch), running, headingOnly = span.type == "step")
+            }
+            "summary" -> BasicText(requireNotNull(step?.summary),
+                Modifier.fillMaxWidth().workLine().padding(start = if (touch) 40.dp else 18.dp, top = space.small),
+                style = messageStyle())
+            else -> {
+                requireNotNull(event)
+                requireNotNull(step)
+                val id = step.id to event.id
+                val target = MessageTarget(MessagePart.Tool, step.id, event.id)
+                val change: (Boolean) -> Unit = { open ->
+                    val heading = position(agent.id, target)
+                    val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == heading }?.offset
+                    ui.navigation.holdHeading(agent.id, target, offset)
+                    work.events[id] = open
+                }
+                when (span.type) {
+                    "tool" -> {
+                        if (span.before) Spacer(Modifier.height(space.small).workLine())
+                        ToolHeader(event, step.id, work.expanded(step.id, event, live), change,
+                            ui = ui, before = span.before, after = span.after)
+                    }
+                    "panel" -> ToolPanel(event, step.id, work.expanded(step.id, event, live), change, ui)
+                    else -> OutputSlice(event, step.id, requireNotNull(span.block), span.blockIndex,
+                        if (span.blockIndex == 0) slice + 1 else slice, ui) {
+                        change(false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkRowFrame(
+    message: AgentMessage, ui: ChatUi, rowKey: String, gap: Dp, touch: Boolean, type: String, arrival: WorkArrival?,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    val owner = remember(ui, rowKey) { MessageInteraction(ui, ChatMenuState(), message.id) }
+    val source = remember(message.id, message.text) { MessageReference(message.id, message.text) }
+    SideEffect { owner.source = source }
+    DisposableEffect(owner) {
+        ui.navigation.fragments.add(owner)
+        onDispose { ui.navigation.fragments.remove(owner) }
+    }
+    val copy = rememberMessageCopy(ui)
+    val menu = owner.menu
+    val space = Aurora.spacing
+    val hold = if (touch) Modifier.messageHold(S.ChatMore.text) { at ->
+        val origin = owner.origin?.takeIf { it.isAttached }?.positionInWindow()
+        owner.openContext(if (origin != null && at != null) origin + at else null, touch = true)
+    } else Modifier
+    CompositionLocalProvider(LocalMessageInteraction provides owner) {
+        MessageRow(false, touch, Modifier.padding(top = gap), body = {
+            Column(Modifier.widthIn(max = agentMessageWidth(touch)).fillMaxWidth()
+                .messageSurface(Aurora.shapes.large, Aurora.colors.surfaceContainer, Aurora.colors.border,
+                    if (type == "history") MessageReveal.Hidden else MessageReveal.Visible, joinBottom = type != "end")
+                .then(owner.modifier()).then(hold).messageShortcuts(owner, copy)
+                .replyGrowth(message.status == ReplyStatus.Running && type != "history" && type != "end")
+                .workArrivalHeight(arrival)
+                .padding(horizontal = space.medium), content = body)
+        }, badge = {
+            if (menu.context != null) {
+                val actions = messageOptions(message, source, ui, touch, menu.context, null, copy)
+                ChatMenu(ChatIcons.More, S.ChatMore.text, actions, controller = menu,
+                    message = true, badge = MessageReveal.Hidden)
+            }
+        })
+    }
+}

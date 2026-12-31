@@ -20,6 +20,23 @@ internal class ReferenceJump(val id: String, val target: MessageTarget)
 
 internal class ReferenceNavigation : NestedScrollConnection {
     val rows = mutableMapOf<String, MessageInteraction>()
+    val fragments = mutableSetOf<MessageInteraction>()
+    private var heading: ReferenceJump? = null
+    private var headingOffset: Int? = null
+
+    fun holdHeading(id: String, target: MessageTarget, offset: Int?) {
+        heading = ReferenceJump(id, target)
+        headingOffset = offset
+    }
+
+    fun applyHeading(projection: TranscriptRows, list: LazyListState) {
+        val request = heading ?: return
+        heading = null
+        val index = projection.position(request.id, request.target) ?: return
+        // Offsets are measured from the bottom in the reversed conversation.
+        list.requestScrollToItem(index, -(headingOffset ?: 0))
+    }
+
     private var frame: LayoutCoordinates? = null
     var pending by mutableStateOf<ReferenceJump?>(null)
     var marked by mutableStateOf<ReferenceJump?>(null)
@@ -54,22 +71,21 @@ internal class ReferenceNavigation : NestedScrollConnection {
     @Composable
     fun Follow(
         ui: ChatUi, list: LazyListState, anchor: DisclosureViewport,
-        header: Int, footer: Int, height: Int,
+        header: Int, footer: Int, height: Int, projection: TranscriptRows,
     ) {
         val request = pending ?: return
         val gap = with(LocalDensity.current) { Aurora.spacing.medium.roundToPx() }
         val duration = Aurora.motion.slow.inWholeNanoseconds
-        LaunchedEffect(request, header, footer, height, list) {
-            val messages = ui.state.snapshot.messages
-            val index = messages.indexOfFirst { it.id == request.id }
-            if (index < 0) {
+        LaunchedEffect(request, header, footer, height, list, projection) {
+            val index = projection.position(request.id, request.target)
+            if (index == null) {
                 pending = null
                 ui.notice = S.ChatUnavailable
                 return@LaunchedEffect
             }
             anchor.release()
-            if (list.layoutInfo.visibleItemsInfo.none { it.key == request.id }) {
-                list.scrollToItem(messages.lastIndex - index)
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                list.scrollToItem(index)
             }
             val low = (header + gap).toFloat()
             val high = (height - footer - gap).toFloat().coerceAtLeast(low)
@@ -83,7 +99,7 @@ internal class ReferenceNavigation : NestedScrollConnection {
             while (pending === request && (elapsed <= duration || quiet < 3)) {
                 elapsed = withFrameNanos { it } - start
                 if (list.isScrollInProgress || pending !== request) break
-                val areas = rows[request.id]?.regions.orEmpty()
+                val areas = rows[request.id]?.regions.orEmpty() + fragments.filter { it.id == request.id }.flatMap { it.regions }
                 target = areas.firstOrNull { it.target == location && it.coordinates?.isAttached == true }
                 val region = target ?: areas.firstOrNull { it.target.part == MessagePart.Body }
                 val rect = region?.let(::position)
