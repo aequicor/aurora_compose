@@ -154,6 +154,7 @@ fun SessionChat(
 - Передавайте `ChatAction.Send` вместе с полным черновиком в одну операцию приложения. Для асинхронного подтверждения используйте `retainDraftOnSend`. Смена снимка сама по себе не отправляет сообщения.
 - При проверке цитат и файлов возвращайте канонический черновик после подтверждения. При вставке проверенной цитаты используйте вариант `recordQuoteInsertion = true`. Горячие клавиши, каретка и локальная история ввода принадлежат виджету.
 - Для повторного перехода к источнику обновите `navigateTo` и `navigationSequence`. Позицию чтения в `ChatReadingAnchor` храните отдельно для каждой сессии. Открытые этапы адресуются через `ChatWorkKey`.
+- Если приложение само показывает шаги выбора движка внутри фокусируемого `Popup`, в Android-коде подключите [`AuroraWizardBackHandler`](../shared/uikit/components/ai_chat/model_picker/docs/Specification.md#системный-возврат-в-окне-приложения-на-android) внутри этого окна. Сохраните доступную для фокуса кнопку возврата и в пустом списке. Готовый `AuroraModelPicker` обрабатывает возврат самостоятельно.
 - Выключите неподдерживаемые команды через `ChatCapabilities`. Для чтения журнала используйте `ChatSlots(readOnly = true)`. Для собственного просмотрщика верните `true` из `tryOpenFile` только после принятия действия. Если вернули `false`, файл покажет виджет.
 - Включите `ChatSlots(showDraftFileActions = true)`, чтобы показать меню файла и удаление прямо в черновике. Пока идёт импорт, обе кнопки занимают прежнее место и не принимают ввод. Для компактной формы оставьте значение по умолчанию. Удаление сохранится в диалоге файла.
 - Для диаграмм передайте `DiagramRenderer`. Для HTML передайте проверенный файл, `displayInline`, путь `htmlSourceUri` для сопоставления с абзацем и `ChatServices.htmlPreview`. Приложение отвечает за изоляцию просмотрщика и разрешения. При отсутствии обработчика остаётся карточка файла.
@@ -224,6 +225,7 @@ python3 integration/test_android.py --emulator emulator-5554 --avd AuroraTest \
 ```sh
 git -C /path/to/aurora_compose bundle verify /path/to/aurora.bundle
 git -C /path/to/aurora_compose fetch /path/to/aurora.bundle refs/heads/codex/uikit-integration:refs/heads/aurora-verified
+git submodule init -- vendor/aurora_compose
 git -c protocol.file.allow=always -c submodule.aurora.url=file:///path/to/aurora_compose \
   submodule update --init -- vendor/aurora_compose
 git submodule status -- vendor/aurora_compose

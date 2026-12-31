@@ -10,13 +10,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalView
 
+@Composable
+internal actual fun WizardBackHandler(onBack: () -> Unit) = AuroraWizardBackHandler(onBack)
+
 /**
+ * Routes Android 13+ system Back to the current step of a host-owned wizard.
+ * Mount inside its focusable popup with dismissOnBackPress disabled and keep
+ * handling hardware Back and Escape on the popup content on older Android.
+ *
  * A focusable popup owns a window separate from the Activity. Use that window's
  * dispatcher for system gestures. Hardware keys, including Escape, are handled
  * by WizardPopup so that Escape can dismiss all steps and Back moves one step.
  */
 @Composable
-internal actual fun WizardBackHandler(onBack: () -> Unit) {
+public fun AuroraWizardBackHandler(onBack: () -> Unit) {
     if (Build.VERSION.SDK_INT < 33) return
     val view = LocalView.current
     val latest by rememberUpdatedState(onBack)
