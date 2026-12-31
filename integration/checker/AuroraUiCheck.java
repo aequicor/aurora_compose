@@ -69,13 +69,14 @@ public final class AuroraUiCheck {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2 || !Set.of("verify", "capture").contains(args[1])) {
-            throw new IllegalArgumentException("Expected <project> verify|capture");
+        if (args.length < 2 || !Set.of("verify", "capture").contains(args[1])) {
+            throw new IllegalArgumentException("Expected <project> verify|capture [source roots...]");
         }
-        new AuroraUiCheck(Path.of(args[0]).toRealPath(), "capture".equals(args[1])).run();
+        var sourceRoots = Arrays.copyOfRange(args, 2, args.length);
+        new AuroraUiCheck(Path.of(args[0]).toRealPath(), "capture".equals(args[1])).run(sourceRoots);
     }
 
-    private void run() throws IOException {
+    private void run(String[] sourceRoots) throws IOException {
         var state = root.resolve(".aurora");
         var mode = Files.readString(state.resolve("mode")).trim();
         var exceptions = state.resolve("existing-ui.tsv");
@@ -96,8 +97,8 @@ public final class AuroraUiCheck {
             CompilerConfigurationCreationKt.registerExtensionStorage(configuration);
             var env = KotlinCoreEnvironment.createForProduction(disposable, configuration, EnvironmentConfigFiles.JVM_CONFIG_FILES);
             var factory = new KtPsiFactory(env.getProject(), false);
-            var sources = new ArrayList<Path>();
-            Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+            var sources = new TreeSet<Path>();
+            var collect = new SimpleFileVisitor<Path>() {
                 @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                     if (dir.equals(root.resolve("vendor/aurora_compose")) ||
                         (!dir.equals(root) && IGNORED.contains(dir.getFileName().toString()))) {
@@ -109,8 +110,15 @@ public final class AuroraUiCheck {
                     if (PRODUCTION.matcher(relative(path)).find()) sources.add(path);
                     return FileVisitResult.CONTINUE;
                 }
-            });
-            Collections.sort(sources);
+            };
+            if (sourceRoots.length == 0) {
+                Files.walkFileTree(root, collect);
+            } else {
+                for (String item : sourceRoots) {
+                    var base = root.resolve(item).normalize();
+                    if (Files.isDirectory(base)) Files.walkFileTree(base, collect);
+                }
+            }
             for (var path : sources) {
                 var text = Files.readString(path).replace("\r\n", "\n");
                 var kt = factory.createFile(path.getFileName().toString(), text);

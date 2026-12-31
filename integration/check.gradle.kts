@@ -23,6 +23,12 @@ val compileUiRules = tasks.register<JavaCompile>("compileAuroraUiRules") {
     options.compilerArgs.add("-proc:none")
 }
 
+// Pass all registered source trees, even those that do not yet contain a Kotlin file.
+// A sibling checkout under the repository is not a source set of the application.
+val sourceRoots = allprojects.map { module ->
+    module.layout.projectDirectory.dir("src").asFile.relativeTo(host.asFile).invariantSeparatorsPath
+}.distinct().sorted()
+
 fun registerUiCheck(name: String, action: String) = tasks.register<JavaExec>(name) {
     group = "verification"
     description = if (action == "capture") "Record pre-existing UI once" else "Check application sources against Aurora"
@@ -33,6 +39,7 @@ fun registerUiCheck(name: String, action: String) = tasks.register<JavaExec>(nam
     systemProperty("java.awt.headless", "true")
     systemProperty("file.encoding", "UTF-8")
     args(host.asFile.absolutePath, action)
+    args(sourceRoots)
     // Always rescan. A newly added file may contain a violation in an otherwise clean module.
 }
 val checkUiRules = registerUiCheck("checkAuroraUi", "verify")

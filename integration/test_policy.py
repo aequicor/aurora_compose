@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 
 def run(app, command, log, expect=None):
@@ -93,6 +94,18 @@ def main():
             if snapshot() != pinned:
                 raise RuntimeError("Reconnection changed integration files")
             run(app, command, logs / (name + ".log"), rule)
+
+        # Identical Kotlin in a scratch copy and a newly created package in a real Gradle module.
+        source.write_bytes(original)
+        sample = "package sample\nimport androidx.compose.material3.Button\n"
+        with tempfile.TemporaryDirectory(dir=app) as scratch:
+            foreign = Path(scratch) / "src/commonMain/kotlin/Login.kt"
+            foreign.parent.mkdir(parents=True)
+            foreign.write_text(sample, encoding="utf-8")
+            run(app, command, logs / "unregistered-copy.log")
+            with tempfile.TemporaryDirectory(dir=source.parent) as package:
+                (Path(package) / "Login.kt").write_text(sample, encoding="utf-8")
+                run(app, command, logs / "new-package.log", "UI01")
 
         # Existing calls keep their identity across whitespace changes, but an extra call is still new.
         if mode == "coexist":
