@@ -135,7 +135,10 @@ async function checkChat(browser, target) {
     await shot('attachment');
     await click(id('file-confirm'));
     await page.waitForTimeout(430);
-    await click(page.locator('[id^="file-menu-"]').first());
+    const draftMenu = page.locator('[id^="draft-menu-"]');
+    await draftMenu.waitFor();
+    assert.equal(await draftMenu.count(), 1);
+    await click(draftMenu);
     await page.waitForTimeout(300);
     const download = page.waitForEvent('download');
     await click(page.getByText('Сохранить файл', { exact: true }));
@@ -173,7 +176,10 @@ async function checkChat(browser, target) {
     await id('decision-deny').waitFor();
     await shot('permission');
     await click(id('decision-deny'));
-    await id('chat-send').waitFor();
+    // The refusal is delivered in Markdown chunks after the tool events finish.
+    await page.getByText('Действие отклонено. Файл не записан.', {exact: true}).waitFor({timeout: 30000});
+    await id('chat-send').waitFor({timeout: 10000});
+    assert.equal(await id('chat-stop').count(), 0);
     await chooseScenario(4);
     await click(page.locator('#chat-composer').getByRole('button', { name: /^Results\.png \d+(?:\.\d+)? (?:B|KiB|MiB)$/ }));
     await click(id('edit-image'));

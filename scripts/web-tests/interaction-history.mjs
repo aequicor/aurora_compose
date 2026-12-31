@@ -10,9 +10,9 @@ const selected = process.argv.slice(3);
 const pages = [
   ['ChatCode', 'Код и diff', 'copy-code'],
   ['ToolOutput', 'Вывод инструмента', 'copy-output-preview'],
-  ['ToolResult', 'Результат инструмента', 'tool-edit'],
+  ['ToolResult', 'Результат инструмента', 'tool-example'],
   ['ToolCall', 'Вызов инструмента', 'tool-call'],
-  ['Thinking', 'Размышления агента', 'tool-thinking'],
+  ['Thinking', 'Размышления', 'tool-thinking'],
   ['WorkStep', 'Этап работы', 'step-preview'],
   ['WorkHistory', 'Ход работы', 'toggle-work-history'],
 ];
@@ -99,7 +99,10 @@ async function inspect(name, key) {
       const context = new OffscreenCanvas(w,h).getContext('2d');
       context.drawImage(image,0,0);
       const pixel = (x,y) => [...context.getImageData(x,y,1,1).data];
-      return [pixel(w/2,h/2), pixel(1,h/2), pixel(w-2,h/2), pixel(w/2,1), pixel(w/2,h-2)];
+      // The two-stage title crosses the centre on narrow screens.
+      // Sample a blank strip inside the straight right edge instead of its glyphs.
+      const inside = w-24;
+      return [pixel(inside,h/2), pixel(1,h/2), pixel(w-2,h/2), pixel(inside,1), pixel(inside,h-2)];
     },hover.toString('base64'));
     for (const color of sample.edgeColors) assert.deepEqual(color, sample.edgeColors[0], name+' edge strip');
   }
@@ -167,13 +170,19 @@ try {
         const frame = theme+'-'+width+'-'+name;
         await inspect(frame, tag);
         if (name === 'WorkHistory') {
-          await click(id('step-tests'));
+          await click(id('step-read'));
           await inspect(frame+'-measure','tool-verify');
           const sibling = await box(id('tool-task'));
           await click(id('tool-verify'));
           await shot(frame+'-caption');
-          const caption = await id('tool-output-verify').textContent();
-          if (!caption.includes('320\u00a0dp')) errors.push(frame+' caption did not group the unit');
+          // The call keeps the complete accessible title on one row. Only
+          // the result belongs in the output panel, without a duplicate heading.
+          const caption = await id('tool-verify').ariaSnapshot();
+          assert.match(caption,/Проверить макет на 320 dp/u);
+          assert.equal((await box(id('tool-verify'))).height,24);
+          const output = await id('tool-output-verify').ariaSnapshot();
+          assert.match(output,/Проверены отступы и переносы строк/u);
+          assert.doesNotMatch(output,/Проверить макет/u);
           await click(id('tool-verify'));
           // The accessibility bridge can report the previous output's full
           // height for one update after Compose has already painted its exit.
@@ -187,7 +196,7 @@ try {
           await click(id('tool-task'));
           await inspect(frame+'-output','copy-output-task');
           await click(id('tool-task'));
-          await click(id('step-tests'));
+          await click(id('step-read'));
         }
         console.log(frame, JSON.stringify(measurements.at(-1)));
       }

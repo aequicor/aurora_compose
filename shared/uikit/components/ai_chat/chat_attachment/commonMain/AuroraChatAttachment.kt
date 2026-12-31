@@ -46,11 +46,39 @@ fun AuroraChatAttachment(
     onReveal: ((ChatFile) -> Unit)? = null,
     onOpenExternal: ((ChatFile) -> Unit)? = null,
 ) {
-    val draft = onRemove != null
+    AttachmentRow(
+        null, file, onOpen, modifier, capabilities, result, onRemove, onRetry,
+        onAttachAgain, onCopy, onSave, onReveal, onOpenExternal,
+    )
+}
+
+/** The compact composer edits on the tile. An expanded action row has a separate menu and removal. */
+internal data class ComposerAttachment(val enabled: Boolean, val showActions: Boolean)
+
+@Composable
+internal fun AttachmentRow(
+    composer: ComposerAttachment?,
+    file: ChatFile,
+    onOpen: (ChatFile) -> Unit,
+    modifier: Modifier = Modifier,
+    capabilities: ChatCapabilities = ChatCapabilities(),
+    result: Boolean = false,
+    onRemove: ((ChatFile) -> Unit)? = null,
+    onRetry: ((ChatFile) -> Unit)? = null,
+    onAttachAgain: ((ChatFile) -> Unit)? = null,
+    onCopy: ((ChatFile) -> Unit)? = null,
+    onSave: ((ChatFile) -> Unit)? = null,
+    onReveal: ((ChatFile) -> Unit)? = null,
+    onOpenExternal: ((ChatFile) -> Unit)? = null,
+) {
+    val draft = composer != null || onRemove != null
+    val interactive = composer?.enabled != false
+    val canOpen = composer == null || (interactive && file.canEdit)
+    val menu = composer == null || composer.showActions
     val open = { onOpen(file) }
     val clipboard = LocalClipboardManager.current
     val options = buildList {
-        if (draft) add(ChatOption(S.ChatEditFile.text, ChatIcons.Edit, choose = open))
+        if (draft && canOpen) add(ChatOption(S.ChatEditFile.text, ChatIcons.Edit, choose = open))
         if (!draft && capabilities.attachments && onAttachAgain != null) {
             add(ChatOption(S.ChatAttachAgain.text, ChatIcons.Attach) { onAttachAgain(file) })
         }
@@ -73,6 +101,7 @@ fun AuroraChatAttachment(
     val reason = file.error?.ifBlank { S.ChatFileError.text } ?: issue?.label?.text
     val fraction = file.progress?.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(1f)
     val info = when {
+        composer != null && reason != null -> reason
         fraction != null -> "${(fraction * 100).toInt()} %"
         file.progress != null -> S.ChatLoading.text
         file.deferred -> S.ChatDeferred.text
@@ -82,24 +111,42 @@ fun AuroraChatAttachment(
     val area = rememberMessageRegion(target)
     val tint = colors.navigationSelected
     val surface = promptTint(if (draft) tint else tint.copy(alpha = 0f))
+    val titleTarget = if (composer == null) "open-file-${file.id}" else "draft-file-${file.id}"
+    val titleHit = when {
+        !canOpen -> Modifier.semantics { disabled() }
+        draft -> Modifier.hoverAction(shape, hoverColor = colors.navigationSelectedHover, onClick = open)
+        else -> Modifier.pointerHoverIcon(PointerIcon.Hand).auroraClickable(shape, onClick = open)
+    }
+    val tileInsets = if (composer != null) PaddingValues(space.small)
+        else PaddingValues(start = space.extraSmall * 2, end = space.extraSmall, top = 6.dp, bottom = 6.dp)
     Column(modifier.fillMaxWidth().messageRegion(area, file.name, files = options, format = OutputKind.Text)
-        .background(surface, shape).promptResize().testTag("file-${file.id}")) {
-        Row(Modifier.fillMaxWidth().padding(end = space.extraSmall),
+        .background(surface, shape).promptResize()
+        .testTag(if (composer == null) "file-${file.id}" else "draft-attachment-${file.id}")) {
+        Row(Modifier.fillMaxWidth().padding(end = if (composer == null) space.extraSmall else 0.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).testTag("open-file-${file.id}").semantics {
+                Modifier.weight(1f).testTag(titleTarget).semantics {
+                    if (composer != null && reason != null) error(reason)
                     if (file.progress != null) progressBarRangeInfo = if (fraction == null) ProgressBarRangeInfo.Indeterminate
                         else ProgressBarRangeInfo(fraction, 0f..1f)
-                }.then(if (draft) Modifier.hoverAction(shape, hoverColor = colors.navigationSelectedHover, onClick = open)
-                    else Modifier.pointerHoverIcon(PointerIcon.Hand).auroraClickable(shape, onClick = open))
-                    .padding(start = space.extraSmall * 2, end = space.extraSmall, top = 6.dp, bottom = 6.dp),
+                }.then(titleHit).padding(tileInsets),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.small),
             ) {
-                if (preview != null) Image(preview, null, Modifier.size(40.dp).clip(shape), contentScale = ContentScale.Crop)
-                else Icon(if (file.image) AuroraIcons.Image else ChatIcons.File, null, Modifier.size(24.dp), tint = colors.primary)
+                if (preview != null) {
+                    Image(preview, null, Modifier.size(if (composer != null) 32.dp else 40.dp).clip(shape),
+                        contentScale = if (composer == null) ContentScale.Crop else ContentScale.Fit)
+                } else {
+                    Icon(if (file.image && composer == null) AuroraIcons.Image else ChatIcons.File,
+                        null, Modifier.size(if (composer != null) 20.dp else 24.dp), tint = colors.primary)
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(file.name, style = Aurora.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.textPrimary)
-                    Text(info, style = Aurora.typography.caption, color = colors.textTertiary)
+                    Text(file.name, style = Aurora.typography.bodySmall,
+                        fontWeight = if (composer == null) FontWeight.Medium else null, color = colors.textPrimary)
+                    Text(info, style = Aurora.typography.caption, color = when {
+                        composer == null -> colors.textTertiary
+                        reason != null -> colors.danger
+                        else -> colors.textSecondary
+                    })
                 }
             }
             if (result && !draft && !getPlatform().usesTouchLayout) {
@@ -112,11 +159,19 @@ fun AuroraChatAttachment(
                     }
                 }
             }
-            ChatMenu(ChatIcons.More, "${S.ChatFileActions.text} ${file.name}", options, Modifier.testTag("file-menu-${file.id}"))
-            if (onRemove != null) ChatIcon(AuroraIcons.Close, "${S.ChatRemoveFile.text} ${file.name}",
-                Modifier.testTag("remove-${file.id}")) { onRemove(file) }
+            if (menu) {
+                val label = "${S.ChatFileActions.text} ${file.name}"
+                val target = Modifier.testTag(if (composer != null) "draft-menu-${file.id}" else "file-menu-${file.id}")
+                if (interactive && options.isNotEmpty()) ChatMenu(ChatIcons.More, label, options, target)
+                else if (composer != null) ChatIcon(ChatIcons.More, label, target, enabled = false) {}
+            }
+            if (onRemove != null) {
+                val tag = if (composer != null) "remove-draft-file-${file.id}" else "remove-${file.id}"
+                ChatIcon(AuroraIcons.Close, "${S.ChatRemoveFile.text} ${file.name}", Modifier.testTag(tag),
+                    enabled = interactive) { onRemove(file) }
+            }
         }
-        if (reason != null) {
+        if (reason != null && composer == null) {
             Text(reason, Modifier.padding(horizontal = space.small, vertical = space.extraSmall)
                 .semantics { liveRegion = LiveRegionMode.Polite; error(reason) },
                 style = Aurora.typography.bodySmall, color = colors.danger)

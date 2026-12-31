@@ -136,6 +136,7 @@ internal val page = Page(
                 ApiParameter("onFileRemoved: ((String) → Unit)? = null", S.ChatHostAccept),
                 ApiParameter("onFileEdited: ((original: ChatFile, updated: ChatFile, imageChanged: Boolean) → Unit)? = null", S.ChatHostAccept),
                 ApiParameter("tryOpenFile: ((messageId: String?, file: ChatFile) → Boolean)? = null", S.ChatHostOpenFile),
+                ApiParameter("showDraftFileActions: Boolean = false", S.ChatHostFileActions),
             )),
             ApiOverload("ChatWorkKey", listOf(
                 ApiParameter("messageId: String", S.ChatHostID),

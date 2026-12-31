@@ -29,7 +29,7 @@ def run():
     find("Release")
     combo("CTRL_LEFT", "A")
     snapshot("touch-edit-selection")
-    tap("Форматирование")
+    tap("Форматирование", windows=True)
     find("Полужирный")
     frames = {}
 

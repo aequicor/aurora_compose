@@ -79,12 +79,16 @@ async function exercise(browser, target, width, url) {
   // Compose updates the accessibility nodes before the last frame of the
   // drawer slide and again when it brings the current leaf into view.
   async function stableRow(node) {
-    let last = await box(node);
-    for (let attempt = 0; attempt < 18; ++attempt) {
+    let last = await box(node), stable = 0;
+    // A stationary accessibility frame can sit between the drawer animation
+    // and BringIntoViewRequester scrolling the active leaf. Wait through both.
+    for (let attempt = 0; attempt < 28; ++attempt) {
       await settle(86);
       const current = await box(node);
-      if (current.x >= 0 && current.x + current.width <= width &&
-          ['x', 'y', 'width', 'height'].every(k => current[k] === last[k])) return current;
+      const visible = current.x >= 0 && current.x + current.width <= width;
+      const same = ['x', 'y', 'width', 'height'].every(k => current[k] === last[k]);
+      stable = visible && same ? stable + 1 : 0;
+      if (stable >= 3) return current;
       last = current;
     }
     throw new Error('Moving sidebar target ' + node + ' ' + JSON.stringify(last));
@@ -99,30 +103,58 @@ async function exercise(browser, target, width, url) {
   }
   // The Compose scroll owner receives wheel events at the actual canvas position.
   // Header and drawer dimensions can change between the catalogue and an article.
-  async function reveal(node, area) {
-    const low = area.y + 7, high = Math.min(height, area.y + area.height) - 7;
-    for (let i = 0; i < 12; i++) {
-      const b = await node.boundingBox({timeout: 500}).catch(() => null);
+  async function reveal(node, area, drawer = false) {
+    const inset = drawer ? 48 : 7;
+    const low = area.y + 7, high = Math.min(height, area.y + area.height) - inset;
+    let reset = false, previous = 0, step = (high - low) * .34;
+    const path = [];
+    for (let i = 0; i < 18; i++) {
+      const rect = await node.boundingBox({timeout: 500}).catch(() => null);
+      const b = rect?.height && rect.width ? rect : null;
       if (b && b.height >= 15 && b.y >= low && b.y + b.height <= high) return;
-      const sign = b && b.y + b.height / 2 < low ? -1 : 1;
-      const delta = sign * Math.min((high-low)*.55,
-        b && b.height > 0 ? Math.max(90, Math.abs(b.y - (low+high)/2)) : (high-low)*.4);
-      await page.mouse.move(area.x + Math.min(10, area.width / 4), (low+high)/2);
-      await page.mouse.wheel(0, delta);
-      await settle(170);
+      path.push(b ? [b.y,b.height] : null);
+      // Compose clips the topmost row to its viewport. A hidden preceding
+      // sibling can have no DOM rectangle at all, especially in the drawer.
+      if (!b && !reset) {
+        await page.mouse.move(area.x + area.width / 2, (low + high) / 2);
+        await page.mouse.wheel(0, -8 * area.height);
+        await settle(400);
+        reset = true;
+        continue;
+      }
+      const sign = b && b.y + b.height / 2 < (low + high) / 2 ? -1 : 1;
+      // A nested drawer can have an empty gutter. Scroll over its content,
+      // then shorten the stroke on a reversal to avoid bouncing past the row.
+      if (previous && previous !== sign) step = Math.max(45, step / 2);
+      previous = sign;
+      await page.mouse.move(area.x + area.width/2, (low+high)/2);
+      await page.mouse.wheel(0, sign * step);
+      await settle(255);
     }
-    throw new Error('Cannot reveal ' + node + ' inside ' + JSON.stringify(area));
+    throw new Error('Cannot reveal ' + node + ' inside ' + JSON.stringify({area,path}));
   }
   async function sideClick(node) {
     const search = await sidebar();
     const top = search.y + search.height;
     const area = {...search, y:top, height:height-top};
-    await reveal(node, area);
-    const b = await stableRow(node);
-    if (b.y < top || b.y + b.height > height) {
-      await reveal(node, area);
-      await stableRow(node);
+    const drawer = width < 768;
+    // The accessibility layer can send the wheel's final bounds after the
+    // first hover event. Require the pointer to remain over the same leaf
+    // before dispatching a single click. Do not retry a navigation.
+    let ready = false;
+    for (let attempt = 0; attempt < 4 && !ready; attempt++) {
+      await reveal(node, area, drawer);
+      const b = await stableRow(node);
+      if (b.y < top || b.y + b.height > height) continue;
+      if (!drawer) {
+        ready = true;
+      } else {
+        await page.mouse.move(b.x + b.width * .4, b.y + b.height / 2);
+        const active = await stableRow(node);
+        ready = ['x', 'y', 'width', 'height'].every(key => active[key] === b[key]);
+      }
     }
+    assert.ok(ready, 'Sidebar row did not settle under pointer ' + node);
     await click(node, .4);
     if (width < 768) await id('catalog-search').waitFor({state:'detached'});
     await settle(390);
@@ -137,7 +169,7 @@ async function exercise(browser, target, width, url) {
     await page.setViewportSize({width:998,height:648});
     await settle(520);
     const section = id('live-preview');
-    const typography = await fs.readFile('shared/src/commonMain/kotlin/ru/aequicor/uikit/tokens/AuroraTypography.kt', 'utf8');
+    const typography = await fs.readFile('uikit/core/src/commonMain/kotlin/ru/aequicor/uikit/tokens/AuroraTypography.kt', 'utf8');
     const browserStyles = typography.slice(typography.indexOf('fun browser('), typography.indexOf('fun heartbeat('));
     const declaredStyles = Object.fromEntries(['titleMedium','label','bodySmall','caption','code'].map(token => {
       const declaration = browserStyles.split('\n').find(line => line.includes(token+' = style('));

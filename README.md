@@ -163,6 +163,8 @@ python3 -B -m unittest discover -s scripts
 ./gradlew :androidApp:assembleDebug :webApp:jsBrowserDistribution :webApp:wasmJsBrowserDistribution
 ```
 
+For a touch check, install the debug gallery on a dedicated portrait emulator with Russian selected. Set `ANDROID_SERIAL` to its serial number. Run `python3 scripts/android-tests/selection.py` to verify both hit targets, disabled states, partial selection and stable dimensions. For Chromium, run `node scripts/web-tests/selection.mjs` against the two production distributions. The [chat comparison guide](shared/uikit/composer/agent-chat/visualTest/README.md#сравнение-двух-сборок-чата) covers paired Desktop and browser captures.
+
 Run `AURORA_RECORD=1 ./gradlew :desktopApp:test --tests '*RecordingTest'` to refresh the PNG sheets and TSV samples in component folders. Review the changed frames and run the ordinary test suite again. The recorder renders Compose at 2 pixels per dp. The TSV header stores logical width, logical height, density, columns and optional keyframe indices. Time includes input dispatch. The player seeks to the nearest recorded timestamp and supports actual-pixel inspection. Keep each PNG sheet within 4096 × 4096 px.
 
 ### Theme interchange

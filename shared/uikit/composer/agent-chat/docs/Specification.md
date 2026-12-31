@@ -653,6 +653,7 @@ fun HostedAgentExample(
 | `onFileRemoved` | Удалить из черновика вложение с данным ID, сохранив файлы отправленных сообщений. | `((String) -> Unit)?` | Нет | `null` |
 | `onFileEdited` | Принимает исходный файл, результат и признак изменения самого изображения. | `((original: ChatFile, updated: ChatFile, imageChanged: Boolean) -> Unit)?` | Нет | `null` |
 | `tryOpenFile` | Принять открытие отправленного файла или вернуть `false` для локального просмотра. Сначала используется `ownerMessageId` файла, затем ID сообщения. Пустой ID допустим у отдельного результата инструмента. | `((messageId: String?, file: ChatFile) -> Boolean)?` | Нет | `null` |
+| `showDraftFileActions` | Показывает меню файла и кнопку удаления в черновике. При импорте обе остаются на месте и недоступны. В компактном виде удаление выполняется в диалоге файла. Переданный `onFileRemoved` также включает кнопку удаления. | `Boolean` | Нет | `false` |
 
 #### [ChatHeader](../commonMain/AgentBar.kt)
 

@@ -14,8 +14,10 @@ def fixed_click(label, contains=False):
         # The whole bubble shares the history header's accessible description. Touch
         # the text line itself, not the center of a multi-paragraph message.
         candidate = find(label, contains)
-        if not candidate["text"] and label=="Ход работы":
-            return next(item for item in read() if label in item["text"])
+        # The preview also contains a property editor for the same heading.
+        if label in ("Ход работы", "Размышления"):
+            return next(item for item in read()
+                        if item["class"] == "android.widget.TextView" and label in item["text"])
         return candidate
     box = target()
     x, y = midpoint(box)
@@ -40,22 +42,25 @@ def run():
     shell("input", "text", "StreamingText")
     tap("Потоковый текст")
     find("Потоковый текст | StreamingText", timeout=30)
-    find("Рассуждал", contains=True, timeout=30)
-    shell("input","swipe",535,1212,535,575,575)
+    find("Состояние, Свёрнуто", timeout=30)
     find("Повторить")
-    if not any("Сравниваю" in node["text"] for node in read()):
-        fixed_click("Рассуждал", True)
-    find("Сравниваю",contains=True)
+    fixed_click("Размышления")
+    find("Состояние, Развёрнуто")
+    find("Сравниваю", contains=True)
     snapshot("stream-open")
+    # Unfolding the body pushes replay below the fold on a portrait viewport.
+    fixed_click("Размышления")
+    find("Состояние, Свёрнуто")
     tap("Повторить")
     time.sleep(1.2)
     snapshot("stream-working")
     time.sleep(2.4)
     snapshot("stream-follow")
-    find("Рассуждал",contains=True)
+    find("Состояние, Свёрнуто", timeout=30)
     snapshot("stream-complete")
-    fixed_click("Рассуждал",True)
-    find("Сравниваю",contains=True)
+    fixed_click("Размышления")
+    find("Состояние, Развёрнуто")
+    find("Сравниваю", contains=True)
     snapshot("stream-review")
     shell("am","start","-W","-S","-n", PACKAGE + "/.MainActivity")
     tap("Открыть меню")
@@ -65,10 +70,10 @@ def run():
     find("Ход работы", contains=True)
     tap("Развернуть экран")
     find("Проверь план релиза",contains=True)
-    for label in ["Ход работы", "Запуск тестов", "Compose UI"]:
+    for label in ["Ход работы", "Запуск тестов", "./gradlew :desktopApp:test"]:
         fixed_click(label,True)
-        snapshot("anchor-"+str(["Ход работы", "Запуск тестов", "Compose UI"].index(label)))
-    for label in ["Compose UI", "Запуск тестов", "Ход работы"]:
+        snapshot("anchor-"+str(["Ход работы", "Запуск тестов", "./gradlew :desktopApp:test"].index(label)))
+    for label in ["./gradlew :desktopApp:test", "Запуск тестов", "Ход работы"]:
         fixed_click(label,True)
     snapshot("anchor-rest")
     tap("Состояние, Диалог")
@@ -80,7 +85,7 @@ def run():
     snapshot("stream-chat-live")
     find("Готово.", contains=True, timeout=20)
     snapshot("stream-chat-done")
-    fixed_click("Рассуждения")
+    fixed_click("Размышления")
     snapshot("stream-chat-review")
     (OUT / "stream-failure.png").unlink(missing_ok=True)
     print("PASS standalone, activity, formatted reply and fixed touch disclosure targets")

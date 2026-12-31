@@ -36,7 +36,8 @@ def run():
     find("Развернуть полностью")
     snapshot("actions-expand")
     tap("Развернуть полностью")
-    find("Compose UI", contains=True)
+    find("./gradlew :desktopApp:test", contains=True)
+    find("BUILD SUCCESSFUL")
     snapshot("actions-details")
     expanded = header()[1]
     assert abs(top - expanded) <= 1, (top, expanded)
@@ -47,7 +48,7 @@ def run():
     find("Готовы два", contains=True)
     end = header()[1]
     assert abs(top - end) <= 1, (top, end)
-    assert not any("Compose UI" in n["text"] for n in read())
+    assert not any(":desktopApp:test" in n["text"] or "BUILD SUCCESSFUL" in n["text"] for n in read())
     snapshot("actions-final")
     (OUT / "actions-failure.png").unlink(missing_ok=True)
     print("PASS Android title hold, full expansion, collapse, y", top, expanded, end)

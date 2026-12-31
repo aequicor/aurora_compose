@@ -13,6 +13,7 @@ chat-message	ai-chat	shared/uikit/components/ai_chat/chat_message	controls,field
 chat-reference	ai-chat	shared/uikit/components/ai_chat/chat_reference	controls,fields-base
 chat-reply	ai-chat	shared/uikit/components/ai_chat/chat_reply	controls,fields-base
 chat-suggestions	ai-chat	shared/uikit/components/ai_chat/chat_suggestions	controls,fields-base
+checkbox	controls	shared/uikit/components/selection/checkbox	effects
 dropdown-menu	menu	shared/uikit/components/dropdown-menu	motion
 filled-text-field	fields-filled	shared/uikit/components/text_fields/filled/filled_text_field	fields-base,menu
 floating-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/floating_text_field	fields-base
@@ -38,6 +39,7 @@ request-option	ai-chat	shared/uikit/components/ai_chat/items/request_option	cont
 search-text-field	fields-filled	shared/uikit/components/text_fields/filled/search_text_field	fields-base,menu
 streaming-text	ai-chat	shared/uikit/components/ai_chat/streaming_text	controls,fields-base
 suggestion-item	ai-chat	shared/uikit/components/ai_chat/items/suggestion_item	controls,fields-base
+switch	controls	shared/uikit/components/selection/switch	effects
 tags-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/tags_text_field	fields-base
 templates	templates	shared/uikit/composer/templates	controls
 text	core	shared/uikit/components/text	-

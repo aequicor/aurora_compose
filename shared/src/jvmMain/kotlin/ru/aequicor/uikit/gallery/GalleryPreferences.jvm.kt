@@ -21,4 +21,5 @@ internal class DesktopPreferences(node: String) : GalleryPreferences {
     }
 }
 
-internal actual fun updateGalleryDocument(language: String, background: Color): Unit = Unit
+@Composable
+internal actual fun GalleryDocument(language: String, background: Color) = Unit

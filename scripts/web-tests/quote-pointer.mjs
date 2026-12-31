@@ -93,10 +93,10 @@ async function exercise(target, width, paired) {
     // the mounted input. Check the actual source offset before using each.
     const points = {
       a: [x + 94, top],
-      b: [x + 35, bottom],
+      b: [x + 39, bottom],
       first: [x + 29, top],
       last: [x + 116, bottom],
-      bold: [x + (width === 320 ? 30 : 194), bottom + (width === 320 ? 24 : 0)],
+      bold: [x + (width === 320 ? 30 : 201), bottom + (width === 320 ? 24 : 0)],
       l: [ref.x + 18, middle],
       r: [ref.x + ref.width - 53, middle],
       trailingIcon: [ref.x + ref.width - 12, middle],
@@ -109,8 +109,10 @@ async function exercise(target, width, paired) {
       await settle();
     };
     async function reset() {
-      await page.mouse.click(x + 2, middle);
-      await settle();
+      // After a reverse drag the floating format affordance may cover
+      // the left edge of the quote. Collapse via the still focused editor.
+      if (!await page.locator('.compose-backing-field:focus').count()) await click('a');
+      await press('ArrowLeft');
       await press('Control+Home');
       assert.equal(await raw(), source);
     }
@@ -228,8 +230,14 @@ async function exercise(target, width, paired) {
       }
       await follow(0, 'suite');
       await follow(1, 'build');
-      await cards.first().click({button: 'right'});
-      await clickCenter(page, id('quote-remove'));
+      const first = await bounds(cards.first());
+      await page.mouse.click(first.x + 24, first.y + first.height / 2, {button: 'right'});
+      const dialog = id('chat-dialog');
+      const remove = dialog.locator('#quote-remove');
+      await remove.waitFor();
+      await settle(420);
+      await clickCenter(page, remove);
+      await dialog.waitFor({state: 'detached'});
       await settle(470);
       assert.equal(await cards.count(), 1);
       await follow(0, 'build');

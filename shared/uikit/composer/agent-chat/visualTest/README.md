@@ -9,12 +9,68 @@
 ```powershell
 $env:AURORA_CHAT_CAPTURE = 'win'
 .\gradlew.bat :desktopApp:test --tests '*FloatingIslandsTest' --tests '*FractionalIslandTest' --rerun
-python shared/uikit/composer/agent-chat/visualTest/islands.py --pass-id win
-python shared/uikit/composer/agent-chat/visualTest/island_edges.py --pass-id win
 Remove-Item Env:AURORA_CHAT_CAPTURE
 ```
 
-`FloatingIslandsTest` снимает реальную сцену Compose при 100% и 200%. Проверяются обе палитры, обе яркости, наведение, раскрытое меню, заполнение и фокус. `FractionalIslandTest` дополнительно проверяет 125%, 150% и 175%, мышь, Tab, Shift+Tab, изменённые интервалы, скругления и сокращение движения. Проверка заливки в Kotlin сравнивает пиксели с цветом из темы без допуска. Она не зависит от рендеринга шрифтов на конкретной ОС.
+`FloatingIslandsTest` снимает реальную сцену Compose при 100% и 200%. Проверяются обе палитры, обе яркости, наведение, раскрытое меню, заполнение и фокус. `FractionalIslandTest` дополнительно проверяет 125%, 150% и 175%, мышь, Tab, Shift+Tab, изменённые интервалы, скругления и сокращение движения. Проверка в Kotlin ищет резкие перепады соседних пикселей на свободных участках поверхности. Сквозь размытие в Classic может плавно меняться цвет. В Monochrome у фона чата один цвет. Выбор текста показывает кнопку форматирования, снятие выделения скрывает её.
+
+## Сравнение двух сборок чата
+
+Проверяйте перенос библиотеки на одной машине с одинаковыми шрифтами, версией Chromium и масштабом 100%. Создайте отдельную рабочую копию исходников из локальной истории или поставляемой ветки Aurora. Для обеих копий нужны Android SDK, JDK, Node, Playwright и Chromium. Для сравнения установите Pillow и NumPy в окружение Python.
+
+```sh
+before="$(mktemp -d)/aurora_compose"
+git clone --local . "$before"
+git -C "$before" switch --detach f8f5d37822785287c48446c1477d13863f4c73fa
+capture_chat() (
+  set -eu
+  cd "$1"
+  npm ci --prefix scripts/web-tests
+  npm exec --prefix scripts/web-tests -- playwright install chromium
+  AURORA_CHAT_CAPTURE="$2" ./gradlew :desktopApp:test --tests '*FloatingIslandsTest' --tests '*FractionalIslandTest' --rerun
+  ./gradlew :webApp:jsBrowserDistribution :webApp:wasmJsBrowserDistribution
+  node scripts/web-tests/chat-islands.mjs js "$3"
+  node scripts/web-tests/chat-islands.mjs wasmJs "$3"
+)
+capture_chat "$before" beforeKmp beforeKmp
+capture_chat . afterKmp packaged
+out=desktopApp/build/visual-gate/agent-chat/islands
+python3 integration/compare_chat.py --before "$before" --platform desktop --out "$out/desktop.csv"
+for platform in js wasmJs
+do
+  python3 integration/compare_chat.py --before "$before" --platform "$platform" --after-id packaged --out "$out/$platform.csv"
+done
+```
+
+Сценарий сравнивает 32 пары кадров Desktop и по 12 пар JS и Wasm. Каждую границу и весь растр проверяйте без допуска. Код 0 означает совпадение всех записанных состояний двух сборок. Повторите программу с отдельным путём `--out` и флагом `--control shift`, затем с `--control band`. Первый контроль сдвигает границы редактора на 1 px, второй меняет цвет узкой полосы. Оба обязаны возвращать 1. Изменения происходят в памяти, исходные кадры остаются целыми.
+
+### Перенос интерактивных состояний
+
+После создания `before` выполните в той же оболочке следующие команды. Запускайте из корня новой версии. Обе сборки получают одинаковую последовательность событий. Перед сравнением используйте новые имена для прогонов или отдельные рабочие копии.
+
+```sh
+capture_transcript() (
+  set -eu
+  cd "$1"
+  export AURORA_PAIR_CAPTURE="$2" AURORA_HOVER_CAPTURE="$2" AURORA_HISTORY_CAPTURE="$2"
+  export AURORA_SENT_CAPTURE="$2" AURORA_REPLY_CAPTURE="$2" AURORA_QUOTE_CAPTURE="$2"
+  ./gradlew :desktopApp:test --rerun \
+    --tests '*PairedMotionCaptureTest' --tests '*AutomaticMotionTest' --tests '*ConversationMotionTest' \
+    --tests '*MessageHoverCaptureTest' --tests '*WorkHistoryFramesTest' --tests '*SentReplyCaptureTest' \
+    --tests '*SentReplyJumpTest' --tests '*ReplyCaptureTest' --tests '*InlineQuoteCaptureTest'
+)
+capture_transcript "$before" kmpBaseline
+capture_transcript . kmpVerified
+python3 integration/compare_transcript.py --before "$before" --out "$out/transcript.csv"
+```
+
+[Сравнение интерактивных состояний](../../../../../integration/compare_transcript.py) проверяет 1 546 кадров и 61 запись. Сценарии включают пару реплик, разметку хода работы, наведение и выход курсора, обратное раскрытие во время движения, каретку рядом с цитатой, ответ в редакторе и переход к источнику. Для дампа доступности игнорируются только порядок свойств и изменчивые JVM-адреса. Размеры, активность, подписи, действия и роли остаются в сравнении. Для отрицательной проверки повторите последнюю команду с `--control` и отдельным именем CSV. Программа должна указать один пиксель в `wide-rest.png` и вернуть код 1.
+
+Сравнение двух сборок отвечает на вопрос, изменил ли перенос виджет. Для проверки сходства с ранее снятыми сценами Heartbeat-v2 используйте отдельные сценарии ниже. В них сохранены исторические размеры и цвета.
+
+### Историческая проверка непрозрачных панелей
+
+Этот раздел относится к прежней геометрии с постоянной кнопкой форматирования и непрозрачной заливкой. При сравнении текущей компоновки с этими замерами `islands.py` сообщает о расхождениях, а `island_edges.py` требует кнопку форматирования в исходном состоянии. Для перепроверки этих замеров используйте сборку соответствующего периода.
 
 `islands.py` сверяет поле, кнопки отправки и вложения, внешние отступы и зазоры с исходными замерами `island-geometry.json`. Заголовок теперь открывает пошаговое меню. В нём изменились отступы, разделители и индикаторы. У каждой ячейки отдельно проверяются верхняя и нижняя полосы и вертикальная полоса без глифов, в том числе при наведении. Разброс внутри каждой заливки должен равняться нулю. Положение текста и стрелки измеряется по пикселям.
 

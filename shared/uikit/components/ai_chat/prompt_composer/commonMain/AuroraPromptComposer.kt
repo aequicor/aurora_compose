@@ -8,9 +8,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.Image
-import ru.aequicor.uikit.effects.hoverAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.getPlatform
 import ru.aequicor.uikit.motion.promptResize
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** The chat editor without a transcript. Keep one [state] per conversation and
@@ -148,15 +144,16 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
                         }
                     }
                 }
-                if (files.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
-                        for (file in files) key(file.id) { DraftFile(file, ui) }
-                    }
-                }
+                // Keep the file targets and the editor anchored to the lower edge during import.
                 if (caption != null) {
                     Text(caption, Modifier.padding(horizontal = space.small).semantics { liveRegion = LiveRegionMode.Polite },
                         style = Aurora.typography.caption, color = if (snapshot.stopError != null) colors.danger else colors.textTertiary)
+                }
+                if (files.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
+                        for (file in files) key(file.id) { FileTile(file, ui, draft = true) }
+                    }
                 }
                 ChatEditor(ui, Modifier.fillMaxWidth().onFocusChanged { editing = it.hasFocus }
                     .heightIn(min = size)
@@ -198,40 +195,4 @@ private fun Modifier.promptGlass(overlay: Boolean): Modifier {
     return dropShadow(shape, Shadow(16.dp, Color.Black.copy(alpha = .07f), (-3).dp, DpOffset(0.dp, 5.dp)))
         .clip(shape).then(blur).background(tint.copy(alpha = .72f)).background(sheen)
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-}
-
-@Composable
-private fun DraftFile(file: ChatFile, ui: ChatUi) {
-    val space = Aurora.spacing
-    val colors = Aurora.colors
-    val shape = Aurora.shapes.small
-    val image = rememberImage(file)
-    val issue = file.issue(ui.state.snapshot.capabilities)?.label?.text
-    val problem = file.error?.ifBlank { S.ChatFileError.text } ?: issue
-    val info = when {
-        problem != null -> problem
-        file.progress != null && file.progress in 0f..1f -> "${(file.progress * 100).toInt()} %"
-        file.progress != null -> S.ChatLoading.text
-        file.deferred -> S.ChatDeferred.text
-        else -> file.effectiveSize?.let(::fileSize) ?: S.ChatUnknownSize.text
-    }
-    Row(Modifier.fillMaxWidth().clip(shape).background(colors.navigationSelected),
-        verticalAlignment = Alignment.CenterVertically) {
-        val area = Modifier.weight(1f).testTag("draft-file-${file.id}")
-        val action = if (ui.canEditFiles && file.canEdit) area.hoverAction(shape, colors.navigationSelected,
-            colors.navigationSelectedHover) { ui.editFile = file } else area.semantics { disabled() }
-        Row(action.padding(space.small), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(space.small)) {
-            if (image != null) Image(image, null, Modifier.size(32.dp).clip(shape))
-            else Icon(ChatIcons.File, null, Modifier.size(20.dp), tint = colors.primary)
-            Column(Modifier.weight(1f)) {
-                Text(file.name, style = Aurora.typography.bodySmall, color = colors.textPrimary)
-                Text(info, style = Aurora.typography.caption, color = if (problem == null) colors.textSecondary else colors.danger)
-            }
-        }
-        if (ui.slots.onFileRemoved != null) {
-            ChatIcon(AuroraIcons.Close, S.ChatRemoveFile.text, Modifier.testTag("remove-draft-file-${file.id}"),
-                enabled = ui.canEditFiles) { ui.removeFile(file.id) }
-        }
-    }
 }

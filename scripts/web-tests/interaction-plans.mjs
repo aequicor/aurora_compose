@@ -163,11 +163,21 @@ async function action(node, kind) {
   sample.states.push(await state());
   expect(item ? sample.states.at(-1)!==end : sample.states.at(-1)===start,'Enter did not activate');
   if (stream) {
-    const area = await box(control('stream-viewport'));
+    // The shared reasoning body expands to its full text. Scrolling now belongs
+    // to the surrounding page. Neither key may hide a line or fold the panel.
+    const body = control('tool-output-thinking');
+    const area = await box(body);
+    const text = await body.innerText();
+    assert.match(text, /Сравниваю две сборки/u);
+    assert.match(text, /раскрыть длинную историю/u);
     const top = await shot('home',area);
     await key('End');
-    expect(!top.equals(await shot('end',area)),'End did not scroll');
+    assert.equal(await state(),start);
+    assert.equal(await body.innerText(),text);
+    await shot('end',await box(body));
     await key('Home');
+    assert.equal(await state(),start);
+    assert.deepEqual(await box(body),area);
     expect(top.equals(await shot('start',area)),'Home failed to return to start');
   }
   await key('Space');
@@ -217,12 +227,12 @@ async function action(node, kind) {
 
 async function streaming() {
   const stream = control('stream-toggle');
-  if (!(await control('stream-viewport').count()) || await control('stream-status').count()) {
+  if (!(await control('tool-output-thinking').count())) {
     await click(id('preview-state'));
     await click(id('preview-state-option-1'));
     await wait(560);
   }
-  await control('stream-viewport').waitFor();
+  await control('tool-output-thinking').waitFor();
   await action(stream,'stream');
 }
 

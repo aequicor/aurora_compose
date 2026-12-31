@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.browser.document
@@ -21,8 +22,11 @@ private fun readLocal(key: String): String? =
 private fun writeLocal(key: String, value: String): Unit =
     js("(() => { try { window.localStorage.setItem(key, value) } catch (_) {} })()")
 
-internal actual fun updateGalleryDocument(language: String, background: Color) {
-    document.documentElement?.setAttribute("lang", language)
-    // The backing buffer can end one physical pixel short of the viewport.
-    document.body?.style?.backgroundColor = "#" + (background.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')
+@Composable
+internal actual fun GalleryDocument(language: String, background: Color) {
+    LaunchedEffect(language, background) {
+        document.documentElement?.setAttribute("lang", language)
+        // The backing buffer can end one physical pixel short of the viewport.
+        document.body?.style?.backgroundColor = "#" + (background.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')
+    }
 }

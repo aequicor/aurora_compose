@@ -24,6 +24,44 @@ import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 class PromptComposerTest {
+    @Test fun attachmentActionsStaySeparateAndStationaryDuringImport() = runDesktopComposeUiTest(320, 640) {
+        val file = ChatFile("note", "report.md", "text/markdown", "contents".encodeToByteArray())
+        val sent = AgentMessage("source", "Done", files = listOf(file))
+        val state = AgentChatState(ChatSnapshot("files", listOf(sent), ChatDraft("keep", files = listOf(file))))
+        var importing by mutableStateOf(false)
+        setContent {
+            AuroraTheme(ThemeMode.AuroraLight) {
+                AuroraAgentChat(
+                    state, {}, Modifier.fillMaxSize(),
+                    slots = ChatSlots(showDraftFileActions = true, attachmentImporting = importing),
+                )
+            }
+        }
+        val preview = onNodeWithTag("draft-file-note")
+        val menu = onNodeWithTag("draft-menu-note")
+        val remove = onNodeWithTag("remove-draft-file-note")
+        val controls = listOf(preview, menu, remove)
+        val positions = controls.map { it.assertIsDisplayed().assertIsEnabled().fetchSemanticsNode().boundsInRoot }
+        assertTrue(positions.zipWithNext().all { (first, second) -> first.right <= second.left })
+        menu.performClick()
+        onNodeWithText(S.ChatEditFile.ru).assertIsDisplayed()
+        onNodeWithTag("chat-dialog").assertDoesNotExist()
+        onNodeWithText(S.ChatEditFile.ru).performKeyInput { pressKey(Key.Escape) }
+        runOnIdle { importing = true }
+        val disabled = controls.map { it.assertIsNotEnabled().fetchSemanticsNode().boundsInRoot }
+        assertEquals(positions, disabled)
+        remove.performTouchInput { click() }
+        assertEquals(listOf(file), state.draft.files)
+        runOnIdle { importing = false }
+        remove.assertIsEnabled().performTouchInput { click() }
+        preview.assertDoesNotExist()
+        onNodeWithTag("open-file-note").assertIsDisplayed()
+        onNodeWithTag("chat-dialog").assertDoesNotExist()
+        assertEquals("keep", state.draft.text)
+        assertTrue(state.draft.files.isEmpty())
+        assertEquals(listOf(file), state.snapshot.messages.single().files)
+    }
+
     @Test fun formattingFollowsSelectionWithoutChangingTheDraftOnDismiss() = runDesktopComposeUiTest(480, 480) {
         val state = AgentChatState(ChatSnapshot("format", draft = ChatDraft("one two\nthree")))
         setContent {

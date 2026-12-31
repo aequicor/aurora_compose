@@ -40,8 +40,10 @@ async function test(target) {
     await click(page.getByRole('button',{name:'Развернуть экран',exact:true}),1100);
     await page.getByText('К документации',{exact:true}).waitFor();
     await click(id('preview-state'));
-    await page.keyboard.press('End');await wait(300);
-    await page.keyboard.press('Enter');
+    // Reveal the end of the catalog, then activate the named scenario. The last row can change.
+    await page.keyboard.press('End');
+    await wait(300);
+    await click(page.getByText('AI mock', {exact: true}).last(), 450);
     await id('notes-progress').waitFor();
     await wait(750);
     const status=()=>id('notes-progress').textContent();
@@ -74,7 +76,13 @@ async function test(target) {
     await screen('pause');
     await click(id('notes-speed'),120);await click(id('notes-speed'),120);
     await id('notes-speed').filter({hasText:'4×'}).waitFor();
-    await click(id('notes-play'),2600);assert.notEqual(await status(),paused);
+    await click(id('notes-play'),120);
+    await id('notes-controls').getByRole('button',{name:'Пауза',exact:true}).waitFor();
+    // The browser accessibility tree is under the Compose shadow root.
+    // Use the same locator for both the 35 manual steps and automatic playback.
+    await id('notes-progress').filter({hasText:new RegExp('^'+paused+'$')})
+      .waitFor({state:'detached', timeout: 15000});
+    assert.notEqual(await status(),paused);
     await click(id('chat-stop'),710);
     await id('chat-send').waitFor();
     await id('notes-controls').getByRole('button',{name:'Продолжить',exact:true}).waitFor();

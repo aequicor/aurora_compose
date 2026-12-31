@@ -14,7 +14,8 @@ interface GalleryPreferences {
 @Composable
 internal expect fun rememberGalleryPreferences(): GalleryPreferences
 
-internal expect fun updateGalleryDocument(language: String, background: Color)
+@Composable
+internal expect fun GalleryDocument(language: String, background: Color)
 
 /** Only explicit choices are stored. */
 internal class GallerySettings(private val preferences: GalleryPreferences) {

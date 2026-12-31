@@ -30,8 +30,10 @@ def snapshot(name):
     (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
 
-def read():
-    shell("uiautomator", "dump", "/data/local/tmp/aurora-chat.xml")
+def read(*, windows=False):
+    # A non-focusable Compose popup stays outside the focused window while the IME is active.
+    flags = ["--windows"] if windows else []
+    shell("uiautomator", "dump", *flags, "/data/local/tmp/aurora-chat.xml")
     xml = adb("exec-out", "cat", "/data/local/tmp/aurora-chat.xml", binary=True)
     (OUT / "last.xml").write_bytes(xml)
     return [e.attrib for e in ET.fromstring(xml).iter("node") if e.get("package") == PACKAGE]
@@ -41,10 +43,10 @@ def bounds(node):
     return tuple(map(int, re.findall(r"\d+", node["bounds"])))
 
 
-def find(label, contains=False, timeout=15):
+def find(label, contains=False, timeout=15, *, windows=False):
     deadline = time.monotonic() + timeout
     while True:
-        nodes = read()
+        nodes = read(windows=windows)
         for node in nodes:
             if any((label in text if contains else label == text)
                    for text in [node["text"], node["content-desc"]]):
@@ -54,9 +56,16 @@ def find(label, contains=False, timeout=15):
         time.sleep(.15)
 
 
-def tap(label, contains=False):
-    x, y, right, bottom = bounds(find(label, contains))
+def tap(label, contains=False, *, windows=False):
+    x, y, right, bottom = bounds(find(label, contains, windows=windows))
     shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
+
+
+def open_quote_details(quote):
+    left, top, right, bottom = bounds(quote)
+    x, y = (left + right) // 2, (top + bottom) // 2
+    shell("input", "swipe", x, y, x, y, 750)
+    find("Удалить цитату")
 
 
 def tap_last(label):
@@ -198,11 +207,13 @@ def run():
     find("Копировать выделенное")
     snapshot("message-menu")
     tap("Цитировать")
-    find("Удалить цитату")
-    find("план")
+    quoted = find("план")
     snapshot("quoted-word")
+    open_quote_details(quoted)
+    snapshot("quoted-word-actions")
     tap("Удалить цитату")
     find("Прикрепить файл")
+    assert not any(node["text"] == "план" for node in read())
     tap("Сообщение")
     shell("input", "text", "Chat123")
     check_input_alignment("Chat123")

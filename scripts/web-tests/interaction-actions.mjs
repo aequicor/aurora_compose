@@ -209,15 +209,12 @@ async function testMenu(name,[node]) {
   const frame = async state => shot(name+'-'+state,clip);
   const rest = await frame('rest');
   await move(button,1); await wait(830);
-  expect(await menu.count()===0,name+' wrongly opens on initial hover');
+  // Only the transcript hides the shortcut until the badge appears.
   if (inMessage) {
+    expect(await menu.count()===0,name+' wrongly opens on initial hover');
     await move(node); await wait(820);
     expect(!rest.equals(await frame('body')),name+' missing trigger');
     await move(button,14);
-  } else {
-    await page.mouse.down(); await wait(150);
-    await frame('press');
-    await page.mouse.up();
   }
   await menu.waitFor();
   await paint(page);
@@ -230,7 +227,15 @@ async function testMenu(name,[node]) {
   expect(p.x>=0 && p.y>=0 && p.x+p.width<=1280 && p.y+p.height<=1050,name+' popup exceeds viewport');
   expect(same(p,await box(menu)),name+' popup moves under pointer');
   await neutral();
+  await menu.waitFor(popup);
+  await wait(630);
+  expect(rest.equals(await frame('exit')),name+' hover did not return to rest');
   if (!inMessage) {
+    // A touch opens the focusable variant with no intervening hover.
+    await page.touchscreen.tap(...center(await box(button)));
+    await menu.waitFor();
+    await wait();
+    await shot(name+'-touch',around(await box(menu)));
     await key('Escape');
     await menu.waitFor(popup);
     await key('Enter');

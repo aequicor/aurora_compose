@@ -202,7 +202,7 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
                     }
                     is ChatAction.OpenSource, is ChatAction.OpenSubagent, is ChatAction.Completion -> Unit
                 }
-            }, modifier = layout, header = ChatHeader(
+            }, modifier = layout, slots = ChatSlots(showDraftFileActions = true), header = ChatHeader(
                 project = "Heartbeat-v2",
                 title = renamed ?: data.t(S.ChatDemoTitle),
                 contextPercent = 20,

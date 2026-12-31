@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +29,7 @@ fun UIKitRoot(
     CompositionLocalProvider(LocalGalleryLanguage provides language) {
         AuroraTheme(themeMode = themeMode, palette = palette) {
             val background = Aurora.colors.background
-            LaunchedEffect(language, background) { updateGalleryDocument(language.code, background) }
+            GalleryDocument(language.code, background)
             Box(
                 modifier = modifier
                     .fillMaxSize()

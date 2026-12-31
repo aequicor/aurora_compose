@@ -3,7 +3,7 @@ import json
 import re
 import time
 
-from agent_chat import SERIAL, OUT, PACKAGE, bounds, find, read, shell, tap, snapshot
+from agent_chat import SERIAL, OUT, PACKAGE, bounds, find, open_quote_details, read, shell, tap, snapshot
 
 
 def combo(*names):
@@ -97,10 +97,7 @@ def run():
     find("Цитата в чате | ChatReference")
     quote = inline_quote(read())
     assert quote is not None
-    left, top, right, bottom = bounds(quote)
-    x, y = (left + right) // 2, (top + bottom) // 2
-    shell("input", "swipe", x, y, x, y, 750)
-    find("Удалить цитату")
+    open_quote_details(quote)
     snapshot("reference-details")
     tap("Удалить цитату")
     time.sleep(.65)

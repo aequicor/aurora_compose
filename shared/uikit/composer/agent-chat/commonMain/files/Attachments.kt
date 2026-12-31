@@ -79,7 +79,9 @@ internal fun FileTile(file: ChatFile, ui: ChatUi, draft: Boolean, result: Boolea
     val capabilities = ui.state.snapshot.capabilities
     fun action(operation: (suspend (ChatFile) -> Unit)?): ((ChatFile) -> Unit)? =
         operation?.let { run -> { item -> ui.perform { run(item) } } }
-    AuroraChatAttachment(
+    val actions = ui.slots.showDraftFileActions
+    AttachmentRow(
+        composer = if (draft) ComposerAttachment(ui.canEditFiles, actions) else null,
         file = file,
         onOpen = { item ->
             when {
@@ -90,7 +92,7 @@ internal fun FileTile(file: ChatFile, ui: ChatUi, draft: Boolean, result: Boolea
         },
         capabilities = capabilities,
         result = result,
-        onRemove = if (draft && ui.canEditFiles) ({ ui.removeFile(it.id) }) else null,
+        onRemove = if (draft && (actions || ui.slots.onFileRemoved != null)) ({ ui.removeFile(it.id) }) else null,
         onRetry = { ui.emit(ChatAction.RetryAttachment(ui.state.chatId, it)) },
         onAttachAgain = if (ui.acceptsFiles) ({
             ui.attach(it)

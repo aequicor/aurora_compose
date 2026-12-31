@@ -64,6 +64,8 @@ data class ChatSlots(
     val onFileEdited: ((original: ChatFile, updated: ChatFile, imageChanged: Boolean) -> Unit)? = null,
     /** Return true when the host accepted the file. False keeps the built-in preview. */
     val tryOpenFile: ((messageId: String?, file: ChatFile) -> Boolean)? = null,
+    /** The default compact row keeps actions in the file dialog. */
+    val showDraftFileActions: Boolean = false,
 )
 
 /**

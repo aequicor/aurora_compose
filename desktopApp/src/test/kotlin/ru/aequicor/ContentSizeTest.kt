@@ -229,7 +229,9 @@ class ContentSizeTest {
                         else listOf("Ошибка", "Пустое", "Все", "Отключено", "Заполнено")
                     }
                     else -> {
-                        check(entry.page.group?.path?.firstOrNull()?.id == "ai-chat") { "Add state transitions for $id" }
+                        check(entry.page.group?.path?.firstOrNull()?.id in setOf("ai-chat", "selection")) {
+                            "Add state transitions for $id"
+                        }
                         selector.performClick()
                         waitForIdle()
                         val options = onAllNodes(radio and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
