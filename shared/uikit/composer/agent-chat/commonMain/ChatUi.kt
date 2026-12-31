@@ -1,12 +1,15 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.IntRect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** An embedded part keeps its own transient UI state without owning a conversation feed. */
 @Composable
@@ -31,8 +34,21 @@ internal class ChatUi(
     private val host: State<(ChatAction) -> Unit>,
     private val dependencies: State<ChatServices>,
     private val hasFeed: Boolean = true,
+    private val extensions: State<ChatSlots>? = null,
 ) {
+    private val defaults = ChatSlots()
+    val slots get() = extensions?.value ?: defaults
     val services get() = dependencies.value
+    val editable get() = !slots.readOnly && child == null && state.snapshot.capabilities.inputEnabled
+
+    fun openResult(messageId: String?, file: ChatFile) {
+        val owner = file.ownerMessageId ?: messageId
+        if (slots.tryOpenFile?.invoke(owner, file) != true) preview = file
+    }
+
+    fun disclosureChanged(messageId: String, expanded: Boolean, step: String? = null, event: String? = null) {
+        if (child == null) slots.onWorkExpanded?.invoke(messageId, expanded, step, event)
+    }
     var visibleBounds by mutableStateOf(IntRect.Zero)
     var barBounds by mutableStateOf(IntRect.Zero)
     val input = FocusRequester()
@@ -48,7 +64,10 @@ internal class ChatUi(
             childId = value
         }
     var notice by mutableStateOf<S?>(null)
-    var importing by mutableStateOf(false)
+    private var choosing by mutableStateOf(false)
+    val importing get() = choosing || slots.attachmentImporting
+    val canEditFiles get() = editable && !slots.attachmentImporting && state.snapshot.capabilities.attachments
+    val acceptsFiles get() = canEditFiles && slots.attachmentEnabled
     var applyingMode by mutableStateOf(false)
     var review by mutableStateOf<List<ChatFile>>(emptyList())
     var preview by mutableStateOf<ChatFile?>(null)
@@ -59,16 +78,39 @@ internal class ChatUi(
     val selection = TranscriptSelection()
     val navigation = ReferenceNavigation()
 
+    // The host may restore an expanded group before any of its rows have
+    // entered the viewport. Initialize once, then only apply changed snapshots.
+    private var appliedWork: Set<ChatWorkKey>? = slots.expandedWork
+    private var groupedWork = appliedWork?.groupBy(ChatWorkKey::messageId)
+
     fun disclosure(id: String, running: Boolean) =
-        disclosures.getOrPut(child to id) { WorkDisclosure(running) }
+        disclosures.getOrPut(child to id) {
+            WorkDisclosure(running).also { work ->
+                if (child == null) groupedWork?.let { work.restore(it[id].orEmpty()) }
+            }
+        }
+
+    fun syncWork(next: Set<ChatWorkKey>?) {
+        if (next == appliedWork) return
+        val previous = groupedWork
+        val groups = next?.groupBy(ChatWorkKey::messageId)
+        groupedWork = groups
+        appliedWork = next
+        disclosures.forEach { (address, work) ->
+            if (address.first != null) return@forEach
+            val id = address.second
+            if (groups == null) work.controlled = false
+            else if (previous == null || previous[id] != groups[id]) work.restore(groups[id].orEmpty())
+        }
+    }
 
     val shown = state.snapshot.messages.mapTo(mutableSetOf()) { it.id }
 
     fun emit(effect: ChatAction?) { if (effect != null) host.value(effect) }
-    fun focusInput() { if (child == null) input.requestFocus() }
+    fun focusInput() { if (editable) input.requestFocus() }
 
     fun focusAfterMenu() {
-        if (child != null) return
+        if (!editable) return
         input.requestFocus()
         menuFocusRequest++
     }
@@ -85,8 +127,9 @@ internal class ChatUi(
     }
 
     fun send() {
-        if (applyingMode || importing || review.isNotEmpty()) return
-        val effect = state.send(services.clock()) ?: return
+        if (!editable || applyingMode || importing || review.isNotEmpty()) return
+        val effect = state.send(services.clock(), slots.retainDraftOnSend) ?: return
+        if (!slots.retainDraftOnSend) owned.clear()
         typing.cancel()
         navigation.cancel()
         selection.clear()
@@ -97,6 +140,14 @@ internal class ChatUi(
     }
 
     fun jump(reference: MessageReference) {
+        val open = slots.onOpenSource
+        if (child == null && open != null) {
+            navigation.cancel()
+            open(reference)
+        } else reveal(reference)
+    }
+
+    fun reveal(reference: MessageReference) {
         navigation.cancel()
         val id = reference.sourceId
         // Message ids are local to a transcript. A child can contain the
@@ -130,19 +181,58 @@ internal class ChatUi(
         }
     }
 
+    /** Only imports accepted in this editor are ours to release. Reattaching a
+     * file from history never transfers ownership of its source to the editor. */
+    private val owned = mutableMapOf<String, ChatFile>()
+
+    fun attach(file: ChatFile, imported: ChatFile? = null) {
+        if (!acceptsFiles) {
+            if (imported != null) discard(imported)
+            return
+        }
+        val host = slots.onFilesAdded
+        if (host != null) {
+            host(listOf(file))
+            return
+        }
+        if (imported != null) owned[file.id] = imported
+        state.attach(file)
+    }
+
+    fun removeFile(id: String) {
+        if (!canEditFiles) return
+        val host = slots.onFileRemoved
+        if (host != null) host(id) else {
+            state.removeFile(id)
+            owned.remove(id)?.let(::discard)
+        }
+    }
+
+    fun discard(file: ChatFile) {
+        val release = services.files?.discard ?: return
+        perform { withContext(NonCancellable) { release(file) } }
+    }
+
     fun importFiles(operation: suspend () -> List<ChatFile>) {
-        if (importing || !state.snapshot.capabilities.attachments) return
-        importing = true
+        if (importing || !acceptsFiles) return
+        choosing = true
         scope.launch {
             try {
                 val files = operation()
-                if (files.isNotEmpty() && state.snapshot.capabilities.attachments) review = review + files
+                if (files.isNotEmpty()) {
+                    val host = slots.onFilesAdded
+                    when {
+                        !acceptsFiles -> files.forEach(::discard)
+                        host != null -> host(files)
+                        else -> review = review + files
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 notice = S.ChatInputFailed
             } finally {
-                importing = false
+                choosing = false
             }
         }
     }
@@ -156,18 +246,39 @@ internal class ChatUi(
     }
 }
 
-internal val LocalLiveToolOutput = staticCompositionLocalOf { false }
+@AuroraInternalApi
+val LocalLiveToolOutput = staticCompositionLocalOf { false }
 
 @Stable
-internal class WorkDisclosure(initiallyRunning: Boolean) {
+@AuroraInternalApi
+class WorkDisclosure(initiallyRunning: Boolean) {
     var open by mutableStateOf(initiallyRunning)
     var running by mutableStateOf(initiallyRunning)
     var interimOpen by mutableStateOf<Boolean?>(null)
     val steps = mutableStateMapOf<String, Boolean>()
     val events = mutableStateMapOf<Pair<String, String>, Boolean>()
 
+    internal var controlled by mutableStateOf(false)
+
+    internal fun restore(keys: List<ChatWorkKey>) {
+        controlled = true
+        open = running || keys.any { it.stepId == null }
+        val activeSteps = mutableSetOf<String>()
+        val activeEvents = mutableSetOf<Pair<String, String>>()
+        for (key in keys) {
+            val step = key.stepId ?: continue
+            if (key.eventId == null) activeSteps.add(step) else activeEvents.add(step to key.eventId)
+        }
+        // Leave identical entries in place. Mutating the entire map on every
+        // token would invalidate every observing lazy interval.
+        steps.keys.toList().filterNot(activeSteps::contains).forEach(steps::remove)
+        events.keys.toList().filterNot(activeEvents::contains).forEach(events::remove)
+        activeSteps.forEach { steps[it] = true }
+        activeEvents.forEach { events[it] = true }
+    }
+
     fun expanded(step: String, event: ToolEvent, live: Boolean): Boolean =
-        events[step to event.id] ?: (live && event.status == WorkStatus.Running &&
+        events[step to event.id] ?: (!controlled && live && event.status == WorkStatus.Running &&
             event.kind != ToolKind.Think && event.hasOutput)
 
     fun fullyExpanded(history: List<WorkStep>, touch: Boolean): Boolean = open && history.all { step ->

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.effects.hoverAction
-import ru.aequicor.uikit.gallery.templates.CatalogTemplate
+import ru.aequicor.uikit.templates.CatalogTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings

@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,10 +40,11 @@ import ru.aequicor.uikit.motion.MessageReveal
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
-internal fun ChatIcon(
+@AuroraInternalApi
+fun ChatIcon(
     icon: ImageVector, label: String, modifier: Modifier = Modifier,
     enabled: Boolean = true, primary: Boolean = false, selected: Boolean = false,
     iconSize: Dp = 17.dp, size: Dp = 32.dp, sendFace: Boolean = false,
@@ -86,7 +88,8 @@ internal fun ChatIcon(
 }
 
 @Composable
-internal fun ChatButton(
+@AuroraInternalApi
+fun ChatButton(
     label: String, modifier: Modifier = Modifier, enabled: Boolean = true,
     primary: Boolean = false, selected: Boolean = false, icon: ImageVector? = null, onClick: () -> Unit,
 ) {

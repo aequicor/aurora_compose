@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ru.aequicor.uikit.gallery.templates.*
+import ru.aequicor.uikit.templates.*
 import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.theme.Aurora
 

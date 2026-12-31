@@ -67,7 +67,10 @@ class AgentChatFlowsTest {
         onNodeWithTag("question-submit").performClick()
         mainClock.advanceTimeBy(520)
         onNodeWithTag("decision-deny").performClick()
-        mainClock.advanceTimeBy(4500)
+        // The length of the localized mock transcript changes its completion time.
+        mainClock.advanceTimeUntil(timeoutMillis = 30_000) {
+            onAllNodesWithTag("chat-send").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithTag("chat-input").assertTextContains("next draft")
         onNodeWithTag("chat-send").assertIsEnabled()
         onNodeWithTag("chat-request").assertDoesNotExist()

@@ -39,7 +39,7 @@ import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.promptResize
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Optional, host-owned metadata and controls for the current conversation. */
 data class ChatHeader(

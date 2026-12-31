@@ -29,7 +29,7 @@ import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.markdown.*
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 // Bound work even for a single-line log. Never leave half a UTF-16 pair before the ellipsis.
 private fun collapsedQuote(source: String): String? {
@@ -91,7 +91,11 @@ internal fun ReferenceSurface(
     }
     val accent = if (outgoing) colors.chatQuoteUserAccent else colors.chatQuoteReplyAccent
     val shape = Aurora.shapes.extraSmall
-    val collapsed = remember(reference.text) { collapsedQuote(reference.text) }
+    val collapsed = remember(reference) {
+        collapsedQuote(reference.text) ?: reference.text.takeIf {
+            reference.fragments.size > 2 || reference.files.size > 2
+        }
+    }
     var localExpanded by remember(reference) { mutableStateOf(false) }
     val open = expanded ?: localExpanded
     val text = if (open) reference.text else collapsed ?: reference.text
@@ -117,28 +121,23 @@ internal fun ReferenceSurface(
                 )) {
                 if (!inText) reference.author?.let { Text(it, style = Aurora.typography.caption, color = accent,
                     fontWeight = FontWeight.SemiBold) }
-                val ink = markdownInk()
-                val format = reference.format
-                val preview = when (format) {
-                    OutputKind.Markdown -> remember(text, ink) { MarkdownProjection(parseDocument(text), ink).rendered }
-                    OutputKind.Text -> AnnotatedString(text)
-                    OutputKind.Diff -> codePreview(text, "diff")
-                    OutputKind.Code -> codePreview(text, "")
-                }
-                val style = when {
-                    format == OutputKind.Code || format == OutputKind.Diff -> Aurora.typography.code
-                    inText -> messageStyle()
-                    else -> Aurora.typography.bodySmall
-                }
-                val label = if (inText && selected) remember(preview) {
-                    preview.mapAnnotations { range ->
-                        val span = range.item as? SpanStyle
-                        if (span == null) range else AnnotatedString.Range(
-                            span.copy(background = Color.Unspecified), range.start, range.end, range.tag,
-                        )
+                if (collapsed != null && !open) {
+                    ReferenceText(text, reference.format, inText, selected)
+                } else {
+                    if (reference.fragments.isEmpty() && text.isNotEmpty()) {
+                        ReferenceText(text, reference.format, inText, selected)
                     }
-                } else preview
-                Text(label, style = style, color = if (inText) colors.chatInk else colors.textSecondary)
+                    for (part in reference.fragments) ReferenceText(part.text, part.format, inText, selected)
+                    for (file in reference.files) {
+                        if (reference.fragments.isNotEmpty() || !text.contains(file.name)) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(space.extraSmall)) {
+                                Icon(ChatIcons.Attach, null, Modifier.size(14.dp), tint = accent)
+                                Text(file.name, style = Aurora.typography.caption, color = colors.chatInk)
+                            }
+                        }
+                    }
+                }
             }
             if (collapsed != null && (expanded == null || onExpandedChange != null)) ChatIcon(if (open) AuroraIcons.ChevronDown else ChatIcons.Quote,
                 if (open) S.ChatCollapse.text else S.ChatExpand.text,
@@ -155,4 +154,30 @@ internal fun ReferenceSurface(
                 Modifier.testTag("quote-remove"), size = 26.dp, onClick = onRemove)
         }
     }
+}
+
+@Composable
+private fun ReferenceText(text: String, format: OutputKind, inText: Boolean, selected: Boolean) {
+    val colors = Aurora.colors
+    val ink = markdownInk()
+    val preview = when (format) {
+        OutputKind.Markdown -> remember(text, ink) { MarkdownProjection(parseDocument(text), ink).rendered }
+        OutputKind.Text -> AnnotatedString(text)
+        OutputKind.Diff -> codePreview(text, "diff")
+        OutputKind.Code -> codePreview(text, "")
+    }
+    val style = when {
+        format == OutputKind.Code || format == OutputKind.Diff -> Aurora.typography.code
+        inText -> messageStyle()
+        else -> Aurora.typography.bodySmall
+    }
+    val label = if (inText && selected) remember(preview) {
+        preview.mapAnnotations { range ->
+            val span = range.item as? SpanStyle
+            if (span == null) range else AnnotatedString.Range(
+                span.copy(background = Color.Unspecified), range.start, range.end, range.tag,
+            )
+        }
+    } else preview
+    Text(label, style = style, color = if (inText) colors.chatInk else colors.textSecondary)
 }

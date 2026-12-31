@@ -1,11 +1,13 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-internal object ChatIcons {
+@AuroraInternalApi
+object ChatIcons {
     private fun icon(name: String, path: String, fill: Boolean = false) =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
             pathData = PathParser().parsePathString(path).toNodes(),

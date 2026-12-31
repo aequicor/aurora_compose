@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -26,7 +27,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
 
-internal actual fun ImageBitmap.encodeChatPng(): ByteArray =
+@AuroraInternalApi
+actual fun ImageBitmap.encodeChatPng(): ByteArray =
     org.jetbrains.skia.Image.makeFromBitmap(asSkiaBitmap()).use {
         checkNotNull(it.encodeToData(EncodedImageFormat.PNG)).use { encoded -> encoded.bytes }
     }

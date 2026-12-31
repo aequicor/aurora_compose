@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import ru.aequicor.uikit.motion.chatDecisionPanelSize
 import ru.aequicor.uikit.motion.copyFeedback
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** A selectable code or diff block with a fixed header and scrollable body. */
 @Composable

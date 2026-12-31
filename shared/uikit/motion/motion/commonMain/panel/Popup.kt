@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
@@ -12,12 +13,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 // Dropdown menu motion tokens.
-internal val MenuEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+@AuroraInternalApi
+val MenuEaseOut = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 private const val MenuOpenScale = 0.94f
 private const val MenuExitScale = 0.97f
-internal const val MenuOpenTransformMillis = 200
-internal const val MenuOpenAlphaMillis = 120
-internal const val MenuExitMillis = 120
+@AuroraInternalApi
+const val MenuOpenTransformMillis = 200
+@AuroraInternalApi
+const val MenuOpenAlphaMillis = 120
+@AuroraInternalApi
+const val MenuExitMillis = 120
 private const val MenuReducedOpenMillis = 150
 private const val MenuReducedExitMillis = 120
 private val MenuOpenTravel = 6.dp
@@ -38,7 +43,8 @@ private val PanelPopSpring = spring<Float>(
 )
 
 @Stable
-internal class PanelTransitionState {
+@AuroraInternalApi
+class PanelTransitionState {
     val alpha = Animatable(0f)
     val scale = Animatable(MenuOpenScale)
     val travel = Animatable(0f)
@@ -64,7 +70,8 @@ internal class PanelTransitionState {
 }
 
 @Stable
-internal class MenuHighlightState {
+@AuroraInternalApi
+class MenuHighlightState {
     val x = Animatable(0f)
     val y = Animatable(0f)
     val width = Animatable(0f)
@@ -73,7 +80,8 @@ internal class MenuHighlightState {
 
 
 @Composable
-internal fun popupTransition(
+@AuroraInternalApi
+fun popupTransition(
     open: Boolean, instant: Boolean, reduceMotion: Boolean,
     onPrepare: () -> Unit,
 ): PanelTransitionState {
@@ -138,7 +146,8 @@ internal fun popupTransition(
 }
 
 @Composable
-internal fun glideHighlight(targetRect: Rect?, glide: Boolean, reduceMotion: Boolean): MenuHighlightState {
+@AuroraInternalApi
+fun glideHighlight(targetRect: Rect?, glide: Boolean, reduceMotion: Boolean): MenuHighlightState {
     val highlight = remember { MenuHighlightState() }
     var highlightVisible by remember { mutableStateOf(false) }
 
@@ -170,7 +179,8 @@ internal fun glideHighlight(targetRect: Rect?, glide: Boolean, reduceMotion: Boo
 }
 
 @Composable
-internal fun PopMark(visible: Boolean, reduceMotion: Boolean, content: @Composable () -> Unit) {
+@AuroraInternalApi
+fun PopMark(visible: Boolean, reduceMotion: Boolean, content: @Composable () -> Unit) {
     val enter = if (reduceMotion) {
         fadeIn(tween(100))
     } else {
@@ -191,7 +201,8 @@ internal fun PopMark(visible: Boolean, reduceMotion: Boolean, content: @Composab
 }
 
 @Composable
-internal fun radioMark(checked: Boolean, reduceMotion: Boolean): Modifier {
+@AuroraInternalApi
+fun radioMark(checked: Boolean, reduceMotion: Boolean): Modifier {
     val spec = if (reduceMotion) tween<Float>(100) else PanelPopSpring
     val alphaState = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,

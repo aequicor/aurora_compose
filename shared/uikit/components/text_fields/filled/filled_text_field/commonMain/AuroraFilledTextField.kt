@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.primitives.*
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings
+import ru.aequicor.uikit.i18n.fields_filled.AuroraStrings
 import ru.aequicor.uikit.tokens.FieldBorder
 import ru.aequicor.uikit.tokens.FieldFocus
 

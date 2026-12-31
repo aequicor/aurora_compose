@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components.ai_chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import android.os.Build
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,7 +20,8 @@ import androidx.compose.ui.unit.dp
 internal actual fun Modifier.promptBackdropBlur(): Modifier = this
 
 @Composable
-internal actual fun rememberPromptWallpaper(): PromptWallpaper? {
+@AuroraInternalApi
+actual fun rememberPromptWallpaper(): PromptWallpaper? {
     if (Build.VERSION.SDK_INT < 31) return null
     val wallpaper = rememberGraphicsLayer()
     val region = rememberGraphicsLayer()

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "shared/src/commonMain/kotlin/ru/aequicor/uikit"
+SOURCE = ROOT / "uikit/core/src/commonMain/kotlin/ru/aequicor/uikit"
 SNAPSHOT = ROOT / "shared/build/aurora/tokens.tsv"
 
 
@@ -84,17 +84,20 @@ def dtcg(tokens):
 
 def kotlin(tokens, dest):
     """Emit a standalone provider with an explicit host font and touch scale."""
+    def standalone(code):
+        return code.replace("import ru.aequicor.uikit.tokens.AuroraInternalApi\n", "").replace("@AuroraInternalApi\n", "")
+
     dest.mkdir(parents=True, exist_ok=True)
     values = {key: t["value"] for key, t in tokens.items()}
     for name in ("AuroraColors", "AuroraSpacing", "AuroraShapes", "AuroraMotion", "AuroraTypography"):
         path = SOURCE / "tokens" / (name + ".kt")
-        (dest / path.name).write_text(path.read_text())
+        (dest / path.name).write_text(standalone(path.read_text()))
     (dest / "ThemeMode.kt").write_text((SOURCE / "theme/ThemeMode.kt").read_text())
     (dest / "AuroraFocus.kt").write_text(
         (ROOT / "shared/uikit/design/focus/commonMain/AuroraFocus.kt").read_text()
     )
     for name in ("AuroraIndication.kt", "KeyboardFocus.kt"):
-        (dest / name).write_text((SOURCE / "primitives" / name).read_text())
+        (dest / name).write_text(standalone((SOURCE / "primitives" / name).read_text()))
     def fields(prefix):
         return {k[len(prefix)+1:]: v for k, v in values.items() if k.startswith(prefix + ".")}
     def args(mapping):
@@ -110,7 +113,7 @@ def kotlin(tokens, dest):
     shape_file = dest / "AuroraShapes.kt"
     shape_file.write_text(re.sub(r"percent = \d+", "percent = " + str(values["shapes.pill"]), shape_file.read_text()))
     src = (SOURCE / "theme/AuroraTheme.kt").read_text().split("@Composable\nfun AuroraTheme(")[0]
-    src = "\n".join(s for s in src.splitlines() if not s.startswith(("import aurora_compose", "import org.jetbrains.compose.resources", "import ru.aequicor.getPlatform")))
+    src = "\n".join(s for s in src.splitlines() if not s.startswith(("import aurora_compose", "import ru.aequicor.aurora.core.resources", "import org.jetbrains.compose.resources", "import ru.aequicor.getPlatform")))
     src = src.replace("getPlatform().usesTouchLayout", "false").replace("import androidx.compose.ui.text.font.FontVariation",
         "import androidx.compose.ui.unit.dp\nimport androidx.compose.foundation.shape.RoundedCornerShape\n"
         "import androidx.compose.animation.core.*\nimport kotlin.time.Duration.Companion.milliseconds")
@@ -163,7 +166,7 @@ fun AuroraTheme(themeMode: ThemeMode, font: FontFamily = FontFamily.SansSerif, t
     }
 }
 """
-    (dest / "AuroraTheme.kt").write_text(src)
+    (dest / "AuroraTheme.kt").write_text(standalone(src))
 
 
 def main():

@@ -13,7 +13,7 @@ import ru.aequicor.uikit.primitives.markdown.Format
 import ru.aequicor.uikit.primitives.markdown.MarkdownDocument
 import ru.aequicor.uikit.primitives.markdown.MarkdownProjection
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal data class MessageLink(val start: Int, val end: Int, val label: String, val address: String)
 

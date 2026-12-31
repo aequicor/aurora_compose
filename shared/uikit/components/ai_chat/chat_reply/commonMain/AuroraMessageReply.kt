@@ -31,7 +31,7 @@ import ru.aequicor.uikit.primitives.markdown.MarkdownProjection
 import ru.aequicor.uikit.primitives.markdown.markdownInk
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /**
  * A sent reply has one target. Neither the image nor any styled link in

@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -8,9 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextLayoutResult
 
-internal const val ThinkingCompletionScenario = "thinking-completion"
+@AuroraInternalApi
+const val ThinkingCompletionScenario = "thinking-completion"
 
-internal val MotionFrame.thinkingTail: Float
+@AuroraInternalApi
+val MotionFrame.thinkingTail: Float
     get() = properties.getValue("tailAlpha")
 
 /** Retain only the last committed live preview. A restored event starts at rest. */

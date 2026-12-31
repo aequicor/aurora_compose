@@ -34,7 +34,7 @@ import ru.aequicor.uikit.effects.hoverEffect
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal data class WizardAnchor(val panel: IntRect, val cell: IntRect, val origin: Int)
 

@@ -24,7 +24,7 @@ import ru.aequicor.uikit.primitives.AuroraTextInput
 import ru.aequicor.uikit.primitives.auroraSelectable
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.FieldBorder
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal fun fileSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
@@ -49,9 +49,9 @@ internal fun AttachmentControl(ui: ChatUi, modifier: Modifier = Modifier) {
         access.pick?.let { add(ChatOption(S.ChatPick.text, ChatIcons.Folder) { ui.importFiles(it) }) }
         access.paste?.let { add(ChatOption(S.ChatPaste.text, AuroraIcons.Copy) { ui.importFiles(it) }) }
     }
-    if (actions.size > 1 && !ui.importing) ChatMenu(TranscriptIcons.Attach, S.ChatAttachment.text, actions, modifier)
+    if (actions.size > 1 && ui.acceptsFiles && !ui.importing) ChatMenu(TranscriptIcons.Attach, S.ChatAttachment.text, actions, modifier)
     else if (actions.isNotEmpty()) {
-        ChatIcon(TranscriptIcons.Attach, S.ChatAttachment.text, modifier, enabled = !ui.importing,
+        ChatIcon(TranscriptIcons.Attach, S.ChatAttachment.text, modifier, enabled = ui.acceptsFiles && !ui.importing,
             iconSize = 22.dp, onClick = actions[0].choose)
     }
 }
@@ -75,18 +75,25 @@ internal fun rememberImage(file: ChatFile): ImageBitmap? {
 @Composable
 internal fun FileTile(file: ChatFile, ui: ChatUi, draft: Boolean, result: Boolean = false) {
     val access = ui.services.files
+    val messageId = LocalMessageInteraction.current?.id
     val capabilities = ui.state.snapshot.capabilities
     fun action(operation: (suspend (ChatFile) -> Unit)?): ((ChatFile) -> Unit)? =
         operation?.let { run -> { item -> ui.perform { run(item) } } }
     AuroraChatAttachment(
         file = file,
-        onOpen = { if (draft) ui.editFile = it else ui.preview = it },
+        onOpen = { item ->
+            when {
+                !draft -> ui.openResult(messageId, item)
+                ui.canEditFiles && item.canEdit -> ui.editFile = item
+                else -> ui.preview = item
+            }
+        },
         capabilities = capabilities,
         result = result,
-        onRemove = if (draft) ({ ui.state.removeFile(it.id) }) else null,
+        onRemove = if (draft && ui.canEditFiles) ({ ui.removeFile(it.id) }) else null,
         onRetry = { ui.emit(ChatAction.RetryAttachment(ui.state.chatId, it)) },
-        onAttachAgain = if (ui.child == null) ({
-            ui.state.attach(it)
+        onAttachAgain = if (ui.acceptsFiles) ({
+            ui.attach(it)
             ui.focusInput()
         }) else null,
         onCopy = action(access?.copy),
@@ -111,18 +118,23 @@ internal fun AttachmentDialogs(ui: ChatUi) {
         val problem = current.issue(caps)
         val required = current.requiresLink(caps)
         val image = rememberImage(current)
-        val close: () -> Unit = {
+        fun finish(accepted: Boolean) {
             when {
-                next != null -> ui.review = ui.review.drop(1)
+                next != null -> {
+                    ui.review = ui.review.drop(1)
+                    if (!accepted) ui.discard(next)
+                }
                 ui.editFile != null -> ui.editFile = null
                 else -> ui.preview = null
             }
             if (reviewing && ui.review.isEmpty()) ui.focusInput()
         }
+        val close = { finish(accepted = false) }
         val linked = reviewing && caps.allowDeferredReading && current.linkAvailable && (current.deferred || required)
         // A link-only document needs no bytes. Load images for the thumbnail and editor.
         val tooLarge = caps.maxFileBytes?.let { (current.effectiveSize ?: 0L) > it } == true
-        val needsRead = current.bytes == null && (!linked || current.image)
+        val editingStored = next == null && ui.editFile != null && ui.slots.onFileEdited != null
+        val needsRead = current.bytes == null && (!linked || current.image) && (!editingStored || current.image)
         val read = access?.read?.takeIf { needsRead && (!reviewing || caps.attachments && !tooLarge) }
         var loadFailed by remember(read, retry) { mutableStateOf(false) }
         val loading = read != null && !loadFailed
@@ -159,7 +171,7 @@ internal fun AttachmentDialogs(ui: ChatUi) {
                 if (reviewing) {
                     if (next == null) {
                         ChatButton(S.ChatRemoveFile.text, Modifier.testTag("remove-${file.id}")) {
-                            ui.state.removeFile(file.id)
+                            ui.removeFile(file.id)
                             close()
                         }
                         if (file.error != null && file.retryAllowed) {
@@ -172,21 +184,31 @@ internal fun AttachmentDialogs(ui: ChatUi) {
                     ChatButton(S.ChatCancel.text, onClick = close)
                     ChatButton(if (next == null) S.Save.text else S.ChatAdd.text,
                         Modifier.testTag("file-confirm"),
-                        enabled = caps.attachments && problem == null && !loading && !loadFailed, primary = true) {
-                        if (next == null && current.id != file.id) ui.state.removeFile(file.id)
-                        val prepared = if (linked && current.originalUri != null) {
-                            current.copy(bytes = null, preview = image)
-                        } else current
-                        ui.state.attach(prepared)
-                        close()
+                        enabled = (if (next == null) ui.canEditFiles else ui.acceptsFiles) &&
+                            problem == null && !loading && !loadFailed, primary = true) {
+                        val edit = ui.slots.onFileEdited
+                        if (next == null && edit != null) {
+                            // Loading a thumbnail does not replace the source. The host can commit
+                            // a changed image and its metadata atomically under the original ID.
+                            val changed = current.id != file.id
+                            val updated = if (changed) current else current.copy(bytes = file.bytes)
+                            edit(file, updated, changed)
+                        } else {
+                            val prepared = if (linked && current.originalUri != null) {
+                                current.copy(bytes = null, preview = image)
+                            } else current
+                            ui.attach(prepared, imported = next)
+                            if (next == null && current.id != file.id) ui.removeFile(file.id)
+                        }
+                        finish(accepted = true)
                     }
                 } else {
                     if (access?.save != null) ChatButton(S.ChatSaveFile.text, icon = ChatIcons.Save, enabled = !loading && !loadFailed) {
                         ui.perform { access.save.invoke(current) }
                     }
-                    if (caps.attachments && ui.child == null) ChatButton(S.ChatAttachAgain.text, icon = ChatIcons.Attach,
+                    if (caps.attachments && ui.acceptsFiles) ChatButton(S.ChatAttachAgain.text, icon = ChatIcons.Attach,
                         enabled = !loading && !loadFailed, primary = true) {
-                        ui.state.attach(current)
+                        ui.attach(current)
                         close()
                         ui.focusInput()
                     }

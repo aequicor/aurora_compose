@@ -40,7 +40,7 @@ import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.markdown.*
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** On small touch displays the menu target cannot fit next to the bubble. Keep taps and
  * scrolling available to the content, and open on release after a stationary long press. */
@@ -162,6 +162,7 @@ private fun MessageFrame(
         if (access) {
             anchor.hold()
             disclosure.open = !disclosure.open
+            ui.disclosureChanged(message.id, disclosure.open)
         }
     }
     val title = history?.let { workTitle(it.steps.size) }.orEmpty()
@@ -173,6 +174,17 @@ private fun MessageFrame(
             if (all) ChatIcons.Minus else TranscriptIcons.Expand) {
             anchor.hold()
             disclosure.setAll(history.steps, !all)
+            val applyAll = ui.slots.onAllWorkExpanded
+            if (ui.child == null && applyAll != null) applyAll(message.id, !all)
+            else if (ui.slots.onWorkExpanded != null) {
+                ui.disclosureChanged(message.id, !all)
+                for (step in history.steps) {
+                    if (step.expandable) ui.disclosureChanged(message.id, !all, step.id)
+                    for (call in step.events) {
+                        if (call.disclosable) ui.disclosureChanged(message.id, !all, step.id, call.id)
+                    }
+                }
+            }
             if (!history.interim.isNullOrBlank()) disclosure.interimOpen = !all
         }
     } else null
@@ -303,6 +315,8 @@ private fun MessageContent(
             if (showInterim && (!agent.interim.isNullOrBlank() || running && content.text.isBlank())) {
                 ActivityStream(agent, ui)
             }
+            val embed = agent != null && ui.services.htmlPreview != null && content.text.isNotEmpty() &&
+                agent.files.any { it.html && it.displayInline && !it.htmlSourceUri.isNullOrBlank() }
             if (content.text.isNotEmpty()) {
                 val layout: (TextLayoutResult) -> Unit = {
                     region.textLayout = it
@@ -316,13 +330,19 @@ private fun MessageContent(
                         text = content.text, streaming = running, presentation = StreamingTextPresentation.Response,
                     ) { displayed ->
                         val visible = if (displayed == content.text) content else remember(displayed) { ChatDraft(displayed) }
-                        ReadDocument(visible, ui, text, layout, textSelection)
+                        if (embed) {
+                            val items = remember(visible.text, agent.files) {
+                                parseDocument(visible.text).withInlineResults(agent.files)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ReadDocument(visible, ui, text, layout, textSelection, results = items)
+                                ResultFiles(items.trailing, ui)
+                            }
+                        } else ReadDocument(visible, ui, text, layout, textSelection)
                     }
                 }
             }
-            if (agent != null) {
-                agent.files.forEach { key(it.id) { FileTile(it, ui, draft = false, result = true) } }
-            }
+            if (agent != null && !embed) ResultFiles(agent.files, ui)
             (user?.error ?: agent?.error)?.let {
                 Text(it, color = colors.danger, style = Aurora.typography.bodySmall)
             }

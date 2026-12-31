@@ -48,7 +48,7 @@ fun AddressPanelExample() {
 | `http://example.org`, `https:///path`, `https://example .org` | Отображается `invalidLabel`. Текст остаётся доступным для исправления. |
 | `https://example.org/path` | Подпись ошибки исчезает. Доступность сайта поле не проверяет. |
 
-Условие `invalid` в [AddressField](../commonMain/AddressField.kt) проверяет строчную схему `https://`, непустую часть до первого слеша и отсутствие пробельных символов. Поле делегирует ввод [AuroraOutlinedTextField](../../../components/text_fields/outlined/outlined_text_field/commonMain/AuroraOutlinedTextField.kt). Передавайте различимые `label` и `clearLabel`. При переходе по Tab или Shift+Tab в поле остаётся каретка, на кнопке доступна клавиатурная индикация. Enter или пробел на кнопке выполняет очистку. Применяются правила [fieldNavigation](../../../../src/commonMain/kotlin/ru/aequicor/uikit/primitives/KeyboardFocus.kt).
+Условие `invalid` в [AddressField](../commonMain/AddressField.kt) проверяет строчную схему `https://`, непустую часть до первого слеша и отсутствие пробельных символов. Поле делегирует ввод [AuroraOutlinedTextField](../../../components/text_fields/outlined/outlined_text_field/commonMain/AuroraOutlinedTextField.kt). Передавайте различимые `label` и `clearLabel`. При переходе по Tab или Shift+Tab в поле остаётся каретка, на кнопке доступна клавиатурная индикация. Enter или пробел на кнопке выполняет очистку. Применяются правила [fieldNavigation](../../../../../uikit/core/src/commonMain/kotlin/ru/aequicor/uikit/primitives/KeyboardFocus.kt).
 
 ## Приёмка
 

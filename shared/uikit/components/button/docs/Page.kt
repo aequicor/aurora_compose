@@ -21,6 +21,7 @@ internal val page = Page(
     addedAt = kotlin.time.Instant.parse("2026-12-28T16:10:14.020724Z"),
     spec = Specification(
         usage = listOf(
+            UsageTopic(AuroraStrings.ButtonBusy, AuroraStrings.ApiActionBusy, UsageExamples.ButtonBusyExample),
             UsageTopic(AuroraStrings.ButtonPriorityTitle, AuroraStrings.ButtonPriorityGuide, UsageExamples.ButtonPriorityExample),
             UsageTopic(AuroraStrings.ButtonLabelTitle, AuroraStrings.ButtonLabelGuide, UsageExamples.ButtonLabelExample),
         ),
@@ -43,6 +44,21 @@ internal val page = Page(
             ApiParameter("style: AuroraButtonStyle = AuroraButtonStyle.Primary", AuroraStrings.ApiButtonStyle),
             ApiParameter("leadingIcon: ImageVector? = null", AuroraStrings.ApiLeadingIcon),
             ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions, inOverview = false),
+        ),
+        overloads = listOf(
+            ApiOverload("AuroraButton", listOf(
+                ApiParameter("text: String", AuroraStrings.ApiButtonText),
+                ApiParameter("onClick: () → Unit", AuroraStrings.ApiOnClick),
+                ApiParameter("enabled: Boolean", AuroraStrings.ApiActionEnabled),
+                ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+                ApiParameter("style: AuroraButtonStyle = AuroraButtonStyle.Primary", AuroraStrings.ApiButtonStyle),
+                ApiParameter("busy: Boolean = false", AuroraStrings.ApiActionBusy),
+                ApiParameter("busyLabel: String? = null", AuroraStrings.ApiActionBusyLabel),
+                ApiParameter("destructive: Boolean = false", AuroraStrings.ApiActionIntent),
+                ApiParameter("minHeight: Dp = 36.dp", AuroraStrings.ApiActionHeight),
+                ApiParameter("shape: Shape = Aurora.shapes.pill", AuroraStrings.ApiActionShape),
+                ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions),
+            )),
         ),
         tokens = listOf(Token.Primary, Token.Pill, Token.ButtonLabel, Token.Fast, Token.Spring),
     ),

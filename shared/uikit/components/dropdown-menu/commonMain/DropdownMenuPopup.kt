@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components.dropdown
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.ui.window.PopupProperties
 
 /**
@@ -10,7 +11,8 @@ import androidx.compose.ui.window.PopupProperties
  * pointer, matching the reference's pass-through dismissal. Platforms without that knob fall back
  * to the common Popup behaviour.
  */
-internal expect fun dropdownMenuPopupProperties(
+@AuroraInternalApi
+expect fun dropdownMenuPopupProperties(
     focusable: Boolean,
     dismissOnClickOutside: Boolean,
 ): PopupProperties

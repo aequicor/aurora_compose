@@ -50,7 +50,7 @@ import ru.aequicor.uikit.motion.retainMenuHover
 import ru.aequicor.uikit.components.ai_chat.items.MessageActionRow
 import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings
 
 data class MessageAction(
     val text: String,

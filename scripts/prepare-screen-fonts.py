@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from freetype import FT_Outline, FT_Outline_EmboldenXY, FT_Vector
 
-ROOT = Path(__file__).resolve().parents[1] / "shared/src"
+ROOT = Path(__file__).resolve().parents[1] / "uikit/core/src"
 SOURCE = ROOT / "commonMain/composeResources/font"
 OUTPUT = ROOT / "webMain/composeResources/font"
 MAX_GRADE = 130

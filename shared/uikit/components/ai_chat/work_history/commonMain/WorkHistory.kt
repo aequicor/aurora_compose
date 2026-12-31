@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components.ai_chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,7 +33,7 @@ import ru.aequicor.uikit.motion.WorkArrival
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.GalleryLanguage
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal val WorkStatus.label: S get() = when (this) {
     WorkStatus.Completed -> S.ChatDone
@@ -57,7 +58,8 @@ internal fun countLabel(count: Int, one: S, few: S, many: S): String {
 }
 
 @Composable
-internal fun workTitle(count: Int) = S.ChatHistory.text + " · " +
+@AuroraInternalApi
+fun workTitle(count: Int) = S.ChatHistory.text + " · " +
     countLabel(count, S.ChatStepOne, S.ChatStepFew, S.ChatStepMany)
 
 @Composable
@@ -148,9 +150,15 @@ internal fun WorkHistory(
                 val choice = disclosure.steps[step.id]
                 WorkStepContent(
                     step = step, expanded = choice ?: (step.status == WorkStatus.Running),
-                    onExpandedChange = { disclosure.steps[step.id] = it }, manual = choice != null,
+                    onExpandedChange = { expanded ->
+                        disclosure.steps[step.id] = expanded
+                        ui.disclosureChanged(message.id, expanded, step.id)
+                    }, manual = choice != null,
                     eventExpanded = { disclosure.expanded(step.id, it, live) },
-                    onEventChange = { id, open -> disclosure.events[step.id to id] = open },
+                    onEventChange = { id, open ->
+                        disclosure.events[step.id to id] = open
+                        ui.disclosureChanged(message.id, open, step.id, id)
+                    },
                     ui = ui, before = index > 0, after = index < message.steps.lastIndex,
                     standalone = step.standalone(touch), running = message.status == ReplyStatus.Running,
                 )

@@ -153,9 +153,13 @@ internal fun TimestampLayout(
     }
 }
 
-internal val MessageRail = 680.dp
+internal val LocalReadingWidth = androidx.compose.runtime.staticCompositionLocalOf { 760.dp }
+internal val MessageRail: Dp
+    @Composable get() = (LocalReadingWidth.current - 80.dp).coerceAtLeast(1.dp)
 internal val MessageTouchTarget = 48.dp
-internal fun agentMessageWidth(touch: Boolean) = if (touch) 632.dp else 600.dp
+@Composable
+internal fun agentMessageWidth(touch: Boolean) =
+    (MessageRail - (if (touch) 48.dp else 80.dp)).coerceAtLeast(1.dp)
 
 /** The conversation rail is 680 dp at the preferred 760 dp reading width. Badges occupy no line. */
 @Composable
@@ -164,11 +168,12 @@ internal fun MessageRow(
 ) {
     val space = Aurora.spacing
     val row = LocalMessageInteraction.current
+    val rail = MessageRail
     Layout(contents = listOf(body, badge), modifier = modifier.fillMaxWidth()) { (content, controls), constraints ->
         val gutter = if (touch || constraints.maxWidth <= 480.dp.roundToPx()) space.large else space.extraLarge
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else
-            constraints.constrainWidth(MessageRail.roundToPx() + gutter.roundToPx() * 2)
-        val max = minOf(MessageRail.roundToPx(), (width - gutter.roundToPx() * 2).coerceAtLeast(1))
+            constraints.constrainWidth(rail.roundToPx() + gutter.roundToPx() * 2)
+        val max = minOf(rail.roundToPx(), (width - gutter.roundToPx() * 2).coerceAtLeast(1))
         row?.railWidth = max
         val left = (width - max) / 2
         val item = content.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = max))

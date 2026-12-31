@@ -93,7 +93,7 @@ class ApiDefaultsTest {
     @Test
     fun focusGuideUsesTheThemeAndAllFieldDefaults() {
         val guide = requireNotNull(GalleryCatalog.requireById("focus").page.spec).api.map { it.signature }
-        val theme = File("src/commonMain/kotlin/ru/aequicor/uikit/theme/AuroraTheme.kt")
+        val theme = File("../uikit/core/src/commonMain/kotlin/ru/aequicor/uikit/theme/AuroraTheme.kt")
         val defaultFocus = theme.readLines().single { it.trimStart().startsWith("focus: AuroraFocus = ") }
             .substringAfter(" = ").removeSuffix(",")
         assertTrue("AuroraTheme(themeMode, focus = $defaultFocus)" in guide)

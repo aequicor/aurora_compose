@@ -15,7 +15,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 import ru.aequicor.uikit.primitives.markdown.selectedMarkdown
 import ru.aequicor.uikit.theme.Aurora
 

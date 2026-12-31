@@ -13,7 +13,7 @@ import ru.aequicor.uikit.components.ai_chat.items.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Emit directly into a chronological list. Event ids must be unique within the list. */
 fun LazyListScope.auroraToolResult(

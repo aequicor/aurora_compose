@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
@@ -9,13 +10,15 @@ import androidx.compose.ui.unit.Dp
 private val TailwindEase = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 @Composable
-internal fun triggerInset(target: Dp): Dp {
+@AuroraInternalApi
+fun triggerInset(target: Dp): Dp {
     val inset by animateDpAsState(target, tween(150, easing = TailwindEase), label = "dropdownTriggerInset")
     return inset
 }
 
 @Composable
-internal fun triggerTransition(isOpen: Boolean, surface: Color): Pair<Color, Float> {
+@AuroraInternalApi
+fun triggerTransition(isOpen: Boolean, surface: Color): Pair<Color, Float> {
     val containerColor by animateColorAsState(
         targetValue = surface,
         animationSpec = tween(durationMillis = 150, easing = TailwindEase),

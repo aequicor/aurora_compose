@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
@@ -10,7 +11,8 @@ import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
 @Composable
-internal fun strikeThrough(isCompleted: Boolean): Float {
+@AuroraInternalApi
+fun strikeThrough(isCompleted: Boolean): Float {
     val motion = Aurora.motion
     LocalMotionFrame.current?.properties?.get("strike")?.let { return if (isCompleted) it else 0f }
     val strikeProgress by animateFloatAsState(
@@ -27,7 +29,8 @@ internal fun strikeThrough(isCompleted: Boolean): Float {
 }
 
 @Composable
-internal fun RevealDetails(isOpen: Boolean, content: @Composable () -> Unit) {
+@AuroraInternalApi
+fun RevealDetails(isOpen: Boolean, content: @Composable () -> Unit) {
     val motion = Aurora.motion
     AnimatedVisibility(
         visible = isOpen,
@@ -43,7 +46,8 @@ internal fun RevealDetails(isOpen: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun disclosureRotation(isOpen: Boolean): Float {
+@AuroraInternalApi
+fun disclosureRotation(isOpen: Boolean): Float {
     val motion = Aurora.motion
     val chevronRotation by animateFloatAsState(
         targetValue = if (isOpen) 180f else 0f,
@@ -54,7 +58,8 @@ internal fun disclosureRotation(isOpen: Boolean): Float {
 }
 
 @Composable
-internal fun CompletionMark(isAllComplete: Boolean, content: @Composable (Boolean) -> Unit) {
+@AuroraInternalApi
+fun CompletionMark(isAllComplete: Boolean, content: @Composable (Boolean) -> Unit) {
     val motion = Aurora.motion
     AnimatedContent(
         targetState = isAllComplete,
@@ -70,7 +75,8 @@ internal fun CompletionMark(isAllComplete: Boolean, content: @Composable (Boolea
 }
 
 @Composable
-internal fun RollingCount(completedCount: Int, isAllComplete: Boolean, content: @Composable (Int, Color) -> Unit) {
+@AuroraInternalApi
+fun RollingCount(completedCount: Int, isAllComplete: Boolean, content: @Composable (Int, Color) -> Unit) {
     val motion = Aurora.motion
     val colors = Aurora.colors
     val countColor by animateColorAsState(
@@ -93,7 +99,8 @@ internal fun RollingCount(completedCount: Int, isAllComplete: Boolean, content: 
 }
 
 @Composable
-internal fun <T> MorphStatus(status: T, modifier: Modifier, content: @Composable (T) -> Unit) {
+@AuroraInternalApi
+fun <T> MorphStatus(status: T, modifier: Modifier, content: @Composable (T) -> Unit) {
     val motion = Aurora.motion
     AnimatedContent(
         targetState = status,
@@ -110,7 +117,8 @@ internal fun <T> MorphStatus(status: T, modifier: Modifier, content: @Composable
 }
 
 @Composable
-internal fun progressArc(progress: Float?): Pair<Float, Modifier> {
+@AuroraInternalApi
+fun progressArc(progress: Float?): Pair<Float, Modifier> {
     val motion = Aurora.motion
     val isIndeterminate = progress == null
     val animatedProgress by animateFloatAsState(

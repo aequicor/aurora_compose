@@ -22,7 +22,7 @@ import ru.aequicor.uikit.primitives.AuroraTextInput
 import ru.aequicor.uikit.components.ai_chat.items.AuroraRequestOption
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.FieldBorder
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** User interaction with the currently displayed question or authorization request. */
 sealed interface AgentRequestInteraction {

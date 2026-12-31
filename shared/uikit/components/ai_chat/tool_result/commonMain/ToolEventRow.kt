@@ -14,7 +14,7 @@ import ru.aequicor.uikit.motion.WorkDetails
 import ru.aequicor.uikit.motion.rememberDisclosureTarget
 import ru.aequicor.uikit.motion.workSection
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** ACP providers may send a marker or a task description instead of a localized label. */
 @Composable

@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.VisibilityThreshold
@@ -38,7 +39,8 @@ fun Modifier.smoothContentSize(alignment: Alignment = Alignment.TopStart): Modif
 
 /** Keep outgoing details visible for the fade. The enclosing surface owns resizing. */
 @Composable
-internal fun FadeDetails(visible: Boolean, content: @Composable () -> Unit) {
+@AuroraInternalApi
+fun FadeDetails(visible: Boolean, content: @Composable () -> Unit) {
     val frame = LocalMotionFrame.current
     if (frame?.scenario == "press-expand") {
         // Measure in the current locale, rather than forcing the recording's pixel height.
@@ -72,7 +74,8 @@ internal fun FadeDetails(visible: Boolean, content: @Composable () -> Unit) {
 
 /** The recording gives the label's Y coordinate relative to its own capture window. */
 @Composable
-internal fun Modifier.inspectedLabel(floating: Boolean): Modifier {
+@AuroraInternalApi
+fun Modifier.inspectedLabel(floating: Boolean): Modifier {
     val frame = LocalMotionFrame.current?.takeIf { it.scenario == "focus" } ?: return this
     return graphicsLayer {
         val rest = if (floating) 1f else 0f

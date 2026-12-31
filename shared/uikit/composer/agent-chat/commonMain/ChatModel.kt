@@ -20,6 +20,8 @@ data class ChatCapabilities(
     val inlineImageBytes: Long? = null,
     val maxFileBytes: Long? = null,
     val allowedMimeTypes: Set<String> = emptySet(),
+    val sendEnabled: Boolean = true,
+    val inputEnabled: Boolean = true,
 )
 
 enum class Delivery { Sending, Delivered, Failed }
@@ -69,6 +71,7 @@ data class UserMessage(
     val error: String? = null,
     val retryAllowed: Boolean = false,
     val promptId: String? = null,
+    val canEdit: Boolean = true,
 ) : ChatMessage {
     override val text: String get() = content.text
     override val files: List<ChatFile> get() = content.files

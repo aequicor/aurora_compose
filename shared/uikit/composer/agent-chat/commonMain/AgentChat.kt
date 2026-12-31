@@ -1,6 +1,8 @@
 package ru.aequicor.uikit.chat
 
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
@@ -33,7 +35,7 @@ import ru.aequicor.uikit.motion.replyArrival
 import ru.aequicor.uikit.motion.rememberWorkArrival
 import ru.aequicor.uikit.primitives.chatBackdrop
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /**
  * Embedded conversation with no connection to an engine. Share [state] between presentations of
@@ -49,14 +51,28 @@ fun AuroraAgentChat(
     services: ChatServices = ChatServices(),
     backdropColor: Color = Color.Unspecified,
     header: ChatHeader? = null,
+) = AuroraAgentChat(state, onAction, modifier, services, backdropColor, header, ChatSlots())
+
+/** The same chat with host-provided slots and optional controlled interactions. */
+@Composable
+fun AuroraAgentChat(
+    state: AgentChatState,
+    onAction: (ChatAction) -> Unit,
+    modifier: Modifier = Modifier,
+    services: ChatServices = ChatServices(),
+    backdropColor: Color = Color.Unspecified,
+    header: ChatHeader? = null,
+    slots: ChatSlots,
 ) {
     key(state) {
         val scope = rememberCoroutineScope()
         val actions = rememberUpdatedState(onAction)
         val dependencies = rememberUpdatedState(services)
-        val ui = remember { ChatUi(state, scope, actions, dependencies) }
+        val extensions = rememberUpdatedState(slots)
+        val ui = remember { ChatUi(state, scope, actions, dependencies, extensions = extensions) }
         val snap = state.snapshot
         SideEffect {
+            ui.syncWork(slots.expandedWork)
             ui.applyingMode = header?.mode?.let { it.engineId == snap.settings?.applied?.engine && it.pending != null } == true
         }
         val childId = ui.child
@@ -68,7 +84,7 @@ fun AuroraAgentChat(
         }
         LaunchedEffect(child?.id) { ui.selection.clear() }
         val drop = services.files?.dropTarget
-        val attachmentInput = if (snap.capabilities.attachments && drop != null && child == null) {
+        val attachmentInput = if (ui.acceptsFiles && !ui.importing && drop != null) {
             drop { files -> ui.importFiles { files } }
         } else Modifier
         val space = Aurora.spacing
@@ -102,12 +118,16 @@ fun AuroraAgentChat(
             val narrow = width < 380.dp
             val compact = narrow || height < 380.dp
             val inset = if (compact) space.small else space.medium
-            val panelWidth = 760.dp
+            val panelWidth = slots.contentWidth?.coerceIn(360.dp, 1_600.dp) ?: 760.dp
             val side = if (getPlatform().usesTouchLayout) space.medium else if (maxWidth >= panelWidth + space.small * 2) 0.dp else space.small
             val request = state.requests.current?.takeIf { child == null || it.request.subagentId == child.id }
             ChatViewport(Modifier.fillMaxWidth().height(height), header = {
                 if (child != null) SubagentHeader(child, ui)
-                else AgentBar(ui, header, Modifier.padding(horizontal = space.small, vertical = 0.dp)
+                else if (slots.top != null) {
+                    Box(Modifier.fillMaxWidth().heightIn(max = height * .4f), contentAlignment = Alignment.TopCenter) {
+                        slots.top.invoke()
+                    }
+                } else AgentBar(ui, header, Modifier.padding(horizontal = space.small, vertical = 0.dp)
                     .widthIn(max = panelWidth).fillMaxWidth().padding(top = space.medium))
                 snap.disconnected?.let { reason ->
                     Row(Modifier.widthIn(max = panelWidth).padding(start = space.small, end = space.small, top = space.small)
@@ -124,7 +144,15 @@ fun AuroraAgentChat(
                         .padding(horizontal = inset, vertical = space.extraSmall)
                         .heightIn(max = height * if (child == null) .44f else .68f))
                 }
-                if (child == null) {
+                if (child == null && slots.aboveComposer != null) {
+                    val limit = if (slots.readOnly) .72f else if (request == null) .42f else .22f
+                    Column(
+                        Modifier.widthIn(max = panelWidth).fillMaxWidth().heightIn(max = height * limit)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { slots.aboveComposer.invoke() }
+                }
+                if (child == null && !slots.readOnly) {
                     CompositionLocalProvider(LocalPromptWallpaper provides wallpaper) {
                         Composer(ui, width, height, Modifier.widthIn(max = panelWidth).fillMaxWidth()
                             .padding(start = side, end = side, bottom = inset, top = space.extraSmall)
@@ -135,7 +163,9 @@ fun AuroraAgentChat(
                 // Message IDs are local to a history. Keep row menus, selection and
                 // in-flight replies from being reused by a different conversation.
                 val gutter = (width - minOf(width, panelWidth)) / 2 + side
-                key(child?.id) { Transcript(ui, child, compact, width, top, bottom, viewport, gutter, inset) }
+                CompositionLocalProvider(LocalReadingWidth provides panelWidth) {
+                    key(child?.id) { Transcript(ui, child, compact, width, top, bottom, viewport, gutter, inset) }
+                }
             }
             ChatNotice(ui)
         }
@@ -203,7 +233,9 @@ private fun BoxScope.Transcript(
         Column(Modifier.fillMaxSize().historyEdges(header, footer).padding(top = top, bottom = bottom).padding(space.small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(space.small, Alignment.CenterVertically)) {
-            if (child == null) {
+            val placeholder = ui.slots.empty
+            if (child == null && placeholder != null) placeholder()
+            else if (child == null) {
                 if (!compact) Icon(AuroraIcons.Sparkles, null, Modifier.size(30.dp), tint = colors.primary)
                 Text(S.ChatStart.text, style = Aurora.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
             } else when {
@@ -240,11 +272,14 @@ private fun BoxScope.Transcript(
     val initialStep = remember(newest?.id) { newestStep?.id }
     val initialCall = remember(newest?.id) { call?.id }
     val stageArrival = key(newest?.id, newestStep?.id) {
-        rememberWorkArrival(virtual && newestStep != null && newestStep.id != initialStep)
+        val progress = (newest as? AgentMessage)?.steps
+        val afterResult = progress != null && !progress.getOrNull(progress.lastIndex - 1)?.summary.isNullOrBlank()
+        rememberWorkArrival(virtual && newestStep != null && newestStep.id != initialStep, followsResult = afterResult)
     }
     val callArrival = key(newest?.id, newestStep?.id, call?.id) {
         rememberWorkArrival(virtual && call != null && call.id != initialCall)
     }
+    if (child == null) HostedTranscript(ui, rows, messages.first().id)
     SideEffect { ui.navigation.applyHeading(rows, list) }
     ui.navigation.Follow(ui, list, pin, header, footer, viewport, rows)
     CompositionLocalProvider(LocalDisclosureViewport provides pin) {
@@ -268,8 +303,27 @@ private fun BoxScope.Transcript(
                     item.type == "tool" && item.event === call -> callArrival
                     else -> null
                 }
-                rows.RowAt(index, ui, list, holdForActions, arrival)
+                val footerSlot = ui.slots.messageFooter
+                val last = index == 0 || rows.interval(index - 1).message.id != item.message.id
+                if (child == null && footerSlot != null && last) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val source = item.message
+                        val placeholder = source is AgentMessage && source.status == ReplyStatus.Completed &&
+                            source.text.isBlank() && source.steps.isEmpty() && source.files.isEmpty() &&
+                            source.error == null && source.interim.isNullOrBlank()
+                        if (!placeholder) rows.RowAt(index, ui, list, holdForActions, arrival)
+                        footerSlot(source)
+                    }
+                } else rows.RowAt(index, ui, list, holdForActions, arrival)
             }
+        }
+    }
+    if (child == null) {
+        val overlay = ui.slots.transcriptOverlay
+        if (overlay != null) overlay(list, PaddingValues(top = top, bottom = bottom)) {
+            ui.navigation.cancel()
+            pin.release()
+            reading.following = false
         }
     }
     val sideTail = child == null && composerGutter >= space.medium + workingBubbleWidth + space.small

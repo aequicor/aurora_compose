@@ -21,6 +21,20 @@ class AgentChatState(initial: ChatSnapshot) {
     val chatId get() = snapshot.chatId
     val draft get() = snapshot.draft
     private val history = DraftHistory()
+    internal var host: HostedChat? = null
+
+    internal fun applyHost(value: ChatSnapshot, recordInsertion: Boolean = false) {
+        require(value.chatId == chatId)
+        // Replacing a conversation's draft after send must not resurrect an old draft via undo.
+        if (draft.editingId != value.draft.editingId) history.clear()
+        else if (recordInsertion && draft != value.draft) history.push(draft)
+        else if (draft != value.draft && value.draft == ChatDraft() && value.turn != null) history.clear()
+        val updated = value.copy(nextSequence = maxOf(snapshot.nextSequence, value.nextSequence))
+        snapshot = if (snapshot.messages === value.messages && snapshot.turn === value.turn &&
+            snapshot.requests === value.requests && snapshot.settings === value.settings
+        ) updated else updated.withFreshSequence()
+    }
+
     private fun token() = ChatAttempt(chatId, snapshot.nextSequence)
 
     /** Apply new labels or metadata without replacing the editor, selection or undo history. */
@@ -38,8 +52,10 @@ class AgentChatState(initial: ChatSnapshot) {
     }
 
     fun editDraft(value: ChatDraft, record: Boolean = true) {
+        if (draft == value) return
         if (record && (value.text != draft.text || value.quotes != draft.quotes)) history.push(draft)
         snapshot = snapshot.copy(draft = value)
+        host?.edit(value)
     }
 
     fun undo() { history.undo(draft)?.let { editDraft(it, record = false) } }
@@ -62,11 +78,13 @@ class AgentChatState(initial: ChatSnapshot) {
 
     fun editMessage(id: String) {
         val message = snapshot.messages.filterIsInstance<UserMessage>().find { it.id == id } ?: return
-        if (!snapshot.capabilities.edit || message.delivery == Delivery.Sending) return
+        if (!snapshot.capabilities.edit || !message.canEdit || message.delivery == Delivery.Sending) return
         editDraft(message.content.copy(editingId = id, selection = TextRange(message.text.length)))
     }
 
-    fun send(time: String = ""): ChatAction.Send? {
+    fun send(time: String = ""): ChatAction.Send? = send(time, retainDraft = false)
+
+    internal fun send(time: String, retainDraft: Boolean): ChatAction.Send? {
         val s = snapshot
         if (!s.canSend) return null
         val previous = s.messages.find { it.id == draft.editingId } as? UserMessage
@@ -74,8 +92,22 @@ class AgentChatState(initial: ChatSnapshot) {
         val turn = ChatTurn(token(), replacement?.id ?: "user-${s.nextSequence}", "agent-${s.nextSequence}", sending = true)
         val content = draft.copy(files = draft.files.map { it.prepare(s.capabilities) })
         val user = UserMessage(requireNotNull(turn.userId), content, time, Delivery.Sending)
+        if (retainDraft && host != null) {
+            // While a host creates a session, ownership has not transferred. Preserve text,
+            // cursor, undo and previews until the host accepts or rejects the operation.
+            snapshot = s.copy(
+                nextSequence = s.nextSequence + 1,
+                capabilities = s.capabilities.copy(inputEnabled = false, sendEnabled = false),
+            )
+            return ChatAction.Send(turn, content)
+        }
         history.clear()
-        snapshot = s.copy(
+        host?.sent()
+        // Hosted transcripts get their IDs and revisions from the store. Never flash a
+        // locally invented bubble while awaiting its authoritative acknowledgement.
+        snapshot = if (host != null) s.copy(
+            draft = ChatDraft(), nextSequence = s.nextSequence + 1, stopError = null,
+        ) else s.copy(
             messages = s.messages.upsert(user), draft = ChatDraft(), turn = turn,
             nextSequence = s.nextSequence + 1, stopError = null,
         )

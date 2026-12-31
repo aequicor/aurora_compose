@@ -13,11 +13,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.components.AuroraButton
+import ru.aequicor.uikit.components.AuroraText
 import ru.aequicor.uikit.components.AuroraTooltip
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.theme.*
@@ -29,6 +32,62 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class AuroraTooltipTest {
+    @Test
+    fun delayedHostLabelKeepsFocusAndClosesAfterEscapeOrWindowDeactivation() =
+        runDesktopComposeUiTest(width = 340, height = 260) {
+            var activeWindow by mutableStateOf(true)
+            var enabled by mutableStateOf(true)
+            setContent {
+                val parent = LocalWindowInfo.current
+                val window = remember(parent) {
+                    object : WindowInfo by parent {
+                        override val isWindowFocused: Boolean get() = activeWindow
+                    }
+                }
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    AuroraTheme(ThemeMode.AuroraLight) {
+                        Column {
+                            AuroraButton("Before", {})
+                            AuroraTooltip("Open settings", enabled, label = { AuroraText(it) }) {
+                                AuroraButton("Trigger", {})
+                            }
+                            AuroraButton("After", {})
+                        }
+                    }
+                }
+            }
+            val anchor = onNodeWithText("Trigger")
+            val label = onNodeWithText("Open settings")
+            onNodeWithText("Before").requestFocus().performKeyInput { pressKey(Key.Tab) }
+            anchor.assertIsFocused()
+            mainClock.advanceTimeBy(300)
+            label.assertDoesNotExist()
+            mainClock.advanceTimeBy(380)
+            label.assertIsDisplayed()
+            anchor.performKeyInput { pressKey(Key.Escape) }
+            mainClock.advanceTimeBy(700)
+            label.assertDoesNotExist()
+            anchor.assertIsFocused().performKeyInput { pressKey(Key.Tab) }
+            onNodeWithText("After").assertIsFocused()
+            anchor.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(700)
+            label.assertIsDisplayed()
+            val start = anchor.fetchSemanticsNode().boundsInWindow
+            val target = label.fetchSemanticsNode().boundsInWindow
+            anchor.performMouseInput { moveTo(target.center - start.topLeft) }
+            mainClock.advanceTimeBy(360)
+            label.assertIsDisplayed()
+            runOnIdle { activeWindow = false }
+            label.assertDoesNotExist()
+            runOnIdle {
+                enabled = false
+                activeWindow = true
+            }
+            anchor.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(700)
+            label.assertDoesNotExist()
+        }
+
     private fun DesktopComposeUiTest.save(name: String) {
         val image = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
         File("build/visual-check/tooltip").apply { mkdirs() }.resolve("$name.png")

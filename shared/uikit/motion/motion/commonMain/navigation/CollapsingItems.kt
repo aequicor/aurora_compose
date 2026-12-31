@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,8 @@ private val RevealShape = RoundedCornerShape(8.dp)
  * every intermediate width changes the scroll range during navigation.
  */
 @Composable
-internal fun Modifier.sidebarViewport(rail: Boolean, full: Dp): Modifier {
+@AuroraInternalApi
+fun Modifier.sidebarViewport(rail: Boolean, full: Dp): Modifier {
     val collapsed = 68.dp
     val width = animateDpAsState(
         targetValue = if (rail) collapsed else full,
@@ -41,7 +43,8 @@ internal fun Modifier.sidebarViewport(rail: Boolean, full: Dp): Modifier {
 }
 
 @Composable
-internal fun Modifier.sidebarLabel(rail: Boolean, reduced: Boolean): Modifier {
+@AuroraInternalApi
+fun Modifier.sidebarLabel(rail: Boolean, reduced: Boolean): Modifier {
     val fraction by animateFloatAsState(
         if (rail) 0f else 1f,
         if (reduced) snap() else tween(if (rail) 120 else 200, if (rail) 0 else 80, RevealEase),
@@ -54,7 +57,8 @@ internal fun Modifier.sidebarLabel(rail: Boolean, reduced: Boolean): Modifier {
 }
 
 @Composable
-internal fun Modifier.navigationPress(pressed: Boolean, reduced: Boolean): Modifier {
+@AuroraInternalApi
+fun Modifier.navigationPress(pressed: Boolean, reduced: Boolean): Modifier {
     val scale by animateFloatAsState(
         if (pressed && !reduced) .98f else 1f,
         if (reduced) snap() else spring(stiffness = 500f / .6f, dampingRatio = .866f, visibilityThreshold = .0001f),
@@ -67,7 +71,8 @@ internal fun Modifier.navigationPress(pressed: Boolean, reduced: Boolean): Modif
 }
 
 @Composable
-internal fun Modifier.disclosureIndicator(expanded: Boolean, reduced: Boolean): Modifier {
+@AuroraInternalApi
+fun Modifier.disclosureIndicator(expanded: Boolean, reduced: Boolean): Modifier {
     val inspected = LocalMotionFrame.current?.properties?.get("reveal")
     if (inspected != null) return graphicsLayer { rotationZ = 90f * inspected }
     val angle by animateFloatAsState(
@@ -79,7 +84,8 @@ internal fun Modifier.disclosureIndicator(expanded: Boolean, reduced: Boolean): 
 }
 
 /** A single transition owns the parent and all its children, including reversals. */
-internal class CollapsingMotion(
+@AuroraInternalApi
+class CollapsingMotion(
     private val transition: Transition<Boolean>?,
     private val reduced: Boolean,
 ) {
@@ -112,7 +118,8 @@ internal class CollapsingMotion(
 }
 
 @Composable
-internal fun CollapsingGroup(expanded: Boolean, reduced: Boolean, content: @Composable CollapsingMotion.() -> Unit) {
+@AuroraInternalApi
+fun CollapsingGroup(expanded: Boolean, reduced: Boolean, content: @Composable CollapsingMotion.() -> Unit) {
     val inspected = LocalMotionFrame.current?.properties?.get("reveal")
     if (inspected != null) {
         if (inspected > 0f) RevealContent(inspected, reduced, CollapsingMotion(null, reduced), content)

@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 import ru.aequicor.uikit.motion.promptResize
 import ru.aequicor.uikit.motion.promptTint
 

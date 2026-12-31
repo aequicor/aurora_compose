@@ -26,7 +26,7 @@ import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.motion.revealResponseWords
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Standalone output for short results. For a transcript use LazyListScope.auroraToolResult. */
 @Composable
@@ -186,13 +186,16 @@ internal fun ToolOutputFragment(
 
 @Composable
 private fun OutputImage(file: ChatFile, ui: ChatUi) {
+    val messageId = LocalMessageInteraction.current?.id
     val preview = rememberImage(file)
     Column(Modifier.fillMaxWidth().smoothContentSize()) {
         if (preview != null) {
             val shape = Aurora.shapes.small
             Image(preview, file.description.ifBlank { file.name },
                 Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height)
-                    .clip(shape).testTag("tool-image-${file.id}").auroraClickable(shape) { ui.preview = file })
+                    .clip(shape).testTag("tool-image-${file.id}").auroraClickable(shape) {
+                        ui.openResult(messageId, file)
+                    })
         }
         FileTile(if (preview != null) file.copy(preview = preview) else file, ui, draft = false, result = true)
     }

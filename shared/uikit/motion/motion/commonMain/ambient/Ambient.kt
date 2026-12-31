@@ -1,11 +1,13 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
 
 @Composable
-internal fun ambientPhase(): Float {
+@AuroraInternalApi
+fun ambientPhase(): Float {
     val transition = rememberInfiniteTransition()
     val phase by transition.animateFloat(
         initialValue = 0f,

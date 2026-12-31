@@ -26,7 +26,7 @@ import ru.aequicor.uikit.components.ai_chat.TodoItem
 import ru.aequicor.uikit.components.ai_chat.TodoStatus
 import ru.aequicor.uikit.components.ai_chat.TodoStatusIcon
 import ru.aequicor.uikit.motion.strikeThrough
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** A task is informational by default. A host that supplies [onClick] also
  * owns any status change resulting from that action. */

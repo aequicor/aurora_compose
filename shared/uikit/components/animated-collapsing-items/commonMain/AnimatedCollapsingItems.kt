@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,7 +29,7 @@ import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.auroraSelectable
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings
+import ru.aequicor.uikit.i18n.controls.AuroraStrings
 
 /** A disclosure and its selectable children. Selection is independent of expansion. */
 @Composable
@@ -68,7 +69,8 @@ fun <T : Any> AnimatedCollapsingItems(
 
 /** The gallery can render another disclosure in the same animated slot as a leaf. */
 @Composable
-internal fun <T : Any> CollapsingBranch(
+@AuroraInternalApi
+fun <T : Any> CollapsingBranch(
     title: String,
     icon: ImageVector?,
     items: List<T>,
@@ -199,7 +201,8 @@ internal fun <T : Any> CollapsingBranch(
 }
 
 @Composable
-internal fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, reduced: Boolean, modifier: Modifier, onClick: () -> Unit) {
+@AuroraInternalApi
+fun CollapsingItem(label: String, selected: Boolean, enabled: Boolean, reduced: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = Aurora.colors
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()

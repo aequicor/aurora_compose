@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.primitives.markdown.MarkdownInk
 import ru.aequicor.uikit.primitives.markdown.markdownInk
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Code and logs are literal. A formatted message also has alternate representations for rich editors. */
 internal sealed interface MessageClip {

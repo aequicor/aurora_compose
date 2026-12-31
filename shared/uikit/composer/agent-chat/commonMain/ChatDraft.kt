@@ -23,15 +23,34 @@ data class MessageTarget(
     val offset: Int = 0,
 )
 
+/** A snapshot may mix prose, command output, and a diff in source order. */
+data class ReferenceFragment(
+    val text: String,
+    val format: OutputKind = OutputKind.Markdown,
+)
+
 data class MessageReference(
     val sourceId: String?,
     val text: String,
     val author: String? = null,
     val target: MessageTarget = MessageTarget(),
     val format: OutputKind = OutputKind.Markdown,
+    val fragments: List<ReferenceFragment> = emptyList(),
+    val files: List<ChatFile> = emptyList(),
+    /** Opaque key for the host. Never included in exported Markdown or clipboard text. */
+    val sourceRevision: String? = null,
 ) {
     /** Match the source when a quote is also sent to a Markdown-only host. */
-    internal fun asMarkdown(): String = when (format) {
+    internal fun asMarkdown(): String {
+        if (fragments.isEmpty() && files.isEmpty()) return markdownBlock(text, format)
+        return buildList {
+            if (fragments.isEmpty() && text.isNotBlank()) add(markdownBlock(text, format))
+            else fragments.forEach { add(markdownBlock(it.text, it.format)) }
+            files.forEach { file -> if (fragments.isNotEmpty() || !text.contains(file.name)) add(file.name) }
+        }.joinToString("\n\n")
+    }
+
+    private fun markdownBlock(text: String, format: OutputKind): String = when (format) {
         OutputKind.Markdown, OutputKind.Text -> text
         OutputKind.Code, OutputKind.Diff -> {
             val longest = Regex("`+").findAll(text).maxOfOrNull { it.value.length } ?: 0
@@ -67,6 +86,7 @@ data class ChatDraft(
     }
 
     fun canSend(features: ChatCapabilities): Boolean {
+        if (!features.sendEnabled || !features.inputEnabled) return false
         if (files.isNotEmpty() && !features.attachments || quotes.isNotEmpty() && !features.quotes) return false
         if (files.any { it.issue(features) != null || it.progress != null || it.error != null }) return false
         return text.any { !it.isWhitespace() && it != QuoteMarker } ||
@@ -76,7 +96,7 @@ data class ChatDraft(
     fun quote(reference: MessageReference): ChatDraft = quoteAll(listOf(reference))
 
     /** Insert an ordered selection as one undoable edit, one card per line. */
-    internal fun quoteAll(references: List<MessageReference>): ChatDraft =
+    fun quoteAll(references: List<MessageReference>): ChatDraft =
         if (references.isEmpty()) this
         else splice(selection, references.joinToString("\n") { QuoteMarker.toString() }, references).draft
 

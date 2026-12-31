@@ -40,3 +40,12 @@ internal fun ButtonLabelExample() {
         if (expanded) Text(AuroraStrings.CardDetailSample.text)
     }
 }
+
+@Composable
+internal fun ButtonBusyExample() {
+    var busy by remember { mutableStateOf(false) }.forCode("busy")
+    Column(verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {
+        AuroraButton(AuroraStrings.Save.text, { busy = true }, enabled = true, busy = busy)
+        AuroraButton(AuroraStrings.ButtonCancel.text, { busy = false }, enabled = busy, style = AuroraButtonStyle.Ghost)
+    }
+}

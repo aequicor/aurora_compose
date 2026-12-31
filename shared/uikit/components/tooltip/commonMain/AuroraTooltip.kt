@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
@@ -16,6 +17,10 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import ru.aequicor.uikit.motion.ControlMotion
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -28,7 +33,8 @@ private val LocalTooltipGroup = compositionLocalOf<State<IntRect?>?> { null }
 
 /** Keep the other anchors in a wrapping group available to the pointer. */
 @Composable
-internal fun TooltipGroup(content: @Composable () -> Unit) {
+@AuroraInternalApi
+fun TooltipGroup(content: @Composable () -> Unit) {
     val bounds = remember { mutableStateOf<IntRect?>(null) }
     Box(Modifier.onGloballyPositioned { bounds.value = it.boundsInWindow().roundToIntRect() }) {
         CompositionLocalProvider(LocalTooltipGroup provides bounds, content = content)
@@ -45,26 +51,49 @@ fun AuroraTooltip(
     content: @Composable () -> Unit,
 ) = TooltipAnchor(text, modifier, visible, leading, content = content)
 
+/** Host-supplied label, delayed visibility, and keyboard dismissal for workspace controls. */
+@Composable
+fun AuroraTooltip(
+    text: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    label: @Composable (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    TooltipAnchor(
+        text = text, modifier = modifier, retainOnPopupHover = true,
+        enabled = enabled, delayedLabel = label, content = content,
+    )
+}
+
 /** Delayed hints must observe the same hover region as the popup, including its gap. */
 @Composable
-internal fun TooltipAnchor(
+@AuroraInternalApi
+fun TooltipAnchor(
     text: String,
     modifier: Modifier = Modifier,
     visible: Boolean? = null,
     leading: (@Composable () -> Unit)? = null,
     retainOnPopupHover: Boolean = false,
     ready: @Composable (Boolean) -> Boolean = { true },
+    enabled: Boolean = true,
+    delayedLabel: (@Composable (String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val hover = remember { MutableInteractionSource() }
+    val windowActive = delayedLabel == null || LocalWindowInfo.current.isWindowFocused
+    val hover = remember(windowActive) { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
     val active = hovered || (focused && LocalFocusNavigation.current?.keyboard != false)
     var dismissed by remember(active) { mutableStateOf(false) }
     val available = ready(active)
-    val show = visible ?: (active && available && !dismissed)
+    val allowed = enabled && windowActive && available && !dismissed
+    val show = if (delayedLabel != null) ControlMotion.hint(active, allowed) else visible ?: (active && allowed)
+    val description = if (delayedLabel != null && active && allowed) {
+        Modifier.semantics { stateDescription = text }
+    } else Modifier
     var inView by remember { mutableStateOf(true) }
-    Box(modifier.onGloballyPositioned { inView = !it.boundsInWindow().isEmpty }
+    Box(modifier.then(description).onGloballyPositioned { inView = !it.boundsInWindow().isEmpty }
         .hoverable(hover)
         .onFocusChanged { focused = it.hasFocus }
         .onPreviewKeyEvent {
@@ -83,7 +112,9 @@ internal fun TooltipAnchor(
                 popupPositionProvider = remember(group, inset) { TooltipPosition(group, inset) },
                 properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
             ) {
-                TooltipLabel(text, leading, if (retainOnPopupHover) Modifier.hoverable(hover) else Modifier)
+                val bridge = if (retainOnPopupHover) Modifier.hoverable(hover) else Modifier
+                if (delayedLabel == null) TooltipLabel(text, leading, bridge)
+                else Box(Modifier.widthIn(max = 280.dp).then(bridge)) { delayedLabel(text) }
             }
         }
     }

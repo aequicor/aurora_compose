@@ -29,7 +29,7 @@ internal fun MessageActionItemAlternativeExample() {
 }
 ```
 
-**MAI-02.** Проверьте пункт «Удалить» с `MessageAction.destructive = true`. Пункт остаётся кнопкой при отсутствии иконки. Перейдите к нему клавишей Tab и нажмите Enter или пробел. Текст и обычная иконка используют цвет ошибки `Aurora.colors.danger`. Если контраст ниже 4,5 к 1, [dangerOn](../../../../../../src/commonMain/kotlin/ru/aequicor/uikit/tokens/AuroraColors.kt) подбирает ближайший более светлый или тёмный оттенок с достаточным контрастом. [PaletteTest.fourPalettesExposeTheSameRolesWithReadableForegrounds](../../../../../../src/commonTest/kotlin/ru/aequicor/uikit/gallery/PaletteTest.kt) проверяет обычную и подсвеченную строки в обеих темах Classic и Monochrome. Меню управляет закрытием и передачей фокуса. [Тесты](../desktopTest/MessageActionItemTest.kt) [Меню сообщения](../../../message_actions/docs/Specification.md)
+**MAI-02.** Проверьте пункт «Удалить» с `MessageAction.destructive = true`. Пункт остаётся кнопкой при отсутствии иконки. Перейдите к нему клавишей Tab и нажмите Enter или пробел. Текст и обычная иконка используют цвет ошибки `Aurora.colors.danger`. Если контраст ниже 4,5 к 1, [dangerOn](../../../../../../../uikit/core/src/commonMain/kotlin/ru/aequicor/uikit/tokens/AuroraColors.kt) подбирает ближайший более светлый или тёмный оттенок с достаточным контрастом. [PaletteTest.fourPalettesExposeTheSameRolesWithReadableForegrounds](../../../../../../src/commonTest/kotlin/ru/aequicor/uikit/gallery/PaletteTest.kt) проверяет обычную и подсвеченную строки в обеих темах Classic и Monochrome. Меню управляет закрытием и передачей фокуса. [Тесты](../desktopTest/MessageActionItemTest.kt) [Меню сообщения](../../../message_actions/docs/Specification.md)
 
 ## Размеры и клавиатура
 

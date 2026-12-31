@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components.dropdown
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -72,11 +73,13 @@ import ru.aequicor.uikit.motion.triggerTransition
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraDepth
-import ru.aequicor.uikit.tokens.AuroraStrings
+import ru.aequicor.uikit.i18n.menu.AuroraStrings
 
 
-internal val DropdownTriggerHeight = 40.dp
-internal val DropdownOffset = 6.dp
+@AuroraInternalApi
+val DropdownTriggerHeight = 40.dp
+@AuroraInternalApi
+val DropdownOffset = 6.dp
 
 enum class AuroraDropdownMenuSide {
     Top,

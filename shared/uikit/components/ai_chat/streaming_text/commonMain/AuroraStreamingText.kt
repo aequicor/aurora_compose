@@ -19,7 +19,7 @@ import ru.aequicor.uikit.components.ai_chat.items.StandaloneThinking
 import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.markdown.markdownInk
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 enum class StreamingTextPresentation { Activity, Response }
 

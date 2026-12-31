@@ -13,7 +13,7 @@ import ru.aequicor.getPlatform
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.motion.*
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Displays only the activity summary supplied by the host. */
 @Composable

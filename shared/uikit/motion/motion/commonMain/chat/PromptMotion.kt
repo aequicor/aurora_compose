@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +20,8 @@ import ru.aequicor.uikit.theme.Aurora
 
 /** Retarget the measured footprint, unless the host requested an immediate change. */
 @Composable
-internal fun Modifier.promptResize(): Modifier =
+@AuroraInternalApi
+fun Modifier.promptResize(): Modifier =
     if (Aurora.motion.normal.inWholeMilliseconds == 0L) this else smoothContentSize()
 
 /** Keep existing lines at the top. Reveal the next one only once its line box fits.

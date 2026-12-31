@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.scrollBy
@@ -25,7 +26,8 @@ import androidx.compose.ui.graphics.Color
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
-internal const val ReplyJumpScenario = "reply-jump"
+@AuroraInternalApi
+const val ReplyJumpScenario = "reply-jump"
 private const val MaxTravelFrame = 32_000_000L
 
 /** The left stripe remains unchanged when the text and the quote glyph react. */

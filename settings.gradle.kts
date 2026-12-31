@@ -35,3 +35,6 @@ include(":androidApp")
 include(":desktopApp")
 include(":shared")
 include(":webApp")
+
+// Use the same standalone composite as an external application.
+includeBuild("uikit") { name = "aurora-uikit" }

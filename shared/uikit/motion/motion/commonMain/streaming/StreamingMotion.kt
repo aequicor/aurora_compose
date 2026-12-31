@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import ru.aequicor.uikit.primitives.markdown.characterBoundary
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
@@ -13,7 +14,8 @@ import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
 @Composable
-internal fun streamReduced() = Aurora.motion.normal.inWholeMilliseconds == 0L
+@AuroraInternalApi
+fun streamReduced() = Aurora.motion.normal.inWholeMilliseconds == 0L
 
 @Composable
 internal fun Modifier.streamShimmer(base: Color, highlight: Color): Modifier {
@@ -70,7 +72,8 @@ internal fun streamedPrefix(value: String, streaming: Boolean): String {
 private const val ReplayRate = 90
 
 /** Only the demo generates sample revisions. Production always renders the host's text. */
-internal suspend fun replayStream(value: String, onChange: (String) -> Unit) {
+@AuroraInternalApi
+suspend fun replayStream(value: String, onChange: (String) -> Unit) {
     val started = withFrameNanos { it }
     var last = 0
     while (last < value.length) {

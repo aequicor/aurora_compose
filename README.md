@@ -1,13 +1,11 @@
-This is a Kotlin Multiplatform project targeting Android, Web, Desktop (JVM).
+# Aurora UI Kit
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+A modular Compose Multiplatform library and a separate gallery for Android, Desktop JVM, Web JS and Web Wasm.
+
+- [Подключение Aurora к KMP-приложению](integration/README.md) · [Стартовый промпт](integration/START.md) · [Скилл интеграции](skills/aurora-integration/SKILL.md)
+- [Module map](integration/modules.tsv) · [Login fixture](integration/fixture) · [Agent chat and host API](shared/uikit/composer/agent-chat/docs/Specification.md)
+
+The [standalone composite](uikit/settings.gradle.kts) supplies individual `ru.aequicor.aurora` dependencies. Applications pin the Git submodule and select the components they use. The gallery in `:shared` consumes these same modules alongside documentation, previews and examples. New code imports screen templates from `ru.aequicor.uikit.templates`. The original package remains available to existing `:shared` clients.
 
 ### Running the apps
 
@@ -31,7 +29,7 @@ fractional browser zoom.
 
 The generated web fonts are checked in. If the source faces change, follow the instructions in
 [`scripts/prepare-screen-fonts.py`](scripts/prepare-screen-fonts.py) to regenerate them.
-The [font license](shared/src/commonMain/composeResources/files/aurora-screen-ofl.txt) ships with the gallery.
+The [font license](uikit/core/src/commonMain/composeResources/files/aurora-screen-ofl.txt) ships with the gallery.
 
 ### GitHub Pages
 
@@ -154,12 +152,14 @@ Only the flag is required in metadata. The reader falls back to the directory ID
 
 ### Verification
 
+For the complete external application check, start with a clean Git revision and follow the [two-mode integration suite](integration/README.md#повторяемая-проверка-на-отдельном-проекте). It checks the isolated login, graph, policy, browser input and recursive clones. The gallery suite below is independent.
+
 Use Python 3.9+ and the project Gradle wrapper. Run from the repository root.
 
 ```sh
 python3 scripts/catalog.py list
-./gradlew :shared:checkAuroraPages :shared:jvmTest :desktopApp:test
-python3 -B scripts/test_catalog.py
+./gradlew :shared:checkAuroraPages :shared:checkAuroraLibraries :shared:jvmTest :desktopApp:test
+python3 -B -m unittest discover -s scripts
 ./gradlew :androidApp:assembleDebug :webApp:jsBrowserDistribution :webApp:wasmJsBrowserDistribution
 ```
 

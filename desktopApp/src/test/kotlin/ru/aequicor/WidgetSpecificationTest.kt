@@ -31,7 +31,7 @@ class WidgetSpecificationTest {
             }
         }
         val chat = requireNotNull(GalleryCatalog.requireById("agent-chat").page.spec)
-        assertEquals((1..35).map { "CHAT-" + it.toString().padStart(2,'0') }, chat.requirements.map { it.id })
+        assertEquals((1..40).map { "CHAT-" + it.toString().padStart(2,'0') }, chat.requirements.map { it.id })
     }
 
     @Test fun eachWidgetHasAReadableContractInTheWorkbench() {

@@ -34,7 +34,7 @@ fun ToggleTaskRow() {
 
 Нажмите строку или активируйте её клавишей Enter. Обработчик получает текущую задачу и в этом примере сам подменяет её копией с новым статусом. При следующем нажатии задача возвращается в ожидание. Если заменить тело обработчика на `{}`, активация остаётся доступной, а статус не меняется.
 
-С обработчиком вся строка становится одной кнопкой. Tab и Shift+Tab перемещают фокус, Enter и пробел используют стандартную активацию [auroraClickable](../../../../../../src/commonMain/kotlin/ru/aequicor/uikit/primitives/AuroraIndication.kt). Наведение меняет фон через [hoverEffect](../../../../../effects/hover-effect/commonMain/HoverEffect.kt). При нажатии [surfacePress](../../../../../motion/motion/commonMain/press/Press.kt) слегка сжимает поверхность без изменения размеров в ряду, при отпускании возвращает её. Контур сохраняется. Компонент оставляет фокус на текущей цели.
+С обработчиком вся строка становится одной кнопкой. Tab и Shift+Tab перемещают фокус, Enter и пробел используют стандартную активацию [auroraClickable](../../../../../../../uikit/core/src/commonMain/kotlin/ru/aequicor/uikit/primitives/AuroraIndication.kt). Наведение меняет фон через [hoverEffect](../../../../../effects/hover-effect/commonMain/HoverEffect.kt). При нажатии [surfacePress](../../../../../motion/motion/commonMain/press/Press.kt) слегка сжимает поверхность без изменения размеров в ряду, при отпускании возвращает её. Контур сохраняется. Компонент оставляет фокус на текущей цели.
 
 [activationPassesTheCurrentTaskAndDoesNotToggleIt](../desktopTest/TodoItemTest.kt) на Desktop проверяет мышь, Enter и касание до и после внешней замены задачи. [listUsesThePassiveRow](../desktopTest/TodoItemTest.kt) проверяет, что в списке у пункта нет действия нажатия.
 

@@ -44,7 +44,7 @@ import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.primitives.markdown.*
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
 internal fun ChatUi.isUserReference(reference: MessageReference): Boolean {

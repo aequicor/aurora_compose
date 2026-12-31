@@ -17,7 +17,7 @@ import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 private class FormatPosition(val line: Rect, val gap: Int) : PopupPositionProvider {
     override fun calculatePosition(

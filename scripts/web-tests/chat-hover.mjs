@@ -122,7 +122,7 @@ async function check(target) {
     await move(tool);
     await settle();
     // The web accessibility bridge merges status into the row button.
-    await page.getByRole('button', {name: /Gradle.*Готово/}).waitFor();
+    await page.getByRole('button', {name: /gradlew :androidApp:assembleDebug.*Готово/}).waitFor();
     assert.ok(!rest.equals(await page.screenshot({clip: initial})), 'The status must become visible');
     assert.deepEqual(await bounds(tool), initial);
     await shot('status');
@@ -132,7 +132,7 @@ async function check(target) {
     await clickCenter(page, id('step-tests'));
     await settle();
     await move(id('tool-test'));
-    await page.getByRole('button', {name: /Compose UI.*Готово/}).waitFor();
+    await page.getByRole('button', {name: /gradlew :desktopApp:test.*Готово/}).waitFor();
     await clickCenter(page, id('tool-test'));
     await settle();
     await move(id('copy-output-test'));

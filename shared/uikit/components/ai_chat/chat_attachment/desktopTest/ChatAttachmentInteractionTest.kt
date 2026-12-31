@@ -216,7 +216,7 @@ class ChatAttachmentInteractionTest {
         val grade = if (dark) 35 else if (scale == 2) 100 else 120
         val face = remember(grade) {
             FontFamily(listOf(400, 500).map { weight ->
-                FileFont(File("../shared/src/webMain/composeResources/font/aurora_screen.ttf"), FontWeight(weight),
+                FileFont(File("../uikit/core/src/webMain/composeResources/font/aurora_screen.ttf"), FontWeight(weight),
                     variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.grade(grade)))
             })
         }

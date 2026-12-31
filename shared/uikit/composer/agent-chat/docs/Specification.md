@@ -112,7 +112,7 @@ fun AgentExample() {
 3. В журнале найдите ошибку теста пустой папки, исправление в diff, ошибку типов и повторный запуск. Посмотрите, как на одном сообщении меняется краткий текущий статус. Выберите 2× или 4× для ускорения.
 4. Оставьте текст в редакторе, перейдите к итогу и перезапустите пример. Черновик и применённая конфигурация сохраняются, история примера начинается заново.
 
-[NotesRunTest](../../../components/ai_chat/work_history/commonTest/NotesRunTest.kt) проверяет состав и порядок на всех шести языках. [NotesRunUiTest](../desktopTest/NotesRunUiTest.kt) проверяет паузу, переход к итогу, повтор и сохранность текста на Desktop при ширине 320 и 960 dp. Поставщик реальных ответов подключается через `onAction` и `AgentChatState.receive`, как в первом примере.
+[NotesRunTest](../../../components/ai_chat/work_history/docsTest/NotesRunTest.kt) проверяет состав и порядок на всех шести языках. [NotesRunUiTest](../desktopTest/NotesRunUiTest.kt) проверяет паузу, переход к итогу, повтор и сохранность текста на Desktop при ширине 320 и 960 dp. Поставщик реальных ответов подключается через `onAction` и `AgentChatState.receive`, как в первом примере.
 
 ## Ответ внутри отправленного сообщения
 
@@ -412,7 +412,7 @@ fun ReducedExample() {
 
 ## Условия приёмки
 
-Эти требования действуют для виджета в песочнице Aurora UI Kit. Номера CHAT-01–CHAT-35 совпадают с разделом «Требования и проверка» в каталоге. Описания прежних экранов ниже дают контекст. При расхождении с ними для первой версии применяются требования из этого раздела.
+Эти требования действуют для виджета в песочнице Aurora UI Kit. Номера CHAT-01–CHAT-40 совпадают с разделом «Требования и проверка» в каталоге. Описания прежних экранов ниже дают контекст. При расхождении с ними для первой версии применяются требования из этого раздела.
 
 Поведение сверяется с AI Studio в Heartbeat-v2, ревизия `ab60c260`. Основания для измерений — [лента](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraHistory.kt), [отступы и удержание позиции](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraHistoryReflow.kt), [появление кнопок](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraMessageReveal.kt), [движение меню](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/designsystem/compose/components/src/commonMain/kotlin/io/github/aequicor/heartbeat/designsystem/components/HbMenuMotion.kt), [история](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraWorkAccess.kt) и [события](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraWorkEvent.kt). Значения времени приведены для стандартного профиля Aurora. Для отдельного потока ориентиром служит [Agent Activity](https://beui.dev/components/agents/agent-activity). Ввод цитат сверяется с [редактором AI Studio](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraReferenceEditor.kt) и [обработкой позиций в тексте](https://github.com/aequicor/Heartbeat-v2/blob/ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47/features/ai-studio/ui/compose/src/commonMain/kotlin/io/github/aequicor/heartbeat/features/aistudio/ui/components/AuroraQuoteEditorBuffer.kt).
 
@@ -465,6 +465,73 @@ fun ReducedExample() {
 | **CHAT-33** Команды Markdown | Команды оформления из меню и с клавиатуры применяются к одному диапазону. Оформление не меняет адреса цитат, вложения и исходник защищённых блоков. В спецификации «Редактора запроса» для каждого сценария указаны исходное состояние, действие и ожидаемый результат. | Сверить команды выделения, ввода, буфера, форматирования, отправки и мыши в самостоятельном редакторе и в чате. Проверить приоритет редактора над переключением панели по Ctrl+B или ⌘B, сохранение выделения при открытии меню, отмену одной командой и повтор. Отдельно проверить удержание Enter и ввод через IME. |
 | **CHAT-34** Ответ и редактирование | Сверху внутри поля закреплено исходное сообщение. Слева видны цветная полоса, «В ответ» с именем автора и краткий текст, справа — крестик. Вложения и длинный черновик прокручиваются ниже. При правке показывается исходная версия. Если это ответ, сохраняется адресат, а действие отмены правки доступно отдельно. | Ответить, отправить и открыть сообщение для правки. Проверить переход к адресату и исходной версии, закрытие в обоих порядках, возврат фокуса и сохранение введённого текста, выделения, цитат и файлов. Повторить R01–R18 на узком экране. |
 | **CHAT-35** Ответ внутри сообщения | После вложений и перед текстом отправленного ответа видна компактная строка с цветной полосой, фрагментом источника и знаком цитаты. Вся строка ведёт к исходной реплике. Если она вне экрана, чат плавно прокручивается к ней. Полностью видимое сообщение остаётся на месте. После остановки источник подсвечивается на 1,2 с, затем заливка гаснет за 300 мс. Ручная прокрутка и новый переход отменяют предыдущий. | В «Ответ в ленте» открыть источник мышью, касанием, Enter и пробелом. Выполнить R19–R34 на 320 и 1280 dp. Проверить работу с длинным текстом, вызовом инструмента, отсутствующим источником и новой репликой в пути. При уменьшенном движении пропускаются перемещение и затухание, пауза чтения сохраняется. |
+| **CHAT-36** Внешнее состояние | Внутри одного диалога пришедший фрагмент ответа и подтверждение предыдущей правки не заменяют новое выделение, композицию IME или историю отмены. Смена `chatId` отделяет черновик, меню, запросы и позицию чтения. | Введите два фрагмента. Между ними передайте старое подтверждение и новый текст агента. Отмените вторую правку и переключите чат. Вернитесь к сохранённому черновику. |
+| **CHAT-37** Возврат к чтению | Начальная позиция восстанавливается один раз без подсветки. При переходе по ссылке применяется проверенная версия. Повторное нажатие подсвечивает источник заново. При пополнении истории сохранённые раскрытия не должны смещать нажатую строку. | Подгрузите предыдущую страницу при прокрутке вверх. Сверьте положение сообщения и смещение. Повторите один переход дважды. Измените высоту редактора и сверните вызов во время потока. |
+| **CHAT-38** Подтверждение изменений | До ответа приложения черновик сохраняет проверенные источники, текст и миниатюры. Обновление файла выполняется по исходному ID, отмена убирает только временную копию. Во время ожидания повторная отправка блокируется. | Запретите новый импорт, оставив в черновике файл. Измените его описание. Вызовите ошибку первого отправления и повторите ввод с клавиатуры. Сверьте текст и миниатюру на каждом кадре. |
+| **CHAT-39** Результат HTML в потоке | Путь ссылки однозначно соответствует разрешённому файлу в текущем сообщении. Отдельную ссылку заменяет просмотрщик. В обычном абзаце видны и ссылка, и карточка под абзацем. Остальные файлы следуют в конце. | Передайте ссылку частями, повторите её в другом абзаце. Проверьте относительные пути, пробелы, одинаковые имена, переносы LF и CRLF. Измените высоту просмотра. Соседние строки остаются видны, каждый результат появляется один раз. |
+| **CHAT-40** Открытие вложений | При клике на результат или изображение инструмента приложение может принять обработку. Если оно отказывается, открывается виджет просмотра. Редактирование черновика не зависит от этой настройки. | Покажите два сообщения с одинаковым ID файла. Откройте ссылку через приложение и снимок в чате. Проверьте ID источника, один просмотр на одно нажатие и возврат к исходной позиции. |
+
+## Встраивание в приложение
+
+Используйте модуль `ru.aequicor.aurora:ai-chat`. Приложение передаёт данные и выполняет действия. Один экземпляр виджета отвечает за текстовый документ, выделение, Undo/Redo, состояние меню, подгрузку видимых строк и анимацию. Для формы в существующем проекте начните со [скилла подключения](../../../../../skills/aurora-integration/SKILL.md).
+
+```kotlin
+@Composable
+fun HostedAgentExample(
+    snapshot: ChatSnapshot,
+    onDraftChange: (ChatDraft) -> Unit,
+    onAction: (ChatAction) -> Unit,
+) {
+    val state = rememberHostedAgentChatState(snapshot, onDraftChange)
+    AuroraAgentChat(
+        state = state,
+        onAction = onAction,
+        modifier = Modifier.fillMaxSize(),
+        slots = ChatSlots(
+            inputLabel = "Сообщение агенту",
+            attachmentImporting = snapshot.draft.files.any { it.progress != null },
+        ),
+    )
+}
+```
+
+### Снимок и редактирование
+
+`rememberHostedAgentChatState(snapshot, onDraftChange)` связывает виджет с внешним хранилищем. Сообщения передаются в хронологическом порядке с уникальными ID. Каждая версия ответа содержит весь известный текст. Показывайте следующую версию с тем же ID. Принятый снимок обновляет экран без обратной отправки тех же данных. Виджет не создаёт временные сообщения с придуманными идентификаторами.
+
+Перегрузка с `recordQuoteInsertion` добавляет подтверждённую вставку цитаты в историю целиком. Сначала приложение проверяет источник и его версию, затем применяет `ChatDraft.quoteAll(references)` к исходному диапазону. При передаче результата укажите `recordQuoteInsertion = true` только для принятой вставки. Shift, протягивание в обе стороны и выделение по словам проходят через объект целиком. После удаления и Undo должны вернуться тот же порядок ссылок, исходные ревизии и каретка. Парные маркеры в старом документе разделяются переносом строки с пересчётом обоих концов выделения. Текст из буфера обмена сам по себе не подтверждает источник.
+
+`ChatAction.Send.content` содержит переданный черновик. Обрабатывайте его однократно. При `retainDraftOnSend` оставляйте редактор выключенным до подтверждения создания диалога. Отказ разблокирует ввод с прежним содержимым. После успешного создания показывайте отправленное сообщение из хранилища с исходной миниатюрой.
+
+### Области экрана и доступность
+
+- `top` заменяет шапку по умолчанию. `empty` заполняет пустой диалог. `messageFooter` размещает отчёты, варианты продолжения или отказанные ветки у соответствующего сообщения.
+- `readOnly` скрывает ввод. `aboveComposer` остаётся видимым для запросов разрешения, согласования и остановки операции. У слота ограничена высота и есть собственная прокрутка. Вложенный ленивый список требует ограниченной высоты.
+- `inputLabel` задаёт подсказку и доступное имя. `autoFocus` запрашивает каретку один раз при доступности ввода. `onAutoFocus` сообщает об успешной установке. После закрытия внешнего диалога измените `focusRequest` на новое ненулевое число. При обычном обновлении фокус не меняется. На телефоне не открывайте клавиатуру без намерения пользователя.
+- `ChatCapabilities.inputEnabled` разрешает исправлять текст, а `sendEnabled` независимо разрешает отправку. `UserMessage.canEdit` ограничивает действие для конкретного сообщения. В журнале и при блокировке ввода действия, требующие редактирования, недоступны.
+
+### История, инструменты и прокрутка
+
+`ChatReadingAnchor(messageId, offsetPx)` использует индекс первого видимого сообщения и положительное смещение в пикселях от нижнего края обратного списка. `initialAnchor` применяется до первого сохранения позиции. После завершения ручной прокрутки `onReadingPosition` передаёт ID и смещение. Значение `(null, 0)` означает слежение за концом. `onLoadEarlier` вызывается у начала истории один раз для текущего старшего сообщения. `contentWidth` задаёт ширину чтения в пределах доступного места. `transcriptOverlay` получает список, фактические отступы и обработчик ручной прокрутки для полосы и ручек изменения ширины.
+
+`expandedWork = null` оставляет раскрытия внутри виджета. При внешнем управлении задавайте набор `ChatWorkKey(messageId, stepId, eventId)`. ID могут содержать косые черты. Равенство проверяется отдельно для каждого уровня. Отсутствие ключа этапа возвращает автоматическое раскрытие текущего шага. Для события отсутствие ключа означает закрытое состояние. `onWorkExpanded` передаёт затронутый узел. `onAllWorkExpanded` меняет целую группу одной операцией. Применение снимка не повторяет нажатие. Во время роста ответа сохраняются ключи строк и текущая позиция. Между соседними этапами непрозрачная ось меняет длину вместе с раскрытием. При одновременном поступлении результата и следующего шага сначала становится читаемым результат.
+
+`onOpenSource` передаёт ссылку приложению для проверки ревизии. После разрешения верните `navigateTo` и увеличьте `navigationSequence` для повторного перехода к тому же адресу. `onNavigated` завершает запрос, в том числе при отмене прокруткой. Отсутствующий источник не перенаправляется на соседнюю версию.
+
+### Файлы и ссылки
+
+- `onReply`, `onQuote`, `onEdit` передают намерения хосту. В отсутствие этих обработчиков сохраняется локальное поведение. `MessageReference.fragments` хранит последовательность `ReferenceFragment(text, format)`. `files` сохраняет метаданные и предпросмотр. `sourceRevision` служит непрозрачным ключом. Экспорт Markdown не содержит служебных ID, путей или бинарных данных.
+- `attachmentEnabled` блокирует новый выбор, вставку, перенос и добавление из автодополнения. Существующие вложения сохраняются. `attachmentImporting` оставляет кнопку на месте во время импорта. `ChatFile.canEdit` отдельно запрещает правку неизменяемого снимка, сохраняя возможность удалить его из черновика.
+- `onFilesAdded` передаёт список приложению до появления в черновике. `onFileEdited` получает исходный объект, изменённый объект и признак замены изображения. Изменение описания бинарного файла не требует считывания его содержимого. Замена изображения сохраняется атомарно, оригинал доступен при сбое. `onFileRemoved` получает ID при удалении.
+- `tryOpenFile` передаёт приложению ID сообщения и файл. Верните `true`, если приложение само открыло файл. При `false` или отсутствии обработчика виджет открывает встроенный просмотр. Черновики по-прежнему открываются для редактирования. Задайте `ownerMessageId` в данных, если ID файлов повторяются. `displayInline` включает встроенный показ разрешённых HTML-результатов только при наличии `ChatServices.htmlPreview`. Приложение изолирует браузер и проверяет доступ. Без рендерера остаётся карточка файла.
+- `ChatFileAccess.discard` освобождает временные копии при отмене локального импорта и удалении до отправки. Подтверждённый файл из истории остаётся доступным. Жизненным циклом файлов, добавленных через обработчики приложения, управляет приложение.
+
+Для показа HTML нужны `displayInline = true`, HTML-тип или расширение и `ChatServices.htmlPreview`. Идентификатор сообщения ограничивает поиск файла. Поле `htmlSourceUri` служит только для сопоставления. Сопоставление убирает `file://` и `./`, приводит разделители к `/` и распознаёт `%20`. Полный путь должен совпасть точно. Для относительного пути допустимо единственное совпадение по конечным сегментам. Внутри кода, таблицы, незакрытой ссылки или при нескольких совпадениях встраивание по ссылке не выполняется. Приложение проверяет доступность содержимого при каждом показе. Без рендерера файл остаётся обычным вложением. Список `htmlSourceUri` не используется для загрузки внешних страниц.
+
+Проверка размещения выполнена в [InlineResultsTest.kt](../commonTest/InlineResultsTest.kt) и [HostedInlineResultsTest.kt](../desktopTest/HostedInlineResultsTest.kt). Виджет измеряет результат в том же проходе, что текст. Копирование сохраняет исходную ссылку.
+
+Реализация и проверки приведены в [HostedChat.kt](../commonMain/HostedChat.kt), [HostedTranscript.kt](../commonMain/messages/HostedTranscript.kt), [HostedChatTest.kt](../commonTest/HostedChatTest.kt) и [HostedTranscriptTest.kt](../desktopTest/HostedTranscriptTest.kt).
+
 
 ### Непрерывность движения
 
@@ -529,6 +596,63 @@ fun ReducedExample() {
 | `services` | Источники подсказок, доступ к файлам, рендерер диаграмм и часы. Подключаются по необходимости. | `ChatServices` | Нет | `ChatServices()` |
 | `backdropColor` | Однотонный фон чата. По умолчанию фон задаёт палитра Aurora. | `Color` | Нет | `Color.Unspecified` |
 | `header` | Дополнительные данные и действия верхней панели. Выбор модели и список субагентов получают данные из состояния чата. | `ChatHeader?` | Нет | `null` |
+
+#### Состояние из внешнего хранилища
+
+[HostedChat.kt](../commonMain/HostedChat.kt) содержит две перегрузки `rememberHostedAgentChatState`. Приложение передаёт `snapshot: ChatSnapshot` и `onDraftChange: (ChatDraft) -> Unit`. У второй перегрузки перед обработчиком есть обязательный `recordQuoteInsertion: Boolean`. Установите его для подтверждённой вставки цитаты, чтобы операция вошла в историю отмены. Обе функции возвращают `AgentChatState` и сохраняют текущее состояние редактора, пока не меняется `chatId`. В версиях сообщений из приложения порядок хронологический.
+
+Перегрузка [AuroraAgentChat](../commonMain/AgentChat.kt) с дополнительным обязательным параметром `slots: ChatSlots` сохраняет остальные параметры и их умолчания. Вызов без него эквивалентен передаче `ChatSlots()`.
+
+#### [ChatReadingAnchor](../commonMain/HostedChat.kt)
+
+| Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
+| --- | --- | --- | --- | --- |
+| `messageId` | Постоянный ID сообщения в этом чате. | `String` | Да | — |
+| `offsetPx` | Смещение в пикселях от нижнего края обратного списка. Отрицательное значение приводится к нулю. | `Int` | Нет | `0` |
+
+#### [ChatWorkKey](../commonMain/HostedChat.kt)
+
+| Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
+| --- | --- | --- | --- | --- |
+| `messageId` | Постоянный ID сообщения в этом чате. | `String` | Да | — |
+| `stepId` | ID этапа. При пустом значении ключ адресует сообщение целиком. | `String?` | Нет | `null` |
+| `eventId` | ID события внутри этапа. Для него требуется `stepId`. | `String?` | Нет | `null` |
+
+#### [ChatSlots](../commonMain/HostedChat.kt)
+
+| Параметр | Назначение | Тип Kotlin | Обязателен | По умолчанию |
+| --- | --- | --- | --- | --- |
+| `readOnly` | Оставляет журнал, запросы и вложения. Скрывает редактор и недоступные операции. | `Boolean` | Нет | `false` |
+| `inputLabel` | Доступное имя редактора. По умолчанию используется локализованное название поля. | `String?` | Нет | `null` |
+| `autoFocus` | Запрашивает начальный фокус при первой готовности редактора. | `Boolean` | Нет | `false` |
+| `focusRequest` | Новый ненулевой номер возвращает фокус в доступный редактор. Текст и выделение сохраняются. | `Long` | Нет | `0L` |
+| `onAutoFocus` | Вызывается один раз после успешной стартовой установки фокуса. | `(() -> Unit)?` | Нет | `null` |
+| `retainDraftOnSend` | Оставляет черновик и временные файлы до подтверждения отправки в следующем снимке приложения. | `Boolean` | Нет | `false` |
+| `attachmentEnabled` | Разрешает добавлять файлы, если это допускает `ChatCapabilities`. | `Boolean` | Нет | `true` |
+| `attachmentImporting` | Сообщает о незавершённом импорте. До завершения нельзя повторно изменять файлы. | `Boolean` | Нет | `false` |
+| `contentWidth` | Максимальная ширина содержимого. Ограничивается фактической шириной контейнера. | `Dp?` | Нет | `null` |
+| `transcriptOverlay` | Размещает полосу прокрутки или ручки поверх ленты. Получает её состояние, актуальные отступы и обработчик ручной прокрутки. | `(@Composable BoxScope.(LazyListState, PaddingValues, () -> Unit) -> Unit)?` | Нет | `null` |
+| `top` | Заменяет штатную верхнюю панель чата. | `(@Composable () -> Unit)?` | Нет | `null` |
+| `aboveComposer` | Панель над редактором, доступна также в журнале. | `(@Composable () -> Unit)?` | Нет | `null` |
+| `empty` | Содержимое ленты, пока в ней нет сообщений. | `(@Composable () -> Unit)?` | Нет | `null` |
+| `messageFooter` | Действия или отчёт под конкретным сообщением. Состояние привязывается к ID сообщения. | `(@Composable (ChatMessage) -> Unit)?` | Нет | `null` |
+| `initialAnchor` | Однократное восстановление позиции без подсветки. Явный переход к источнику имеет приоритет. | `ChatReadingAnchor?` | Нет | `null` |
+| `onReadingPosition` | После прокрутки сообщает ID и смещение. Пара `(null, 0)` означает слежение за концом ленты. | `((messageId: String?, offsetPx: Int) -> Unit)?` | Нет | `null` |
+| `onLoadEarlier` | При достижении начала запрашивает предыдущую страницу один раз на текущий старший ID. | `(() -> Unit)?` | Нет | `null` |
+| `expandedWork` | Набор раскрытых блоков под управлением приложения. Без него раскрытие хранится в виджете. | `Set<ChatWorkKey>?` | Нет | `null` |
+| `onAllWorkExpanded` | Раскрыть или закрыть все вложенные этапы указанного сообщения. | `((messageId: String, expanded: Boolean) -> Unit)?` | Нет | `null` |
+| `onWorkExpanded` | Изменение состояния конкретного сообщения, этапа или события. | `((messageId: String, expanded: Boolean, stepId: String?, eventId: String?) -> Unit)?` | Нет | `null` |
+| `onOpenSource` | Передаёт приложению ссылку для проверки ревизии и загрузки нужной части истории. | `((MessageReference) -> Unit)?` | Нет | `null` |
+| `navigateTo` | Разрешённая цель перехода. Переход начнётся, когда сообщение появится в ленте. | `MessageReference?` | Нет | `null` |
+| `navigationSequence` | Увеличьте номер, чтобы заново перейти по той же ссылке. | `Long` | Нет | `0L` |
+| `onNavigated` | Сообщает о завершении или прерывании текущего перехода. Снимите одноразовую цель. | `(() -> Unit)?` | Нет | `null` |
+| `onReply` | Передаёт ссылку для закрепления над редактором. Приложение возвращает обновлённый черновик. | `((MessageReference) -> Unit)?` | Нет | `null` |
+| `onQuote` | Передаёт упорядоченные ссылки и предложенную вставку. После проверки приложение возвращает канонический черновик. | `((references: List<MessageReference>, draft: ChatDraft) -> Unit)?` | Нет | `null` |
+| `onEdit` | Запрос редактирования отправленного сообщения вместе с сохранённым ответом и файлами. | `((UserMessage) -> Unit)?` | Нет | `null` |
+| `onFilesAdded` | Передаёт список выбранных файлов на проверку, импорт и подтверждение в снимке. | `((List<ChatFile>) -> Unit)?` | Нет | `null` |
+| `onFileRemoved` | Удалить из черновика вложение с данным ID, сохранив файлы отправленных сообщений. | `((String) -> Unit)?` | Нет | `null` |
+| `onFileEdited` | Принимает исходный файл, результат и признак изменения самого изображения. | `((original: ChatFile, updated: ChatFile, imageChanged: Boolean) -> Unit)?` | Нет | `null` |
+| `tryOpenFile` | Принять открытие отправленного файла или вернуть `false` для локального просмотра. Сначала используется `ownerMessageId` файла, затем ID сообщения. Пустой ID допустим у отдельного результата инструмента. | `((messageId: String?, file: ChatFile) -> Boolean)?` | Нет | `null` |
 
 #### [ChatHeader](../commonMain/AgentBar.kt)
 
@@ -839,7 +963,7 @@ fun ReducedExample() {
 
 ### Модель ленты, действия и службы
 
-#### `ChatCapabilities(attachments: Boolean, quotes: Boolean, reply: Boolean, edit: Boolean, attachmentOnly: Boolean, quoteOnly: Boolean, stop: Boolean, showTools: Boolean, showSubagents: Boolean, imageEditing: Boolean, allowDeferredReading: Boolean, inlineImageBytes: Long?, maxFileBytes: Long?, allowedMimeTypes: Set<String>)`
+#### `ChatCapabilities(attachments: Boolean, quotes: Boolean, reply: Boolean, edit: Boolean, attachmentOnly: Boolean, quoteOnly: Boolean, stop: Boolean, showTools: Boolean, showSubagents: Boolean, imageEditing: Boolean, allowDeferredReading: Boolean, inlineImageBytes: Long?, maxFileBytes: Long?, allowedMimeTypes: Set<String>, sendEnabled: Boolean, inputEnabled: Boolean)`
 
 [ChatModel.kt, строка 8](../commonMain/ChatModel.kt#L8).
 
@@ -859,6 +983,8 @@ fun ReducedExample() {
 | `inlineImageBytes` | Порог размера для встроенного изображения в байтах. | `Long?` | Нет | `null` |
 | `maxFileBytes` | Предельный размер файла в байтах. | `Long?` | Нет | `null` |
 | `allowedMimeTypes` | Допустимые MIME-типы. Пустой набор не ограничивает тип. | `Set<String>` | Нет | `emptySet()` |
+| `sendEnabled` | Разрешает отправку. При запрете черновик можно продолжать редактировать. | `Boolean` | Нет | `true` |
+| `inputEnabled` | Разрешает ввод, выбор источников и действия с черновиком. | `Boolean` | Нет | `true` |
 
 #### `ToolEvent(id: String, title: String, status: WorkStatus, kind: ToolKind, content: List<ToolContent>, subagentId: String?)`
 
@@ -891,7 +1017,7 @@ fun ReducedExample() {
 | `events` | Вызовы инструментов текущего этапа. | `List<ToolEvent>` | Нет | `emptyList()` |
 | `summary` | Итог, который остаётся после сворачивания событий. | `String?` | Нет | `null` |
 
-#### `UserMessage(id: String, content: ChatDraft, time: String, delivery: Delivery, error: String?, retryAllowed: Boolean, promptId: String?)`
+#### `UserMessage(id: String, content: ChatDraft, time: String, delivery: Delivery, error: String?, retryAllowed: Boolean, promptId: String?, canEdit: Boolean)`
 
 [ChatModel.kt, строка 64](../commonMain/ChatModel.kt#L64).
 
@@ -904,6 +1030,7 @@ fun ReducedExample() {
 | `error` | Причина сбоя. Отсутствует при успехе. | `String?` | Нет | `null` |
 | `retryAllowed` | Источник разрешает ещё одну попытку. | `Boolean` | Нет | `false` |
 | `promptId` | Связывает части хода с исходным запросом. | `String?` | Нет | `null` |
+| `canEdit` | Разрешает правку именно этого сообщения, если экран также допускает правку. | `Boolean` | Нет | `true` |
 
 #### `AgentMessage(id: String, text: String, time: String, files: List<ChatFile>, steps: List<WorkStep>, status: ReplyStatus, interim: String?, error: String?, canContinue: Boolean, retryAllowed: Boolean, promptId: String?)`
 
@@ -1195,7 +1322,7 @@ fun ReducedExample() {
 | `blockIndex` | Индекс блока в результате инструмента. | `Int` | Нет | `0` |
 | `offset` | Смещение фрагмента внутри блока. | `Int` | Нет | `0` |
 
-#### `MessageReference(sourceId: String?, text: String, author: String?, target: MessageTarget, format: OutputKind)`
+#### `MessageReference(sourceId: String?, text: String, author: String?, target: MessageTarget, format: OutputKind, fragments: List<ReferenceFragment>, files: List<ChatFile>, sourceRevision: String?)`
 
 [ChatDraft.kt, строка 26](../commonMain/ChatDraft.kt#L26).
 
@@ -1206,6 +1333,9 @@ fun ReducedExample() {
 | `author` | Подпись автора для карточки. | `String?` | Нет | `null` |
 | `target` | Точная область перехода. | `MessageTarget` | Нет | `MessageTarget()` |
 | `format` | Формат фрагмента для копирования. | `OutputKind` | Нет | `OutputKind.Markdown` |
+| `fragments` | Фрагменты разного формата в исходном порядке. | `List<ReferenceFragment>` | Нет | `emptyList()` |
+| `files` | Подписи и миниатюры файлов исходной версии. | `List<ChatFile>` | Нет | `emptyList()` |
+| `sourceRevision` | Ключ исходной версии. В копируемый текст не попадает. | `String?` | Нет | `null` |
 
 #### `ChatDraft(text: String, quotes: List<MessageReference>, files: List<ChatFile>, replyTo: MessageReference?, editingId: String?, selection: TextRange)`
 
@@ -1325,7 +1455,7 @@ fun ReducedExample() {
 | `name` | Отображаемое имя. | `String` | Да | — |
 | `description` | Дополнительное описание. | `String` | Нет | `""` |
 
-#### `ChatFile(id: String, name: String, mime: String, bytes: ByteArray?, size: Long?, description: String, preview: ImageBitmap?, originalUri: String?, deferred: Boolean, marks: List<ImageMark>, progress: Float?, error: String?, retryAllowed: Boolean, canLink: Boolean)`
+#### `ChatFile(id: String, name: String, mime: String, bytes: ByteArray?, size: Long?, description: String, preview: ImageBitmap?, originalUri: String?, deferred: Boolean, marks: List<ImageMark>, progress: Float?, error: String?, retryAllowed: Boolean, canLink: Boolean, ownerMessageId: String?, canEdit: Boolean, displayInline: Boolean, htmlSourceUri: String?)`
 
 [ChatFiles.kt, строка 11](../commonMain/ChatFiles.kt#L11).
 
@@ -1345,6 +1475,10 @@ fun ReducedExample() {
 | `error` | Причина сбоя. Отсутствует при успехе. | `String?` | Нет | `null` |
 | `retryAllowed` | Источник разрешает ещё одну попытку. | `Boolean` | Нет | `false` |
 | `canLink` | Возможно ли передать ссылку на источник. | `Boolean` | Нет | `originalUri != null` |
+| `ownerMessageId` | Стабильный ID сообщения-владельца для файлов с повторяющимися ключами. | `String?` | Нет | `null` |
+| `canEdit` | Разрешает изменение метаданных или изображения. Удаление из черновика независимо. | `Boolean` | Нет | `true` |
+| `displayInline` | Разрешает показать проверенный HTML внутри ответа при наличии рендерера. | `Boolean` | Нет | `false` |
+| `htmlSourceUri` | Разрешённый путь HTML-результата для привязки к абзацу. Виджет не читает этот адрес и не открывает браузер. | `String?` | Нет | `null` |
 
 #### `ChatFile.requiresLink(caps: ChatCapabilities): Boolean`
 
@@ -1370,7 +1504,7 @@ fun ReducedExample() {
 | --- | --- | --- | --- | --- |
 | `name` | Имя файла с расширением. | `String` | Да | — |
 
-#### `ChatFileAccess(pick: (suspend () -> List<ChatFile>)?, read: (suspend (ChatFile) -> ByteArray)?, save: (suspend (ChatFile) -> Unit)?, reveal: (suspend (ChatFile) -> Unit)?, copy: (suspend (ChatFile) -> Unit)?, open: (suspend (ChatFile) -> Unit)?, paste: (suspend () -> List<ChatFile>)?, dropTarget: (@Composable (onFiles: (List<ChatFile>) -> Unit) -> Modifier)?)`
+#### `ChatFileAccess(pick: (suspend () -> List<ChatFile>)?, read: (suspend (ChatFile) -> ByteArray)?, save: (suspend (ChatFile) -> Unit)?, reveal: (suspend (ChatFile) -> Unit)?, copy: (suspend (ChatFile) -> Unit)?, open: (suspend (ChatFile) -> Unit)?, paste: (suspend () -> List<ChatFile>)?, dropTarget: (@Composable (onFiles: (List<ChatFile>) -> Unit) -> Modifier)?, discard: (suspend (ChatFile) -> Unit)?)`
 
 [ChatFiles.kt, строка 76](../commonMain/ChatFiles.kt#L76).
 
@@ -1384,6 +1518,7 @@ fun ReducedExample() {
 | `open` | Открывает файл средствами платформы. | `(suspend (ChatFile) -> Unit)?` | Нет | `null` |
 | `paste` | Возвращает вложения из буфера обмена. | `(suspend () -> List<ChatFile>)?` | Нет | `null` |
 | `dropTarget` | Подключает обработчик перетаскивания к поверхности. | `(@Composable (onFiles: (List<ChatFile>) -> Unit) -> Modifier)?` | Нет | `null` |
+| `discard` | Освобождает неподтверждённую копию или удалённый до отправки временный файл. | `(suspend (ChatFile) -> Unit)?` | Нет | `null` |
 
 #### `@Composable expect fun rememberChatFileAccess(): ChatFileAccess`
 

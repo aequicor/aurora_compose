@@ -36,8 +36,8 @@ class StreamingTextCaptureTest {
         val dir=File("build/visual-gate/streaming-text")
         val sample = dir.resolve("stream.txt").readText()
         val inter = FontFamily(
-            FileFont(File("../shared/src/commonMain/composeResources/font/inter_regular.ttf"), FontWeight.Normal),
-            FileFont(File("../shared/src/commonMain/composeResources/font/inter_medium.ttf"), FontWeight.Medium),
+            FileFont(File("../uikit/core/src/commonMain/composeResources/font/inter_regular.ttf"), FontWeight.Normal),
+            FileFont(File("../uikit/core/src/commonMain/composeResources/font/inter_medium.ttf"), FontWeight.Medium),
         )
         runDesktopComposeUiTest(width=1366,height=960) {
             setContent {

@@ -13,7 +13,7 @@ import ru.aequicor.uikit.components.CodeBlock
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.gallery.demos.TemplatesDemo
-import ru.aequicor.uikit.gallery.templates.*
+import ru.aequicor.uikit.templates.*
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 

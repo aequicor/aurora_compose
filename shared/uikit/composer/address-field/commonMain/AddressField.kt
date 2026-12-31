@@ -9,7 +9,7 @@ import ru.aequicor.uikit.components.CompactButtonSize
 import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings
+import ru.aequicor.uikit.i18n.address.AuroraStrings
 
 @Composable
 fun AddressField(

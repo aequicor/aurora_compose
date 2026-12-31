@@ -127,6 +127,7 @@ internal fun streamMarkup(
                     }
                 }
                 BlockKind.Reference -> append(block.content)
+                BlockKind.HtmlResult -> append(body.subSequence(left, right))
             }
             at = right
         }

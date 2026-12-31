@@ -11,7 +11,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import ru.aequicor.uikit.primitives.markdown.MarkdownInk
 import ru.aequicor.uikit.primitives.markdown.markdownInk
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
 internal fun rememberDraftClipboard(ui: ChatUi, draft: ChatDraft): DraftClipboard {

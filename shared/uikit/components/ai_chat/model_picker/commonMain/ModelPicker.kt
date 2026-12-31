@@ -3,7 +3,7 @@ package ru.aequicor.uikit.components.ai_chat
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.chat.*
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Keep the confirmed parameters on the trigger while a separate draft moves
  * through the three menus. A successful [onApply] must update [ChatSettings.applied]. */

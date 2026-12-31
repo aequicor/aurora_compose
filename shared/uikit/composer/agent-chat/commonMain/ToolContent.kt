@@ -1,5 +1,7 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
+
 /** Ordered, display-ready output. A block can span many items in the transcript. */
 sealed class ToolContent {
     // Index lazily on first disclosure. Hidden results never allocate a row table.
@@ -53,7 +55,8 @@ sealed class ToolContent {
     data class File(val file: ChatFile) : ToolContent()
 }
 
-internal val ToolContent.body: String get() = when (this) {
+@AuroraInternalApi
+val ToolContent.body: String get() = when (this) {
     is ToolContent.Text -> text
     is ToolContent.Code -> text
     is ToolContent.Diff -> text
@@ -69,7 +72,8 @@ internal val ToolContent.format: OutputKind get() = when (this) {
     else -> OutputKind.Text
 }
 
-internal val ToolEvent.thoughtText: String get() = content.singleOrNull()?.let {
+@AuroraInternalApi
+val ToolEvent.thoughtText: String get() = content.singleOrNull()?.let {
     if (it is ToolContent.Markdown || it is ToolContent.Text) it.body else ""
 } ?: content.asSequence().filter { it is ToolContent.Markdown || it is ToolContent.Text }
     .joinToString("\n") { it.body }

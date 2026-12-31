@@ -2,6 +2,7 @@
 
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,8 @@ import org.jetbrains.skia.impl.use
 import org.w3c.dom.events.Event
 import org.w3c.files.Blob
 
-internal actual fun ImageBitmap.encodeChatPng(): ByteArray =
+@AuroraInternalApi
+actual fun ImageBitmap.encodeChatPng(): ByteArray =
     Image.makeFromBitmap(asSkiaBitmap()).use { image ->
         checkNotNull(image.encodeToData(EncodedImageFormat.PNG)).use { it.bytes }
     }

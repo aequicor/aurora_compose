@@ -1,8 +1,10 @@
 package ru.aequicor.uikit.components.dropdown
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.ui.window.PopupProperties
 
-internal actual fun dropdownMenuPopupProperties(
+@AuroraInternalApi
+actual fun dropdownMenuPopupProperties(
     focusable: Boolean,
     dismissOnClickOutside: Boolean,
 ): PopupProperties = PopupProperties(

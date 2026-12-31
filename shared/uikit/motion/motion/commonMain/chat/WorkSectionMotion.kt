@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -90,12 +91,16 @@ internal fun WorkDetails(
 }
 
 @Composable
-internal fun StageResult(section: WorkSectionMotion, content: @Composable () -> Unit) {
+internal fun StageResult(
+    section: WorkSectionMotion,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     if (!section.revealResult) {
         content()
         return
     }
-    Box(Modifier.clipToBounds().layout { measurable, constraints ->
+    Box(modifier.clipToBounds().layout { measurable, constraints ->
         val result = measurable.measure(constraints)
         val amount = 1f - section.progress
         layout(result.width, constraints.constrainHeight((result.height * amount).roundToInt())) {
@@ -106,5 +111,6 @@ internal fun StageResult(section: WorkSectionMotion, content: @Composable () -> 
 
 /** Scrubbing owns the measured size directly. A second spring would trail the selected frame. */
 @Composable
-internal fun Modifier.workPreviewSize(): Modifier =
+@AuroraInternalApi
+fun Modifier.workPreviewSize(): Modifier =
     if (LocalMotionFrame.current != null || workDuration() == 0) this else smoothContentSize()

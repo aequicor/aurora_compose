@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,6 +25,13 @@ data class ChatFile(
     val error: String? = null,
     val retryAllowed: Boolean = false,
     val canLink: Boolean = originalUri != null,
+    /** Disambiguates the same file ID appearing in two different messages. */
+    val ownerMessageId: String? = null,
+    val canEdit: Boolean = true,
+    /** Opt in only after the host has resolved and authorized the content. */
+    val displayInline: Boolean = false,
+    /** Authorized HTML artifact path for matching a link, never fetched by the chat. */
+    val htmlSourceUri: String? = null,
 ) {
     internal val normalizedMime = mime.substringBefore(';').trim().lowercase()
     // Some hosts provide a link by id. A blank URI, however, is never a usable source.
@@ -34,7 +42,7 @@ data class ChatFile(
     val text: Boolean get() = !image && (normalizedMime.startsWith("text/") ||
         normalizedMime == "application/json" || normalizedMime == "application/xml" || normalizedMime == "application/javascript" ||
         name.substringAfterLast('.', "").lowercase() in textExtensions)
-    val html: Boolean get() = normalizedMime == "text/html" || name.endsWith(".html", true)
+    val html: Boolean get() = normalizedMime == "text/html" || name.endsWith(".html", true) || name.endsWith(".htm", true)
     val markdown: Boolean get() = normalizedMime == "text/markdown" || name.endsWith(".md", true)
 
     fun requiresLink(caps: ChatCapabilities): Boolean =
@@ -93,10 +101,13 @@ data class ChatFileAccess(
     val open: (suspend (ChatFile) -> Unit)? = null,
     val paste: (suspend () -> List<ChatFile>)? = null,
     val dropTarget: (@Composable (onFiles: (List<ChatFile>) -> Unit) -> Modifier)? = null,
+    /** Release a temporary import abandoned before it was sent. Never invoked for history. */
+    val discard: (suspend (ChatFile) -> Unit)? = null,
 )
 
 /** Opt into the system picker, clipboard and save dialogs supported by the current platform. */
 @Composable
 expect fun rememberChatFileAccess(): ChatFileAccess
 
-internal expect fun ImageBitmap.encodeChatPng(): ByteArray
+@AuroraInternalApi
+expect fun ImageBitmap.encodeChatPng(): ByteArray

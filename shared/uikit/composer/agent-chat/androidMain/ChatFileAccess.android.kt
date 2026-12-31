@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.chat
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -18,7 +19,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal actual fun ImageBitmap.encodeChatPng(): ByteArray = ByteArrayOutputStream().use {
+@AuroraInternalApi
+actual fun ImageBitmap.encodeChatPng(): ByteArray = ByteArrayOutputStream().use {
     check(asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
     it.toByteArray()
 }

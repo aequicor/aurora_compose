@@ -28,7 +28,7 @@ import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.primitives.auroraSelectable
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
 internal fun ImageEditDialog(

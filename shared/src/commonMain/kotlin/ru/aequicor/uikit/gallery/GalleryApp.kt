@@ -12,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.components.AuroraButton
-import ru.aequicor.uikit.gallery.templates.NavigationShellTemplate
+import ru.aequicor.uikit.templates.NavigationShellTemplate
 import ru.aequicor.uikit.motion.PageTransition
 import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.theme.AuroraPalette

@@ -228,7 +228,7 @@ class LiveSnippetTest {
             } else assertContains(original, requireNotNull(entry.page.codeName) + "(")
             onNode(hasText("Свойства") and hasAnyAncestor(hasTestTag("property-editor"))).performClick()
             when (id) {
-                "button", "badge", "dropdown-menu", "tooltip" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
+                "button", "badge", "text", "dropdown-menu", "tooltip" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
                 "card" -> onNodeWithTag("edit-content").performTextReplacement("Пример № 2")
                 "icon-button" -> onNodeWithTag("edit-contentDescription").performTextReplacement("Пример № 2")
                 "chat-message", "prompt-composer", "chat-reference", "chat-reply", "thinking" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")

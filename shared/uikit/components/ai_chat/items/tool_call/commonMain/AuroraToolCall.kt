@@ -34,7 +34,7 @@ import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.LocalWorkTextStyle
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** The clickable title of a call. Its output belongs to the caller. */
 @Composable

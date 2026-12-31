@@ -2,7 +2,7 @@ package ru.aequicor.uikit.chat
 
 import androidx.compose.runtime.Composable
 import ru.aequicor.uikit.icons.AuroraIcons
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal fun copySelection(parts: List<SelectedPart>, copy: MessageCopy) {
     val plain = parts.joinToString("\n") { it.plain }
@@ -26,7 +26,7 @@ internal fun messageOptions(
     val options = mutableListOf<ChatOption>()
     val state = ui.state
     val caps = state.snapshot.capabilities
-    val canReply = caps.reply && ui.child == null && (message !is UserMessage || message.delivery == Delivery.Delivered)
+    val canReply = caps.reply && ui.editable && (message !is UserMessage || message.delivery == Delivery.Delivered)
     val primary = context?.source ?: source
     val reply = if (canReply && (primary.text.isNotBlank() || message.files.isNotEmpty())) {
         ChatOption(S.ChatReply.text, ChatIcons.Reply) {
@@ -42,7 +42,7 @@ internal fun messageOptions(
                     text = message.files.joinToString { it.name }, format = OutputKind.Text)
                 else -> primary
             }
-            state.editDraft(state.draft.copy(replyTo = reference))
+            ui.slots.onReply?.invoke(reference) ?: state.editDraft(state.draft.copy(replyTo = reference))
             ui.selection.clear()
             ui.focusAfterMenu()
         }
@@ -52,8 +52,10 @@ internal fun messageOptions(
         if (context.files.isNotEmpty()) return context.files
         reply?.let(options::add)
         if (context.selected.isNotEmpty()) {
-            if (caps.quotes && ui.child == null) options += ChatOption(S.ChatQuote.text, ChatIcons.ReferenceQuote) {
-                state.editDraft(state.draft.quoteAll(context.selected.map { it.reference }))
+            if (caps.quotes && ui.editable) options += ChatOption(S.ChatQuote.text, ChatIcons.ReferenceQuote) {
+                val references = context.selected.map { it.reference }
+                ui.slots.onQuote?.invoke(references, state.draft)
+                    ?: state.editDraft(state.draft.quoteAll(references))
                 ui.selection.clear()
                 ui.focusAfterMenu()
             }
@@ -73,8 +75,11 @@ internal fun messageOptions(
     if (source.text.isNotEmpty() && (context == null || context.selected.isNotEmpty())) {
         options += ChatOption(S.Copy.text, TranscriptIcons.Copy) { copy(source.text, source.text) }
     }
-    if (message is UserMessage && message.delivery != Delivery.Sending && caps.edit && ui.child == null) {
-        options += ChatOption(S.ChatEdit.text, TranscriptIcons.Edit) { state.editMessage(message.id); ui.focusAfterMenu() }
+    if (message is UserMessage && message.delivery != Delivery.Sending && message.canEdit && caps.edit && ui.editable) {
+        options += ChatOption(S.ChatEdit.text, TranscriptIcons.Edit) {
+            ui.slots.onEdit?.invoke(message) ?: state.editMessage(message.id)
+            ui.focusAfterMenu()
+        }
     }
     if (state.snapshot.idle && ui.child == null) {
         if (message is UserMessage && message.delivery == Delivery.Failed && message.retryAllowed) {

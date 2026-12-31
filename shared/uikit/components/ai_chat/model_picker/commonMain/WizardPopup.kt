@@ -23,7 +23,7 @@ import ru.aequicor.uikit.motion.wizardLoading
 import ru.aequicor.uikit.components.ai_chat.items.AuroraModelOption
 import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
 internal expect fun WizardBackHandler(onBack: () -> Unit)

@@ -25,7 +25,7 @@ import ru.aequicor.uikit.motion.workingBubbleMotion
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 internal val workingBubbleWidth get() = if (getPlatform().usesTouchLayout) 48.dp else 40.dp
 internal val workingBubbleHeight get() = if (getPlatform().usesTouchLayout) 48.dp else 32.dp

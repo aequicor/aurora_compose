@@ -32,7 +32,7 @@ import ru.aequicor.uikit.components.AuroraButtonStyle
 import ru.aequicor.uikit.components.CodeBlock
 import ru.aequicor.uikit.components.TooltipGroup
 import ru.aequicor.uikit.gallery.motion.*
-import ru.aequicor.uikit.gallery.templates.DetailTemplate
+import ru.aequicor.uikit.templates.DetailTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.motion.smoothContentSize

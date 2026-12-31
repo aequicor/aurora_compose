@@ -22,7 +22,7 @@ import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** The icon retains its target when its state changes. Hover tints the action
  * itself. The surrounding code, toolbar and file row keep their normal fill. */

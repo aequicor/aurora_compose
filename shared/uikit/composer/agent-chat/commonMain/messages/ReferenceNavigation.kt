@@ -18,7 +18,7 @@ import ru.aequicor.uikit.motion.observeMotion
 import ru.aequicor.uikit.motion.revealReference
 import ru.aequicor.uikit.motion.DisclosureViewport
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** Identity distinguishes consecutive clicks on the same source. */
 internal class ReferenceJump(val id: String, val target: MessageTarget) {

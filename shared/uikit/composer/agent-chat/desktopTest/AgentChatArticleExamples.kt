@@ -162,3 +162,21 @@ fun ReducedExample() {
         HistoryExample()
     }
 }
+
+@Composable
+fun HostedAgentExample(
+    snapshot: ChatSnapshot,
+    onDraftChange: (ChatDraft) -> Unit,
+    onAction: (ChatAction) -> Unit,
+) {
+    val state = rememberHostedAgentChatState(snapshot, onDraftChange)
+    AuroraAgentChat(
+        state = state,
+        onAction = onAction,
+        modifier = Modifier.fillMaxSize(),
+        slots = ChatSlots(
+            inputLabel = "Сообщение агенту",
+            attachmentImporting = snapshot.draft.files.any { it.progress != null },
+        ),
+    )
+}

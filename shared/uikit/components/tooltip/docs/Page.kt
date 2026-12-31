@@ -79,6 +79,15 @@ internal val page = Page(
             ApiParameter("leading: (@Composable () → Unit)? = null", AuroraStrings.ApiTooltipLeading),
             ApiParameter("content: @Composable () → Unit", AuroraStrings.ApiTooltipContent),
         ),
+        overloads = listOf(
+            ApiOverload("AuroraTooltip", listOf(
+                ApiParameter("text: String", AuroraStrings.ApiTooltipText),
+                ApiParameter("enabled: Boolean", AuroraStrings.ApiHintEnabled),
+                ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier, inOverview = false),
+                ApiParameter("label: @Composable (String) → Unit", AuroraStrings.ApiHintLabel),
+                ApiParameter("content: @Composable () → Unit", AuroraStrings.ApiTooltipContent),
+            )),
+        ),
         tokens = listOf(Token.Text, Token.Small, Token.Caption, Token.Gap),
     ),
 )

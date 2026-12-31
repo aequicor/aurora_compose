@@ -25,7 +25,7 @@ import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.LocalWorkTextStyle
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** A single stage always retains its title, even for one tool call without a summary. */
 @Composable
@@ -88,7 +88,8 @@ internal fun WorkStepContent(
     val stepArea = rememberMessageRegion(MessageTarget(MessagePart.Step, step.id))
     val stepSelection = rememberSelectionState()
     val anchor = rememberDisclosureTarget()
-    val fold = if (expanded && !standalone && step.expandable) ChatOption(S.ChatCollapseStep.text, ChatIcons.Minus) {
+    val canToggle = step.expandable && (step.status != WorkStatus.Running || ui.slots.expandedWork == null)
+    val fold = if (expanded && !standalone && canToggle) ChatOption(S.ChatCollapseStep.text, ChatIcons.Minus) {
         anchor.hold()
         onExpandedChange(false)
     } else null
@@ -121,7 +122,7 @@ internal fun WorkStepContent(
             val state = if (expanded) S.Expanded.text else S.Collapsed.text
             val status = step.status.label.text
             val current = step.status == WorkStatus.Running
-            val click = if (!hasEvents) Modifier else Modifier
+            val click = if (!canToggle) Modifier else Modifier
                 .selectableDisclosure(Aurora.shapes.small, interaction, stepSelection) {
                     anchor.hold()
                     onExpandedChange(!expanded)
@@ -130,7 +131,7 @@ internal fun WorkStepContent(
                 .workMarker(step.status, false, before, after || summary != null || (section.present && hasEvents),
                     next = arrivals.firstOrNull().takeIf { summary == null }, titleCenter = alignment::center)
                 .then(focus.observer).then(click).heightIn(min = target)
-                .semantics { stateDescription = if (hasEvents) "$status · $state" else status }
+                .semantics { stateDescription = if (canToggle) "$status · $state" else status }
                 .padding(start = offset, end = if (hasEvents) space.medium else 0.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -141,7 +142,7 @@ internal fun WorkStepContent(
                                 color = if (current) colors.chatInk else colors.chatTool,
                                 fontWeight = FontWeight.Normal, platformStyle = LocalWorkTextStyle.current))
                     }
-                    if (hasEvents) {
+                    if (canToggle) {
                         val opacity = stageHoverAlpha(touch || hovered || focus.visible)
                         val angle = workArrow(expanded)
                         Icon(TranscriptIcons.Expand, null,
@@ -157,7 +158,10 @@ internal fun WorkStepContent(
                 }
             }
         }
-        if (!headingOnly) WorkDetails(section) {
+        // The rail is structural. It follows the measured height, never the
+        // alpha or vertical drift of the outgoing commands.
+        val connecting = section.completing && (after || summary != null)
+        if (!headingOnly) WorkDetails(section, modifier = if (connecting) Modifier.workLine() else Modifier) {
             Column {
                 step.events.forEachIndexed { i, event ->
                     key(event.id) {
@@ -178,7 +182,7 @@ internal fun WorkStepContent(
         }
         // A stage result remains readable when the event list is folded.
         if (!headingOnly && summary != null) {
-            StageResult(section) {
+            StageResult(section, modifier = Modifier.workLine()) {
                 BasicText(summary, Modifier.fillMaxWidth().workLine()
                     .padding(start = offset, top = if (hasEvents) space.small else space.extraSmall),
                     style = messageStyle())

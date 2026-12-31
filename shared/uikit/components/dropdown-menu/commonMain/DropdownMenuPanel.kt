@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.components.dropdown
 
+import ru.aequicor.uikit.tokens.AuroraInternalApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -85,7 +86,8 @@ import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
 
 /** Inline hosts provide layout space for a panel without creating a popup window. */
-internal val LocalInlineMenu = staticCompositionLocalOf { false }
+@AuroraInternalApi
+val LocalInlineMenu = staticCompositionLocalOf { false }
 
 internal val DropdownPanelPadding = 9.dp
 private val MenuPanelHorizontalInset = DropdownPanelPadding

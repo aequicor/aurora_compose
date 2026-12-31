@@ -18,7 +18,7 @@ import ru.aequicor.uikit.motion.chatDisclosure
 import ru.aequicor.uikit.motion.rememberDisclosureTarget
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.LocalWorkTextStyle
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /**
  * A transcript of the work done for one response. A running plan opens automatically.

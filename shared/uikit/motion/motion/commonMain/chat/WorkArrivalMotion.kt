@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.toMillisInt
 
@@ -27,11 +28,15 @@ internal class WorkArrival {
 }
 
 @Composable
-internal fun rememberWorkArrival(enter: Boolean): WorkArrival? {
+internal fun rememberWorkArrival(enter: Boolean, followsResult: Boolean = false): WorkArrival? {
     val speed = Aurora.motion.fast.toMillisInt()
     val arrival = remember { if (enter && speed > 0) WorkArrival() else null } ?: return null
     if (speed == 0 || arrival.done) return null
+    // A simultaneous summary starts at zero height. Let it become legible
+    // on the outgoing stage's clock before drawing the incoming heading.
+    val lead = if (followsResult) handoffDuration() * 3 / 5 else 0
     LaunchedEffect(arrival, speed) {
+        if (lead > 0) delay(lead.toLong())
         arrival.line.animateTo(1f, tween(speed * 16 / 35, easing = LinearEasing))
         arrival.ink.animateTo(1f, tween(speed * 6 / 7))
     }

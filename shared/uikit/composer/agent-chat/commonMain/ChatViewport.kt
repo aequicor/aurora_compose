@@ -32,6 +32,7 @@ internal class ReadingPosition {
     val list = LazyListState()
     var following = true
     var previousBottom = 0
+    var restored = false
 }
 
 /** Measure each island once, before the transcript. Real content padding keeps the first and last

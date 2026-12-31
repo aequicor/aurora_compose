@@ -17,7 +17,7 @@ import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
 import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.theme.Aurora
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 // A few short labels can share the original message's lazy slot and Motion clock.
 // Cap both item count and source size. Never measure large bodies to make this choice.
@@ -88,7 +88,10 @@ internal class TranscriptRows(
             // independent of disclosure, so opening a step never replaces its anchor.
             if (work == null || agent == null || !(running || work.open && !work.running) ||
                 (agent.steps.size <= 8 && agent.steps.none { it.expandable && visible(it) }) ||
-                agent.steps.isCompactSummary()) {
+                // A controlled, growing transcript can cross the summary budget while the
+                // pointer is pressing an older call. Give those steps stable lazy keys from
+                // the first live frame instead of replacing the entire bubble mid-gesture.
+                (agent.steps.isCompactSummary() && !(running && work.controlled))) {
                 add("bubble")
                 return@forEachIndexed
             }
@@ -206,7 +209,11 @@ internal fun TranscriptRows.RowAt(
                 val title = workTitle(agent.steps.size)
                 val selection = rememberSelectionState()
                 val anchor = rememberDisclosureTarget()
-                val toggle = { anchor.hold(); work.open = false }
+                val toggle = {
+                    anchor.hold()
+                    work.open = false
+                    ui.disclosureChanged(agent.id, false)
+                }
                 val interaction = remember { MutableInteractionSource() }
                 Column(Modifier.testTag("work-${agent.id}").then(if (running && agent.text.isEmpty()) Modifier.testTag("message-${agent.id}") else Modifier)) {
                     if (!running) WorkHeader(agent, true, title, toggle, interaction, MessageReveal.Visible,
@@ -225,9 +232,15 @@ internal fun TranscriptRows.RowAt(
                 requireNotNull(step)
                 val choice = work.steps[step.id]
                 WorkStepContent(step, choice ?: (step.status == WorkStatus.Running),
-                    { work.steps[step.id] = it }, choice != null,
+                    { expanded ->
+                        work.steps[step.id] = expanded
+                        ui.disclosureChanged(agent.id, expanded, step.id)
+                    }, choice != null,
                     { work.expanded(step.id, it, live) },
-                    { id, open -> work.events[step.id to id] = open },
+                    { id, open ->
+                        work.events[step.id to id] = open
+                        ui.disclosureChanged(agent.id, open, step.id, id)
+                    },
                     ui, span.before, span.after, step.standalone(touch), running, headingOnly = span.type == "step")
             }
             "summary" -> BasicText(requireNotNull(step?.summary),
@@ -243,6 +256,7 @@ internal fun TranscriptRows.RowAt(
                     val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == heading }?.offset
                     ui.navigation.holdHeading(agent.id, target, offset)
                     work.events[id] = open
+                    ui.disclosureChanged(agent.id, open, step.id, event.id)
                 }
                 when (span.type) {
                     "tool" -> {
@@ -286,7 +300,10 @@ private fun WorkRowFrame(
                 .messageSurface(Aurora.shapes.large, Aurora.colors.surfaceContainer, Aurora.colors.border,
                     if (type == "history") MessageReveal.Hidden else MessageReveal.Visible, joinBottom = type != "end")
                 .then(owner.modifier()).then(hold).messageShortcuts(owner, copy)
-                .replyGrowth(message.status == ReplyStatus.Running && type != "history" && type != "end")
+                // A stage owns the paired output/result clock. A second spring would
+                // reserve stale height below the shrinking panel and break its rail.
+                .replyGrowth(message.status == ReplyStatus.Running &&
+                    type != "history" && type != "end" && type != "stage")
                 .workArrivalHeight(arrival)
                 .padding(horizontal = space.medium), content = body)
         }, badge = {

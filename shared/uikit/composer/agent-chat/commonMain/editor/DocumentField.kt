@@ -50,10 +50,22 @@ import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.primitives.markdown.*
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.FieldBorder
-import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
 internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
+    var lastRequest by remember(ui) { mutableLongStateOf(0L) }
+    val focusRequest = ui.slots.focusRequest
+    if (focusRequest != 0L && lastRequest != focusRequest && ui.editable) LaunchedEffect(ui, focusRequest) {
+        if (ui.input.requestFocus()) lastRequest = focusRequest
+    }
+    var autoFocused by remember(ui) { mutableStateOf(false) }
+    if (!autoFocused && ui.slots.autoFocus && ui.editable) LaunchedEffect(ui) {
+        if (ui.input.requestFocus()) {
+            autoFocused = true
+            ui.slots.onAutoFocus?.invoke()
+        }
+    }
     val state = ui.state
     val draft = state.draft
     val document = remember(draft.text, draft.quotes) { parseDocument(draft.text, draft.quotes) }
@@ -99,7 +111,7 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
         (draft.quotes.isEmpty() || QuoteMarker !in value.text.substring(value.selection.min, value.selection.max))
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
-    val placeholder = S.ChatMessage.text
+    val placeholder = ui.slots.inputLabel ?: S.ChatMessage.text
     val style = promptTextStyle()
     val clipboard = LocalClipboardManager.current
     val quoteEditor = remember(ui, scroll) { QuoteEditing(ui, scroll) }
@@ -129,7 +141,7 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
                     val next = item.insertInto(before, query.range)
                     state.editDraft(if (item.action is CompletionAction.Attach) next.copy(files = before.files) else next)
                     when (val action = item.action) {
-                        is CompletionAction.Attach -> state.attach(action.file)
+                        is CompletionAction.Attach -> ui.attach(action.file)
                         is CompletionAction.Custom -> ui.emit(ChatAction.Completion(state.chatId, item))
                         else -> Unit
                     }
@@ -303,6 +315,7 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
                             }
                             recordedComposition = composing != null && (recordedComposition || before.text != edited.text)
                         },
+                        enabled = state.snapshot.capabilities.inputEnabled,
                         modifier = Modifier.focusRequester(ui.input)
                             .onFocusChanged {
                                 focused = it.isFocused
@@ -381,8 +394,11 @@ internal fun ReadDocument(
     onLayout: (TextLayoutResult) -> Unit = {},
     selection: SelectionState = rememberSelectionState(),
     style: androidx.compose.ui.text.TextStyle = messageStyle(),
+    results: InlineResults? = null,
 ) {
-    val document = remember(content.text, content.quotes) { parseDocument(content.text, content.quotes) }
+    val document = results?.document ?: remember(content.text, content.quotes) {
+        parseDocument(content.text, content.quotes)
+    }
     val ink = markdownInk()
     val projection = remember(document, ink) { MarkdownProjection(document, ink) }
     @Composable
@@ -408,9 +424,10 @@ internal fun ReadDocument(
     }
     SelectionContainer(state = selection, modifier = modifier) {
         if (document.blocks.isEmpty()) paragraph(projection) {}
-        else DocumentLayout(TextFieldValue(content.text), document, content.quotes, null, null, ui) { view, measured ->
-            paragraph(view, measured)
-        }
+        else DocumentLayout(
+            TextFieldValue(content.text), document, content.quotes, null, null, ui,
+            previews = results?.previews.orEmpty(),
+        ) { view, measured -> paragraph(view, measured) }
     }
 }
 
@@ -430,6 +447,7 @@ private fun DocumentLayout(
     onEditBlock: ((Int) -> Unit)? = null,
     onCursor: ((Rect, Rect?) -> Unit)? = null,
     quoteEditor: QuoteEditing? = null,
+    previews: Map<DocumentBlock, List<ChatFile>> = emptyMap(),
     field: @Composable (MarkdownProjection, (TextLayoutResult) -> Unit) -> Unit,
 ) {
     val ink = markdownInk()
@@ -459,9 +477,11 @@ private fun DocumentLayout(
         val widgets = blocks.mapIndexed { index, block ->
             val reference = block.referenceIndex?.let { quotes.getOrNull(it) }
             val editable = reference != null && quoteEditor != null
-            subcompose(index) {
+            val artifacts = previews[block]
+            subcompose(if (artifacts == null) index else block.kind to block.content) {
                 key(block.content, block.kind, block.referenceIndex) {
                     when {
+                        artifacts != null -> InlineResultGroup(artifacts, ui)
                         reference == null -> DocumentCard(block, ui.services.diagrams, onEditBlock)
                         !editable -> ReferenceCard(reference, ui)
                         else -> InlineChatReference(

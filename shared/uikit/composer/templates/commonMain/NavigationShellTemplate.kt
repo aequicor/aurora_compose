@@ -1,4 +1,4 @@
-package ru.aequicor.uikit.gallery.templates
+package ru.aequicor.uikit.templates
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

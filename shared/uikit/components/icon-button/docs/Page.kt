@@ -40,6 +40,16 @@ internal val page = Page(
             ApiParameter("shape: Shape? = null", AuroraStrings.ApiIconShape),
             ApiParameter("interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }", AuroraStrings.ApiInteractions, inOverview = false),
         ),
+        overloads = listOf(
+            ApiOverload("AuroraIconButton", listOf(
+                ApiParameter("contentDescription: String", AuroraStrings.ApiContentDescription),
+                ApiParameter("onClick: () → Unit", AuroraStrings.ApiOnClick),
+                ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+                ApiParameter("enabled: Boolean = true", AuroraStrings.ApiActionEnabled),
+                ApiParameter("targetSize: Dp = 32.dp", AuroraStrings.ApiActionHeight),
+                ApiParameter("content: @Composable () → Unit", AuroraStrings.ApiActionContent),
+            )),
+        ),
         tokens = listOf(Token.Secondary, Token.Small, Token.Spring),
     ),
     related = listOf("button", "icons", "hover-effect"),

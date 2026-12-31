@@ -100,7 +100,7 @@ CLICK_BORDER = re.compile(
     r"|\.border\s*\([^()]*\bif\s*\([^()]*\b(?:isPressed|pressed|active|selected|isSelected|focused|isFocused)\b",
     re.IGNORECASE,
 )
-EDITOR = ROOT / "shared/src/commonMain/kotlin/ru/aequicor/uikit/primitives/AuroraTextInput.kt"
+EDITOR = ROOT / "uikit/fields-base/src/commonMain/kotlin/ru/aequicor/uikit/primitives/AuroraTextInput.kt"
 RAW_EDITOR = re.compile(
     r"\b(?:BasicTextField|OutlinedTextField|TextField)\s*\("
     r"|^\s*import\s+androidx\.compose\.(?:foundation\.text\.BasicTextField|material3?\.(?:Outlined)?TextField)\b",
@@ -136,6 +136,8 @@ def validate(root):
     errors = list(check_focus_rules(root))
     if root == KIT:
         errors.extend(check_focus_rules(ROOT / "shared/src/commonMain/kotlin/ru/aequicor/uikit"))
+        for runtime in (ROOT / "uikit").glob("*/src/commonMain/kotlin"):
+            errors.extend(check_focus_rules(runtime))
     for folder in entries(root):
         group, *parts = folder.relative_to(root).parts
         slug = page_id(folder)
