@@ -7,6 +7,36 @@ import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.AuroraButton
 
 @Composable
+fun QuoteInPromptExample() {
+    val state = remember {
+        val origin = AgentMessage("check", "Тесты пройдены", "14:07")
+        val quote = MessageReference(origin.id, origin.text, "Агент")
+        val draft = ChatDraft(
+            "Проверка релиза\n$QuoteMarker\nОсталось проверить **Android**.",
+            quotes = listOf(quote),
+        )
+        AgentChatState(ChatSnapshot("release", listOf(origin), draft))
+    }
+    var showingSource by remember { mutableStateOf(false) }
+    if (showingSource) {
+        Column {
+            AuroraChatMessage(state.snapshot.messages.first())
+            AuroraButton("Назад", { showingSource = false })
+        }
+    } else {
+        AuroraPromptComposer(state, { action ->
+            when (action) {
+                is ChatAction.OpenSource -> showingSource = true
+                is ChatAction.Send -> state.receive(
+                    action.turn.attempt, 1, AgentMessage(action.turn.replyId, "Принято"),
+                )
+                else -> Unit
+            }
+        })
+    }
+}
+
+@Composable
 fun ReplyQuote() {
     AuroraChatReference(MessageReference("answer", "Все тесты прошли.", "Агент"))
 }

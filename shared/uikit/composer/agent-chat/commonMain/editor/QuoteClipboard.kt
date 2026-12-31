@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import ru.aequicor.uikit.primitives.markdown.MarkdownInk
 import ru.aequicor.uikit.primitives.markdown.markdownInk
+import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 @Composable
 internal fun rememberDraftClipboard(ui: ChatUi, draft: ChatDraft): DraftClipboard {
@@ -25,7 +26,8 @@ private fun ChatDraft.includesQuote(): Boolean = quotes.isNotEmpty() && !selecti
     text.indexOf(QuoteMarker, selection.min) in selection.min until selection.max
 
 /** Never export object markers. Plain-text destinations receive the same Markdown fallback
- * as a host receiving the draft. Native paste and ordinary text selections stay in Foundation. */
+ * as a host receiving the draft. Preserve the original selection on every copy, even
+ * when the active end has just moved past a reference. Native paste stays in Foundation. */
 internal class DraftClipboard(
     private val ui: ChatUi,
     private val system: Clipboard,
@@ -42,15 +44,31 @@ internal class DraftClipboard(
         return ui.copyFormatted(system, ink, markdown, markdown)
     }
 
-    // Browser shortcuts may bypass the system menu. Never apply a delayed cut to a new draft.
+    private fun finishCut(draft: ChatDraft) {
+        // A delayed clipboard write must not remove the user's next edit.
+        if (ui.state.draft == draft) ui.state.editDraft(draft.replace(draft.selection, ""))
+    }
+
     fun copySelection(cut: Boolean): Boolean {
         val draft = ui.state.draft
-        if (!draft.includesQuote()) return false
+        if (draft.selection.collapsed) return false
         ui.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            if (copy(draft) && cut && ui.state.draft == draft) {
-                ui.state.editDraft(draft.replace(draft.selection, ""))
-            }
+            if (copy(draft) && cut) finishCut(draft)
         }
         return true
+    }
+
+    /** A native browser clipboard event accepts data only during its synchronous dispatch. */
+    fun transferSelection(cut: Boolean, write: (MessageClip.Formatted) -> Boolean) {
+        val draft = ui.state.draft
+        if (draft.selection.collapsed) return
+        val copied = try {
+            val markdown = draft.selectedMarkdown(draft.selection)
+            write(formattedClip(ink, markdown, markdown))
+        } catch (_: Exception) {
+            false
+        }
+        if (!copied) ui.notice = S.ChatClipboardFailed
+        else if (cut) finishCut(draft)
     }
 }

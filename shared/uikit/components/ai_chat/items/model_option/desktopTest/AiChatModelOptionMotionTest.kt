@@ -114,6 +114,7 @@ class AiChatModelOptionMotionTest {
             assertEquals(idle, fast.fill())
             assertEquals(idle, deep.fill())
             mainClock.autoAdvance = true
+            deep.performMouseInput { exit() }
             deep.performTouchInput { click() }
         }
     }

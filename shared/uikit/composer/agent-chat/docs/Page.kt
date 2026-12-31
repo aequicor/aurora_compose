@@ -17,7 +17,7 @@ internal val page = Page(
     includes = listOf(
         "chat-message", "message-actions", "work-history", "prompt-composer", "working-bubble",
         "agent-request", "model-picker", "streaming-text", "chat-attachment",
-        "chat-reference", "chat-code",
+        "chat-reference", "chat-reply", "chat-code",
     ),
     related = listOf("todo-list", "chat-suggestions"),
     preview = { AgentChatPreview() },
@@ -61,6 +61,14 @@ internal val page = Page(
             WidgetRequirement("CHAT-25", S.ChatReqThought, S.ChatReqThoughtRule),
             WidgetRequirement("CHAT-26", S.ChatReqRun, S.ChatReqRunRule),
             WidgetRequirement("CHAT-27", S.ChatReqRelease, S.ChatReqReleaseRule),
+            WidgetRequirement("CHAT-28", S.ChatReqTextObject, S.ChatReqTextObjectRule),
+            WidgetRequirement("CHAT-29", S.ChatReqHitArea, S.ChatReqHitAreaRule),
+            WidgetRequirement("CHAT-30", S.ChatReqInteractions, S.ChatReqInteractionsRule),
+            WidgetRequirement("CHAT-31", S.ChatReqWords, S.ChatReqWordsRule),
+            WidgetRequirement("CHAT-32", S.ChatReqEditorMouse, S.ChatReqEditorMouseRule),
+            WidgetRequirement("CHAT-33", S.ChatReqMarkup, S.ChatReqMarkupRule),
+            WidgetRequirement("CHAT-34", S.ChatReqPinnedReply, S.ChatReqPinnedReplyRule),
+            WidgetRequirement("CHAT-35", S.ChatReplySentTitle, S.ChatReplyJumpRule),
         ),
         api = listOf(
             ApiParameter("state: AgentChatState", S.AgentChatApiState),

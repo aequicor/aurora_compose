@@ -104,6 +104,10 @@ def check_copy():
     find("Имя файла")
     tap("Сохранить")
     find("Убрать файл Results - Копия.png")
+    # Saving returns focus to the draft. Expose the full transcript before
+    # asserting that the original was preserved behind the floating toolbar.
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        shell("input", "keyevent", "KEYCODE_BACK")
     find("Results.png")
     snapshot("copy")
     tap("Палитра Aurora")

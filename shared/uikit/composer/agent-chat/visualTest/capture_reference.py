@@ -23,14 +23,20 @@ def main():
     mode.add_argument("--hover", action="store_true", help="Record the six native pointer trajectories")
     mode.add_argument("--paired", action="store_true", help="Record the prompt, answer and disclosure together")
     mode.add_argument("--wizard", action="store_true", help="Record the three-step settings dropdown")
+    mode.add_argument("--quotes", action="store_true", help="Record native text/quote caret transitions")
     args = parser.parse_args()
-    revision = HOVER_REVISION if args.hover or args.paired else REVISION
+    revision = HOVER_REVISION if args.hover or args.paired or args.quotes else REVISION
     if args.paired:
         test = "PairedMotionReferenceTest"
         manifest = json.loads((HERE / "paired-reference.json").read_text())
         manifest.update(json.loads((HERE / "markdown-reference.json").read_text()))
         dest = DEST.parents[1] / "chat-motion/heartbeat"
         folder = "paired-motion"
+    elif args.quotes:
+        test = "InlineQuoteReferenceTest"
+        folder = "inline-quote"
+        manifest = json.loads((HERE / "inline-quote-reference.json").read_text())
+        dest = DEST.parents[1] / "ai-chat/quote/heartbeat"
     elif args.wizard:
         test = "WizardReferenceTest"
         folder = "wizard"
@@ -64,6 +70,13 @@ def main():
             for item, key in [(fixture, "fixture"), (component, "source")]:
                 if hashlib.sha256(item.read_bytes()).hexdigest() != wizard[key]:
                     raise ValueError(f"Unexpected wizard reference source in {item.name}")
+        if args.quotes:
+            # Construct immutable domain values in their declaring module. Only the
+            # isolated test build receives this factory. The editor is unchanged.
+            factory = root / ("features/ai-studio/impl/src/jvmMain/kotlin/io/github/aequicor/"
+                              "heartbeat/features/aistudio/presentation/chat/InlineQuoteFixture.kt")
+            factory.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(HERE / "InlineQuoteFixture.kt.in", factory)
         gradle = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
         cmd = [str(gradle), "--no-configuration-cache", "--console=plain", "--max-workers=3",
                ":features:ai-studio:ui:compose:jvmTest", "--tests", "*" + test, "--rerun"]

@@ -1,5 +1,6 @@
 package ru.aequicor.uikit.motion
 
+import ru.aequicor.uikit.primitives.markdown.characterBoundary
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -84,21 +85,4 @@ internal suspend fun replayStream(value: String, onChange: (String) -> Unit) {
 
 /** Keep common composed characters intact when Motion slices a received chunk.
  * Only inspect the cut and adjacent continuations. Never wait for a future packet. */
-internal fun String.streamBoundary(requested: Int): Int {
-    var end = requested
-    while (end in 1 until length) {
-        val current = this[end]
-        val previous = this[end - 1]
-        when {
-            previous.isHighSurrogate() && current.isLowSurrogate() -> end++
-            previous == '\r' && current == '\n' -> end++
-            current == '\u200D' || previous == '\u200D' -> end++
-            current == '\uD83C' && end + 1 < length && this[end + 1] in '\uDFFB'..'\uDFFF' -> end += 2
-            current.category == CharCategory.NON_SPACING_MARK ||
-                current.category == CharCategory.COMBINING_SPACING_MARK ||
-                current.category == CharCategory.ENCLOSING_MARK -> end++
-            else -> break
-        }
-    }
-    return end
-}
+internal fun String.streamBoundary(requested: Int): Int = characterBoundary(requested)

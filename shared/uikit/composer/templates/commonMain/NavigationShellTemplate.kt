@@ -22,6 +22,7 @@ import ru.aequicor.uikit.motion.DrawerTransition
 import ru.aequicor.uikit.motion.ScrimTransition
 import ru.aequicor.uikit.motion.sidebarViewport
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.primitives.LocalFocusNavigation
 
 @Composable
 fun NavigationShellTemplate(
@@ -41,10 +42,17 @@ fun NavigationShellTemplate(
         // Keep shortcuts reachable before the first Tab and when the focused
         // search field is removed on the way to the icon rail.
         val shellFocus = remember { FocusRequester() }
-        LaunchedEffect(isCompact) { shellFocus.requestFocus() }
+        val navigation = LocalFocusNavigation.current
+        LaunchedEffect(isCompact) {
+            // The rich editor stays mounted when the drawer replaces the sidebar.
+            // Moving focus to the shell would collapse its active selection.
+            if (navigation?.editingRichText != true) shellFocus.requestFocus()
+        }
         val shortcuts = Modifier.onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            if (event.key != Key.B || !(event.isCtrlPressed || event.isMetaPressed)) return@onPreviewKeyEvent false
+            if (navigation?.editingRichText == true || event.type != KeyEventType.KeyDown ||
+                event.key != Key.B || event.isShiftPressed || event.isAltPressed ||
+                event.isCtrlPressed == event.isMetaPressed
+            ) return@onPreviewKeyEvent false
             shellFocus.requestFocus()
             if (isCompact) onDrawerOpenChange(!isDrawerOpen) else onRailChange(!rail)
             true

@@ -67,7 +67,14 @@ class ApiDefaultsTest {
             else declarations.keys.single {
                 it.removePrefix("Aurora").lowercase() == component.id.replace("-", "")
             }
-            assertEquals(declarations.getValue(main).single(), spec.api.map(ApiParameter::signature), component.id)
+            // The main entry point may itself be overloaded. Compare complete
+            // signatures including defaults, preserving counts but not file order.
+            val documentedMain = listOf(spec.api) + spec.overloads.filter { it.name == main }.map { it.parameters }
+            assertEquals(
+                declarations.getValue(main).groupingBy { it }.eachCount(),
+                documentedMain.map { it.map(ApiParameter::signature) }.groupingBy { it }.eachCount(),
+                component.id,
+            )
             if (component.id == "templates") {
                 val documented = listOf(main) + spec.parts.map { it.name }
                 assertEquals(declarations.keys.filter { it.endsWith("Template") }.sorted(), documented.sorted())

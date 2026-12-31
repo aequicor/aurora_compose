@@ -47,6 +47,12 @@ import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 @Composable
+internal fun ChatUi.isUserReference(reference: MessageReference): Boolean {
+    val source = state.snapshot.messages.firstOrNull { it.id == reference.sourceId }
+    return source is UserMessage || (source == null && reference.author == S.ChatYou.text)
+}
+
+@Composable
 internal fun ReferenceCard(
     reference: MessageReference,
     ui: ChatUi,
@@ -54,8 +60,7 @@ internal fun ReferenceCard(
     selected: Boolean = false,
     onRemove: (() -> Unit)? = null,
 ) {
-    val source = ui.state.snapshot.messages.firstOrNull { it.id == reference.sourceId }
-    val user = source is UserMessage || (source == null && reference.author == S.ChatYou.text)
+    val user = ui.isUserReference(reference)
     if (onRemove == null) {
         AuroraChatReference(reference, modifier, outgoing = user, selected = selected, onFollow = ui::jump)
         return
@@ -97,7 +102,7 @@ internal fun ReferenceCard(
                 }
             }
         }
-    AuroraChatReference(reference, actions, outgoing = user, selected = selected,
+    ReferenceSurface(reference, actions, outgoing = user, selected = selected, inText = true,
         expanded = expanded, onFollow = { if (it.sourceId == null) details = true else ui.jump(it) })
     if (details) ChatDialog(S.ChatOriginal.text, { details = false }) {
         AuroraChatReference(reference, outgoing = user, expanded = expanded,

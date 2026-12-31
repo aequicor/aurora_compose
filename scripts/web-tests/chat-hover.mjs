@@ -216,9 +216,25 @@ async function check(target) {
     }
     await page.keyboard.press('Enter');
     await menu.waitFor({state: 'detached'});
-    await id('quote-card').waitFor();
-    await page.locator('.compose-backing-field:focus').waitFor({state: 'attached'});
+    // Reply pins a source above the input. Quoting a selected fragment
+    // inserts a separate inline object (exercised by message-actions.mjs).
+    const composer = id('chat-composer');
+    const reply = composer.locator('#chat-reply');
+    await reply.waitFor();
+    await settle();
+    const link = reply.locator('#reply-follow');
+    assert.match(await link.textContent(), /^В ответ Агент\nГотовы два из трёх этапов/u);
+    await reply.locator('#reply-remove').waitFor();
+    assert.equal(await composer.locator('#quote-card').count(), 0);
+    const pinned = await bounds(reply);
+    assert.ok(Math.abs(pinned.y - (await bounds(composer)).y - 5) <= 1);
+    const backingField = page.locator('.compose-backing-field:focus');
+    await backingField.waitFor({state: 'attached'});
     await shot('keyboard-reply');
+    await page.keyboard.insertText('Ответ с клавиатуры');
+    await settle();
+    assert.equal(await composer.locator('#chat-input').textContent(), 'Ответ с клавиатуры');
+    assert.deepEqual(await bounds(reply), pinned);
     assert.deepEqual(errors, []);
     for (const file of ['failure.png', 'failure.txt']) await fs.rm(path.join(folder, file), {force: true});
     console.log('PASS', target, 'incoming/outgoing hover, panel bounds, header, status, output, font grade, quote, file tooltips, keyboard selection and Enter');

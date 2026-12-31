@@ -57,7 +57,9 @@ def measure(image, bounds, mode, s, prefix):
             check("rim.width", stroke, int(starts[0]) if len(starts) else None, 0)
         # A soft external shadow fades into the canvas, independently of the colors above it.
         # Sample complete strips rather than one pixel of the patterned Classic background.
-        levels = [np.median(image[b+s*off, center-8*s:center+8*s].mean(1)) for off in (1, 4, 10)]
+        # Use the entire straight edge. A small centered sample can coincide with
+        # a dark line of wallpaper even when the outer shadow is perfectly smooth.
+        levels = [np.median(image[b+s*off, x+radius:r-radius].mean(1)) for off in (1, 4, 10)]
         check("shadow.falloff", 1, int(levels[0] < levels[1] < levels[2]), 0)
     return rows
 

@@ -126,9 +126,9 @@ fun AuroraAgentChat(
                 }
                 if (child == null) {
                     CompositionLocalProvider(LocalPromptWallpaper provides wallpaper) {
-                        Composer(ui, compact, Modifier.widthIn(max = panelWidth).fillMaxWidth()
+                        Composer(ui, width, height, Modifier.widthIn(max = panelWidth).fillMaxWidth()
                             .padding(start = side, end = side, bottom = inset, top = space.extraSmall)
-                            .heightIn(max = height * if (request == null) .72f else .42f), height, overlay = true)
+                            .heightIn(max = height * if (request == null) .72f else .42f), overlay = true)
                     }
                 }
             }) { top, bottom, viewport ->
@@ -184,7 +184,7 @@ private fun BoxScope.Transcript(
     // actions only while already at the tail. Opening an existing log keeps its anchor.
     val newestStep = (newest as? AgentMessage)?.steps?.lastOrNull()
     LaunchedEffect(reading, newest?.id, newestStep?.id, newestStep?.events?.lastOrNull()?.id) {
-        if (newest != null && reading.following && !pin.holding) {
+        if (newest != null && reading.following && !pin.holding && ui.navigation.pending == null) {
             pin.release()
             list.scrollToItem(0)
         }
@@ -194,7 +194,8 @@ private fun BoxScope.Transcript(
     LaunchedEffect(reading, readingBottom) {
         val previous = reading.previousBottom
         reading.previousBottom = readingBottom
-        if (previous > 0 && previous != readingBottom && away && !list.isScrollInProgress) {
+        if (previous > 0 && previous != readingBottom && away &&
+            !list.isScrollInProgress && ui.navigation.pending == null) {
             list.scrollBy((previous - readingBottom).toFloat())
         }
     }
@@ -245,12 +246,12 @@ private fun BoxScope.Transcript(
         rememberWorkArrival(virtual && call != null && call.id != initialCall)
     }
     SideEffect { ui.navigation.applyHeading(rows, list) }
-    if (child == null) ui.navigation.Follow(ui, list, pin, header, footer, viewport, rows)
+    ui.navigation.Follow(ui, list, pin, header, footer, viewport, rows)
     CompositionLocalProvider(LocalDisclosureViewport provides pin) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("chat-feed").historyEdges(header, footer)
                 .replyArrival(arriving, list, rows.newestFirstRow)
-                .then(if (child == null) ui.navigation.modifier else Modifier).then(pin.modifier),
+                .then(ui.navigation.modifier).then(pin.modifier),
             state = list,
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,

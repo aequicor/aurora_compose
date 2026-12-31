@@ -9,7 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.Image
-import ru.aequicor.uikit.primitives.auroraClickable
+import ru.aequicor.uikit.effects.hoverAction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +50,7 @@ fun AuroraPromptComposer(
         BoxWithConstraints(modifier.fillMaxWidth().then(input)) {
             // A stand-alone editor may live in a vertically scrolling layout.
             val viewport = if (constraints.hasBoundedHeight) Modifier else Modifier.heightIn(max = 360.dp)
-            Composer(ui, maxWidth < 380.dp, viewport.fillMaxWidth(), maxHeight)
+            Composer(ui, maxWidth, maxHeight, viewport.fillMaxWidth())
             ChatNotice(ui)
         }
         AttachmentDialogs(ui)
@@ -58,17 +58,30 @@ fun AuroraPromptComposer(
 }
 
 @Composable
-internal fun Composer(ui: ChatUi, compact: Boolean, modifier: Modifier, hostHeight: Dp, overlay: Boolean = false) {
+internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, overlay: Boolean = false) {
     val state = ui.state
     val snapshot = state.snapshot
     val draft = state.draft
     val colors = Aurora.colors
     val space = Aurora.spacing
     val touch = getPlatform().usesTouchLayout
+    val compact = width < 380.dp || height < 380.dp
+    val editingId = draft.editingId
+    val original = editingId?.let { id -> snapshot.messages.firstOrNull { it.id == id } as? UserMessage }
+    val unavailable = S.ChatUnavailable.text
+    val editSource = remember(editingId, original, unavailable) {
+        editingId?.let { id ->
+            val text = original?.content?.markdown.orEmpty().ifBlank {
+                original?.files?.firstOrNull()?.name ?: unavailable
+            }
+            MessageReference(id, text)
+        }
+    }
+    val pinned = draft.replyTo ?: editSource
     val size = if (touch) 48.dp else 32.dp
-    val gap = if (compact && touch) space.extraSmall else space.small
+    val gap = if (compact) space.extraSmall else space.small
     val inset = if (touch) space.extraSmall else space.small + 1.dp
-    val textLimit = if (hostHeight.value.isFinite()) hostHeight / 2 + 50.dp else 310.dp
+    val textLimit = if (height.value.isFinite()) height / 2 + 50.dp else 310.dp
     val busy = snapshot.turn != null
     val enabled = if (busy) snapshot.canStop else snapshot.canSend && !ui.applyingMode && !ui.importing && ui.review.isEmpty()
     val reveal = remember { BringIntoViewRequester() }
@@ -89,30 +102,49 @@ internal fun Composer(ui: ChatUi, compact: Boolean, modifier: Modifier, hostHeig
     }
     val caption = if (ui.importing) S.ChatLoading.text else snapshot.stopError
     val files = draft.files.takeIf { snapshot.capabilities.attachments }.orEmpty()
-    val original = draft.editingId?.let { id -> snapshot.messages.find { it.id == id } }
-    val hasHeader = files.isNotEmpty() || draft.replyTo != null || original != null || caption != null
     val canAttach = snapshot.capabilities.attachments &&
         (ui.services.files?.pick != null || ui.services.files?.paste != null)
-    Row(
-        modifier.bringIntoViewRequester(reveal).testTag("chat-composer")
-            .promptGlass(overlay).padding(inset),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(gap),
-    ) {
-        if (canAttach) {
-            AttachmentControl(ui, Modifier.testTag("chat-attach"))
+    val bodyScroll = rememberScrollState()
+    LaunchedEffect(pinned != null, bodyScroll.maxValue) {
+        if (pinned != null && bodyScroll.maxValue in 1 until Int.MAX_VALUE) {
+            bodyScroll.scrollTo(bodyScroll.maxValue)
         }
-        Column(
-            Modifier.weight(1f).testTag("prompt-field").heightIn(min = size)
-                .verticalScroll(rememberScrollState())
-                .padding(start = if (canAttach) 0.dp else space.small),
-        ) {
-            Column(Modifier.fillMaxWidth().promptResize()
-                .padding(top = if (hasHeader) space.extraSmall else 0.dp),
+    }
+    val textStart = if (!touch && !compact && width > 480.dp && !snapshot.capabilities.attachments)
+        space.medium else inset
+    Column(
+        modifier.bringIntoViewRequester(reveal).testTag("chat-composer")
+            .promptGlass(overlay).promptResize()
+            .padding(start = textStart, end = inset, top = if (pinned == null) inset else 5.dp, bottom = inset),
+    ) {
+        if (pinned != null) {
+            AuroraChatReply(
+                reference = pinned,
+                modifier = Modifier.padding(start = 6.dp, bottom = space.extraSmall)
+                    .preserveDraftSelection(ui),
+                editing = draft.replyTo == null,
+                onFollow = ui::jump,
+                onRemove = ui::dismissDraftContext,
+            )
+        }
+        Row(Modifier.fillMaxWidth().verticalScroll(bodyScroll),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(gap)) {
+            if (canAttach) AttachmentControl(ui, Modifier.testTag("chat-attach"))
+            Column(Modifier.weight(1f).testTag("prompt-field").heightIn(min = size),
                 verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
-                if (original != null) {
-                    ReferenceCard(MessageReference(original.id, original.text, S.ChatBasedOn.text), ui,
-                        onRemove = { state.editDraft(draft.copy(editingId = null)) })
+                if (editSource != null && draft.replyTo != null) {
+                    // A reply being edited has two independent destinations.
+                    val cancel = S.ChatReplyCancelEdit.text
+                    Row(Modifier.fillMaxWidth().preserveDraftSelection(ui).testTag("chat-edit-source"),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        InlineAction(S.ChatBasedOn.text, Modifier.weight(1f)) { ui.jump(editSource) }
+                        InlineAction(S.ChatCancel.text,
+                            Modifier.testTag("chat-cancel-edit").semantics { contentDescription = cancel }) {
+                            state.editDraft(state.draft.copy(editingId = null))
+                            ui.focusInput()
+                        }
+                    }
                 }
                 if (files.isNotEmpty()) {
                     Column(Modifier.fillMaxWidth().heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
@@ -120,25 +152,22 @@ internal fun Composer(ui: ChatUi, compact: Boolean, modifier: Modifier, hostHeig
                         for (file in files) key(file.id) { DraftFile(file, ui) }
                     }
                 }
-                draft.replyTo?.let { ref ->
-                    ReferenceCard(ref, ui, onRemove = { state.editDraft(draft.copy(replyTo = null)) })
-                }
                 if (caption != null) {
                     Text(caption, Modifier.padding(horizontal = space.small).semantics { liveRegion = LiveRegionMode.Polite },
                         style = Aurora.typography.caption, color = if (snapshot.stopError != null) colors.danger else colors.textTertiary)
                 }
+                ChatEditor(ui, Modifier.fillMaxWidth().onFocusChanged { editing = it.hasFocus }
+                    .heightIn(min = size)
+                    .padding(vertical = if (touch) space.medium else 5.dp), textLimit)
             }
-            ChatEditor(ui, Modifier.fillMaxWidth().onFocusChanged { editing = it.hasFocus }
-                .heightIn(min = size)
-                .padding(vertical = if (touch) space.medium else 5.dp), textLimit)
-        }
-        ChatIcon(if (busy) ChatIcons.Stop else TranscriptIcons.Send, if (busy) S.ChatStop.text else S.ChatSend.text,
-            Modifier.testTag(if (busy) "chat-stop" else "chat-send")
-                .semantics {
-                    activity?.let { stateDescription = it }
-                    liveRegion = LiveRegionMode.Polite
-                }, enabled = enabled, primary = true, iconSize = 16.dp, size = size, sendFace = true) {
-            if (busy) ui.emit(state.stop()) else ui.send()
+            ChatIcon(if (busy) ChatIcons.Stop else TranscriptIcons.Send, if (busy) S.ChatStop.text else S.ChatSend.text,
+                Modifier.testTag(if (busy) "chat-stop" else "chat-send")
+                    .semantics {
+                        activity?.let { stateDescription = it }
+                        liveRegion = LiveRegionMode.Polite
+                    }, enabled = enabled, primary = true, iconSize = 16.dp, size = size, sendFace = true) {
+                if (busy) ui.emit(state.stop()) else ui.send()
+            }
         }
     }
 }
@@ -180,8 +209,8 @@ private fun DraftFile(file: ChatFile, ui: ChatUi) {
         file.deferred -> S.ChatDeferred.text
         else -> file.effectiveSize?.let(::fileSize) ?: S.ChatUnknownSize.text
     }
-    Row(Modifier.fillMaxWidth().background(colors.navigationSelected, shape)
-        .testTag("draft-file-${file.id}").auroraClickable(shape) { ui.editFile = file }
+    Row(Modifier.fillMaxWidth().testTag("draft-file-${file.id}")
+        .hoverAction(shape, colors.navigationSelected, colors.navigationSelectedHover) { ui.editFile = file }
         .padding(space.small), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.small)) {
         if (image != null) Image(image, null, Modifier.size(32.dp).clip(shape))

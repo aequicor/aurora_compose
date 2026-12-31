@@ -26,6 +26,7 @@ import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.motion.LocalPlayback
+import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.primitives.AuroraTextInput
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
@@ -91,7 +92,9 @@ internal fun PreviewWorkspace(
                 EditorHeader(panel)
                 selector()
                 if (panel.selectedTab == 0) {
-                    Column(Modifier.fillMaxWidth().onSizeChanged { editorHeight = it.height },
+                    // A state may add or remove property rows. Resize only this
+                    // section so the picker and tab controls stay anchored.
+                    Column(Modifier.fillMaxWidth().smoothContentSize().onSizeChanged { editorHeight = it.height },
                         verticalArrangement = Arrangement.spacedBy(space.medium)) {
                         properties()
                     }

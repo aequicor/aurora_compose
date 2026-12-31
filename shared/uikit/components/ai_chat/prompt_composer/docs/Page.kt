@@ -26,7 +26,7 @@ internal val page = Page(
     description = S.PromptComposerDescription,
     searchAliases = S.PromptComposerKeywords,
     content = { Example() },
-    includes = listOf("chat-reference", "chat-attachment", "chat-suggestions"),
+    includes = listOf("chat-reply", "chat-reference", "chat-attachment", "chat-suggestions"),
     related = listOf("agent-chat", "plain-text-area"),
     preview = {
         Box(Modifier.widthIn(max = 304.dp).fillMaxWidth().height(136.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -61,6 +61,12 @@ internal val page = Page(
             WidgetRequirement("PRM-05", S.PromptComposerRule5, S.PromptComposerAnatomy),
             WidgetRequirement("PRM-06", S.PromptComposerRule6, S.PromptComposerInput),
             WidgetRequirement("PRM-07", S.PromptComposerRule7, S.PromptComposerScroll),
+            WidgetRequirement("PRM-08", S.PromptComposerRule8, S.PromptComposerCheck8),
+            WidgetRequirement("PRM-09", S.PromptComposerRule9, S.PromptComposerCheck9),
+            WidgetRequirement("PRM-10", S.PromptComposerRule10, S.PromptComposerCheck10),
+            WidgetRequirement("PRM-11", S.PromptComposerRule11, S.PromptComposerCheck11),
+            WidgetRequirement("PRM-12", S.PromptComposerRule12, S.PromptComposerCheck12),
+            WidgetRequirement("PRM-13", S.ChatReplyPinTitle, S.ChatReplyPlacement),
         ),
         api = listOf(
             ApiParameter("state: AgentChatState", S.PromptComposerApiState),
@@ -122,7 +128,7 @@ private fun Example() {
             Scenario.Scroll -> ChatDraft((1..16).joinToString("\n") { "$it. $source" })
             Scenario.Markdown -> ChatDraft("## Aurora\n$sample\n$source")
             Scenario.Quote -> ChatDraft().quote(ref).let { it.replace(it.selection, "\n$sample") }
-            Scenario.Reply -> ChatDraft(sample, replyTo = ref)
+            Scenario.Reply -> ChatDraft(sample, replyTo = ref.copy(text = source))
             Scenario.Edit -> ChatDraft(sample, editingId = "original")
             Scenario.Files -> ChatDraft(sample, files = listOf(file))
             Scenario.Loading -> ChatDraft(files = listOf(file.copy(progress = .65f)))

@@ -73,24 +73,25 @@ internal fun Modifier.messageHold(label: String, open: (Offset?) -> Unit): Modif
 @Composable
 internal fun MessageBubble(
     message: ChatMessage, ui: ChatUi, modifier: Modifier, holdForActions: Boolean, older: ChatMessage?, detached: Boolean = false,
+    replySource: ChatMessage? = null,
 ) {
     val menu = remember { ChatMenuState() }
     val interactions = remember(ui, message.id, menu) { MessageInteraction(ui, menu, message.id) }
-    if (ui.child == null) DisposableEffect(interactions) {
+    DisposableEffect(interactions) {
         ui.navigation.rows[message.id] = interactions
         onDispose {
             if (ui.navigation.rows[message.id] === interactions) ui.navigation.rows.remove(message.id)
         }
     }
     CompositionLocalProvider(LocalMessageInteraction provides interactions) {
-        MessageFrame(message, ui, modifier, holdForActions, interactions, older, detached)
+        MessageFrame(message, ui, modifier, holdForActions, interactions, older, detached, replySource)
     }
 }
 
 @Composable
 private fun MessageFrame(
     message: ChatMessage, ui: ChatUi, modifier: Modifier, holdForActions: Boolean, targets: MessageInteraction,
-    older: ChatMessage?, detached: Boolean,
+    older: ChatMessage?, detached: Boolean, replySource: ChatMessage?,
 ) {
     val touch = getPlatform().usesTouchLayout
     val user = message as? UserMessage
@@ -203,7 +204,6 @@ private fun MessageFrame(
             targets.openContext(if (at != null && start != null) start + at else null, touch = true)
         }
         val face = surface.then(keyboard).testTag("message-${message.id}")
-            .messageRegion(bodyRegion, raw, textSelection)
         val liveWork = running && history != null
         val workWidth = if (liveWork || detached) agentMessageWidth(touch)
             else timeline?.let { preferredWorkWidth(it, title, true) }
@@ -221,13 +221,14 @@ private fun MessageFrame(
         }, {
             SubcomposeLayout(face.then(pointer.body).hoverable(interaction)
                 .messageFace(message, if (detached) MessageReveal.Visible else overlay)
+                .messageRegion(bodyRegion, raw, textSelection)
                 .replyGrowth(liveWork || detached && running)) { constraints ->
                 val hasBody = message.text.isNotEmpty() || message.files.isNotEmpty() ||
                     message is RequestRecord || agent?.error != null || !running || history == null
                 val minimum = if (liveWork || detached) constraints.maxWidth
                     else (closedWidth?.roundToPx() ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
                 val answer = if (hasBody) subcompose("answer") {
-                    MessageContent(message, content, ui, touch, textSelection, bodyRegion, workWidth,
+                    MessageContent(message, content, ui, touch, textSelection, bodyRegion, workWidth, replySource,
                         if (finishing) ChatDisclosureMotion.Closed else animation)
                 }.single().measure(constraints.copy(minWidth = minimum)) else null
                 val maximum = maxOf(answer?.width ?: minimum, workWidth?.roundToPx() ?: 0)
@@ -280,7 +281,7 @@ private fun MessageFrame(
 @Composable
 private fun MessageContent(
     message: ChatMessage, content: ChatDraft, ui: ChatUi, touch: Boolean, textSelection: SelectionState,
-    region: MessageRegion, workWidth: Dp?, motion: ChatDisclosureMotion,
+    region: MessageRegion, workWidth: Dp?, replySource: ChatMessage?, motion: ChatDisclosureMotion,
 ) {
     val user = message as? UserMessage
     val agent = message as? AgentMessage
@@ -289,8 +290,14 @@ private fun MessageContent(
     MessageAnswer(message, touch, workWidth, motion) { textLayout ->
         Column(verticalArrangement = Arrangement.spacedBy(if (message.files.isEmpty()) space.extraSmall else 6.dp)) {
             if (message is RequestRecord) RequestRecordSummary(message)
-            user?.content?.replyTo?.let { ReferenceCard(it, ui) }
             if (user != null) user.files.forEach { key(it.id) { FileTile(it, ui, draft = false) } }
+            user?.content?.replyTo?.let { reference ->
+                val userSource = replySource is UserMessage || (replySource == null && reference.author == S.ChatYou.text)
+                val image = if (reference.target.part == MessagePart.Body) {
+                    replySource?.files?.firstOrNull { it.image && (it.preview != null || it.bytes != null) }
+                } else null
+                AuroraMessageReply(reference, fromUser = userSource, thumbnail = image, onFollow = ui::jump)
+            }
             val running = agent?.status == ReplyStatus.Running
             val showInterim = agent != null && (agent.steps.isEmpty() || !ui.state.snapshot.capabilities.showTools)
             if (showInterim && (!agent.interim.isNullOrBlank() || running && content.text.isBlank())) {

@@ -1,6 +1,5 @@
 package ru.aequicor.uikit.chat
 
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -11,12 +10,20 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextRange
+import kotlin.math.abs
+import ru.aequicor.uikit.motion.ReferenceGlow
+import ru.aequicor.uikit.motion.ReplyJumpScenario
+import ru.aequicor.uikit.motion.observeMotion
+import ru.aequicor.uikit.motion.revealReference
 import ru.aequicor.uikit.motion.DisclosureViewport
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
 /** Identity distinguishes consecutive clicks on the same source. */
-internal class ReferenceJump(val id: String, val target: MessageTarget)
+internal class ReferenceJump(val id: String, val target: MessageTarget) {
+    val glow = ReferenceGlow()
+}
 
 internal class ReferenceNavigation : NestedScrollConnection {
     val rows = mutableMapOf<String, MessageInteraction>()
@@ -25,6 +32,7 @@ internal class ReferenceNavigation : NestedScrollConnection {
     private var headingOffset: Int? = null
 
     fun holdHeading(id: String, target: MessageTarget, offset: Int?) {
+        cancel()
         heading = ReferenceJump(id, target)
         headingOffset = offset
     }
@@ -40,31 +48,41 @@ internal class ReferenceNavigation : NestedScrollConnection {
     private var frame: LayoutCoordinates? = null
     var pending by mutableStateOf<ReferenceJump?>(null)
     var marked by mutableStateOf<ReferenceJump?>(null)
+        private set
     val modifier = Modifier.nestedScroll(this).onPlaced { frame = it }
 
     fun cancel() {
+        heading = null
         pending = null
         marked = null
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput && available.y != 0f) pending = null
+        if (source == NestedScrollSource.UserInput && available.y != 0f) cancel()
         return Offset.Zero
     }
 
-    /** Use unclipped coordinates. A long tool output may start above the viewport. */
-    private fun position(region: MessageRegion): Pair<Float,Float>? {
-        val list = frame?.takeIf { it.isAttached } ?: return null
-        val box = region.coordinates?.takeIf { it.isAttached } ?: return null
+    private fun find(id: String, address: MessageTarget): MessageRegion? {
+        fun MessageInteraction.match() = regions.firstOrNull {
+            it.target == address && it.coordinates?.isAttached == true
+        }
+        rows[id]?.match()?.let { return it }
+        for (owner in fragments) if (owner.id == id) owner.match()?.let { return it }
+        return null
+    }
+
+    /** Coordinates are relative to the feed and intentionally not clipped by its edges. */
+    private fun bounds(region: MessageRegion, range: TextRange?): Pair<Float, Float>? {
+        val viewport = frame?.takeIf { it.isAttached } ?: return null
+        val box = region.coordinates?.takeIf { it.isAttached && it.size.height > 0 } ?: return null
         val text = region.textCoordinates?.takeIf { it.isAttached }
         val layout = region.textLayout
-        val range = pending?.target?.range
         if (range != null && text != null && layout != null && !range.collapsed &&
             range.min >= 0 && range.max <= layout.layoutInput.text.length) {
-            val top = list.localPositionOf(text, Offset.Zero).y
+            val top = viewport.localPositionOf(text, Offset.Zero).y
             return top + layout.getBoundingBox(range.min).top to top + layout.getBoundingBox(range.max - 1).bottom
         }
-        val top = list.localPositionOf(box, Offset.Zero).y
+        val top = viewport.localPositionOf(box, Offset.Zero).y
         return top to top + box.size.height
     }
 
@@ -73,52 +91,74 @@ internal class ReferenceNavigation : NestedScrollConnection {
         ui: ChatUi, list: LazyListState, anchor: DisclosureViewport,
         header: Int, footer: Int, height: Int, projection: TranscriptRows,
     ) {
+        observeMotion(ReplyJumpScenario) {
+            mapOf("alpha" to (marked?.glow?.alpha ?: 0f))
+        }
         val request = pending ?: return
         val gap = with(LocalDensity.current) { Aurora.spacing.medium.roundToPx() }
-        val duration = Aurora.motion.slow.inWholeNanoseconds
-        LaunchedEffect(request, header, footer, height, list, projection) {
-            val index = projection.position(request.id, request.target)
-            if (index == null) {
-                pending = null
-                ui.notice = S.ChatUnavailable
-                return@LaunchedEffect
-            }
-            anchor.release()
-            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-                list.scrollToItem(index)
-            }
-            val low = (header + gap).toFloat()
-            val high = (height - footer - gap).toFloat().coerceAtLeast(low)
-            val start = withFrameNanos { it }
-            var elapsed = 0L
-            var quiet = 0
-            var target: MessageRegion? = null
-            val location = request.target.copy(range = null)
-            // An expanded history and a nested tool may both be changing height.
-            // Let them finish before deciding that a stored source has disappeared.
-            while (pending === request && (elapsed <= duration || quiet < 3)) {
-                elapsed = withFrameNanos { it } - start
-                if (list.isScrollInProgress || pending !== request) break
-                val areas = rows[request.id]?.regions.orEmpty() + fragments.filter { it.id == request.id }.flatMap { it.regions }
-                target = areas.firstOrNull { it.target == location && it.coordinates?.isAttached == true }
-                val region = target ?: areas.firstOrNull { it.target.part == MessagePart.Body }
-                val rect = region?.let(::position)
-                val delta = when {
-                    rect == null -> 0f
-                    rect.first < low || rect.second - rect.first > high - low -> low - rect.first
-                    rect.second > high -> high - rect.second
-                    else -> 0f
+        val top by rememberUpdatedState((header + gap).toFloat())
+        val bottom by rememberUpdatedState((height - footer - gap).toFloat().coerceAtLeast(top))
+        val motion = Aurora.motion
+        // A new streaming chunk can change many row indices, but must not
+        // restart the trip or its highlight clock.
+        val rowsNow by rememberUpdatedState(projection)
+        LaunchedEffect(request, list) {
+            fun currentIndex(target: MessageTarget): Int? =
+                if (pending === request) rowsNow.position(request.id, target) else null
+
+            suspend fun approach(target: MessageTarget): Boolean {
+                val address = target.copy(range = null)
+                fun rect() = find(request.id, address)?.let { bounds(it, target.range) }
+                fun delta(): Float? {
+                    val (start, end) = rect() ?: return null
+                    if (end - start >= bottom - top) return top - start
+                    return (top + bottom - start - end) * .5f
                 }
-                val moved = if (kotlin.math.abs(delta) > .5f) list.scrollBy(delta) else 0f
-                if (kotlin.math.abs(moved) < .5f) quiet++ else quiet = 0
-                if (elapsed > duration * 3 && elapsed > 500_000_000L) break
-            }
-            if (pending === request) {
-                marked = if (target != null) request else {
-                    ui.notice = S.ChatUnavailable
-                    ReferenceJump(request.id, MessageTarget())
+                fun visible(): Boolean {
+                    val (start, end) = rect() ?: return false
+                    return if (end - start > bottom - top) abs(start - top) <= 1f
+                    else start >= top - 1f && end <= bottom + 1f
                 }
-                pending = null
+                if (currentIndex(target) == null) return false
+                if (!visible()) {
+                    list.revealReference(motion, { currentIndex(target) }, ::delta)
+                }
+                if (pending !== request) return false
+                // Nested disclosure animations can insert a target after the
+                // first layout. Allow the last measurement to settle before marking.
+                if (rect() == null && currentIndex(target) != null) {
+                    val start = withFrameNanos { it }
+                    while (pending === request && rect() == null &&
+                        withFrameNanos { it } - start < motion.slow.inWholeNanoseconds) {
+                        if (currentIndex(target) == null) break
+                    }
+                }
+                if (pending !== request || currentIndex(target) == null) return false
+                if (!visible() && rect() != null) {
+                    list.revealReference(motion, { currentIndex(target) }, ::delta)
+                }
+                val (start, end) = rect() ?: return false
+                return pending === request && start < bottom && end > top
+            }
+
+            try {
+                anchor.release()
+                val reached = approach(request.target)
+                if (pending !== request) return@LaunchedEffect
+                val destination = when {
+                    reached -> request
+                    else -> {
+                        ui.notice = S.ChatUnavailable
+                        if (request.target.part == MessagePart.Body || !approach(MessageTarget())) return@LaunchedEffect
+                        ReferenceJump(request.id, MessageTarget())
+                    }
+                }
+                if (pending === request) {
+                    marked = destination
+                    destination.glow.show(motion)
+                }
+            } finally {
+                if (pending === request) cancel()
             }
         }
     }

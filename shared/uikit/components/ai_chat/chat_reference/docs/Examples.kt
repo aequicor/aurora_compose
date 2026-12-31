@@ -16,7 +16,7 @@ internal fun ChatReferenceFollowExample() {
     Column {
         if (viewing) {
             AuroraChatMessage(reply)
-            AuroraButton(AuroraStrings.Close.text, { viewing = false })
+            AuroraButton(AuroraStrings.ChatPrevious.text, { viewing = false })
         } else AuroraChatReference(quote, onFollow = { viewing = it.sourceId == reply.id })
     }
 }

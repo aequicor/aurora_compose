@@ -27,7 +27,7 @@ internal fun messageLinks(document: MarkdownDocument, view: MarkdownProjection):
 
 /** The closest caret stop can lie after a link even while the pointer is still
  * on its last glyph. Conversely, the blank part of a line is never a hit. */
-private fun TextLayoutResult.glyphIndex(point: Offset): Int? {
+internal fun TextLayoutResult.glyphIndex(point: Offset): Int? {
     val caret = getOffsetForPosition(point)
     return when {
         caret > 0 && getBoundingBox(caret - 1).contains(point) -> caret - 1

@@ -30,8 +30,11 @@ class AiChatCatalogTest {
         val included = parents.flatMap { it.page.includes }.toSet()
         assertEquals("ai-chat", group.id)
         assertEquals(group, GalleryCatalog.requireById("todo-list").page.group)
-        assertEquals(14, entries.count { it.page.group == group })
+        assertEquals(15, entries.count { it.page.group == group })
         assertTrue("working-bubble" in GalleryCatalog.requireById("agent-chat").page.includes)
+        assertEquals(group, GalleryCatalog.requireById("chat-reply").page.group)
+        assertTrue("chat-reply" in GalleryCatalog.requireById("prompt-composer").page.includes)
+        assertTrue("chat-reply" in GalleryCatalog.requireById("chat-message").page.includes)
         assertEquals(9, items.size)
         assertTrue(items.all { it.id in included })
         for (language in GalleryLanguage.entries) {
@@ -87,8 +90,17 @@ class AiChatCatalogTest {
             "RetryDiff" to { RetryDiff("- old\n+ new") },
             "CustomCode" to { CustomCode { } },
             "LatestReply" to { LatestReply() },
+            "MessageSourceExample" to { MessageSourceExample() },
             "RetryMessageExample" to { RetryMessageExample() },
             "MessageReportExample" to { MessageReportExample() },
+            "QuoteInPromptExample" to { QuoteInPromptExample() },
+            "TwoSourcesInDraft" to { TwoSourcesInDraft() },
+            "ReplyReadOnlySample" to { ReplyReadOnlySample() },
+            "PinnedReplySample" to { PinnedReplySample() },
+            "EditPinnedReplySample" to { EditPinnedReplySample() },
+            "ControlledReplySample" to { ControlledReplySample() },
+            "SentSourceExample" to { SentSourceExample() },
+            "ReplyHistoryExample" to { ReplyHistoryExample() },
             "ReplyQuote" to { ReplyQuote() },
             "LongQuoteExample" to { LongQuoteExample() },
             "ControlledQuoteExample" to { ControlledQuoteExample() },

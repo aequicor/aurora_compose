@@ -35,6 +35,7 @@ internal enum class Scenario(val label: S) {
     Diff(S.ChatDiff),
     Stream(S.StreamingTextTitle),
     FullRun(S.NotesMock),
+    SentReply(S.ChatReplySentStage),
 }
 
 internal fun reportImage(colors: AuroraColors): ImageBitmap {
@@ -115,6 +116,23 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
         )
         return when (scenario) {
             Scenario.Conversation -> snapshot
+            Scenario.SentReply -> {
+                val status = answer.copy(text = t(S.ChatReplyJumpSource))
+                val source = MessageReference(status.id, status.text, t(S.ChatAgent))
+                fun request(id: String, time: String, text: String) = UserMessage(id, ChatDraft(text), time)
+                snapshot.copy(messages = listOf(
+                    user, status,
+                    request("prepare", "10:26", t(S.ChatDemoReport)),
+                    AgentMessage("platforms", t(S.ChatDemoAsk), "10:27"),
+                    request("targets", "10:28", "Desktop, Android, Web"),
+                    AgentMessage("plan", t(S.ChatPlanReply), "10:29"),
+                    request("narrow", "10:30", t(S.ChatReplyJumpPrompt)),
+                    AgentMessage("screen", t(S.ChatDemoDetails), "10:31"),
+                    request("compare", "10:32", t(S.ChatReplyJumpCheck)),
+                    AgentMessage("chart", t(S.ChatDemoReady), "10:33", files = listOf(picture.copy(name = "UI.png"), report)),
+                    UserMessage("sent", ChatDraft(t(S.ChatReplyJumpBody), replyTo = source), "10:34"),
+                ))
+            }
             Scenario.FullRun -> snapshot.copy(
                 messages = listOf(user.copy(content = ChatDraft(notes.question))),
                 subagents = emptyList(),

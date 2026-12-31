@@ -3,6 +3,7 @@
 package ru.aequicor.uikit.primitives.markdown
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -25,6 +26,7 @@ internal data class MarkdownInk(
     fun style(format: Format) = when (format) {
         Format.Strong -> SpanStyle(fontWeight = FontWeight.SemiBold)
         Format.Italic -> SpanStyle(fontStyle = FontStyle.Italic, fontSynthesis = FontSynthesis.Style)
+        Format.Underline -> SpanStyle(textDecoration = TextDecoration.Underline)
         Format.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
         Format.Heading -> heading.toSpanStyle().copy(fontWeight = FontWeight.SemiBold)
         Format.Code -> SpanStyle(
@@ -85,8 +87,15 @@ internal class MarkdownProjection(
 
     init {
         val replacements = mutableListOf<Replacement>()
+        // Selection must not change line breaks as its moving endpoint enters a span.
+        val selecting = active != null && !active.collapsed
         for (mark in document.decorations) {
-            if (active != null && active.end in mark.range.min..mark.range.max) continue
+            if (active != null) {
+                val editing = !selecting && active.end > mark.range.min && active.end < mark.range.max
+                val editingAddress = mark.format == Format.Link &&
+                    active.min > mark.content.max && active.max < mark.range.max
+                if (editing || editingAddress) continue
+            }
             if (mark.range.min != mark.content.min) {
                 replacements += Replacement(mark.range.min, mark.content.min, mark.value.takeIf {
                     mark.format == Format.Bullet || mark.format == Format.Task || mark.format == Format.Quote
@@ -136,7 +145,15 @@ internal class MarkdownProjection(
                 val left = toDisplay[mark.range.min]
                 val right = toDisplay[mark.range.max]
                 if (left >= right) continue
-                addStyle(ink.style(mark.format), left, right)
+                val style = ink.style(mark.format)
+                if (selecting && active != null && mark.format == Format.Code) {
+                    // Remove only the selected part of the inline code background.
+                    val start = toDisplay[active.min].coerceIn(left, right)
+                    val end = toDisplay[active.max].coerceIn(left, right)
+                    if (left < start) addStyle(style, left, start)
+                    if (start < end) addStyle(style.copy(background = Color.Unspecified), start, end)
+                    if (end < right) addStyle(style, end, right)
+                } else addStyle(style, left, right)
                 if (active != null) continue
                 val prefix = source.substring(mark.range.min, mark.content.min)
                 val suffix = source.substring(mark.content.max, mark.range.max)

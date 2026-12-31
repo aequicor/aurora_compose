@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
@@ -71,6 +72,38 @@ class MessageActionsComponentTest {
             other.assertIsFocused()
             panel.assertDoesNotExist()
         }
+    }
+
+    @Test fun movingBetweenPointerAndKeysHighlightsOnlyTheActiveCommand() = runDesktopComposeUiTest(480, 320) {
+        val chosen = mutableListOf<String>()
+        setContent {
+            AuroraTheme(ThemeMode.AuroraDark, motion = AuroraMotion(normal = Duration.ZERO)) {
+                AuroraMessageActions(listOf(
+                    MessageAction("First") { chosen.add("first") },
+                    MessageAction("Last") { chosen.add("last") },
+                ), Modifier.testTag("trigger"))
+            }
+        }
+        onNodeWithTag("trigger").performClick()
+        val panel = onNodeWithTag("chat-action-menu")
+        val first = onNodeWithText("First")
+        val last = onNodeWithText("Last")
+        fun fills() = listOf(first, last).map { row ->
+            row.captureToImage().toPixelMap().let { it[6, it.height / 2] }
+        }
+        panel.performKeyInput { pressKey(Key.MoveEnd) }
+        val end = fills()
+        assertNotEquals(end.first(), end.last())
+        first.performMouseInput { moveTo(center - Offset(3f, 0f)); moveTo(center) }
+        first.assertIsFocused()
+        assertEquals(end.reversed(), fills())
+        panel.performKeyInput { pressKey(Key.MoveEnd) }
+        last.assertIsFocused()
+        assertEquals(end, fills())
+        first.performMouseInput { moveTo(center + Offset(3f, 0f)) }
+        assertEquals(end.reversed(), fills())
+        panel.performKeyInput { pressKey(Key.Enter) }
+        assertEquals(listOf("first"), chosen)
     }
 
     @Test fun escapeCancelsAndArrowNavigationWraps() = runDesktopComposeUiTest(480, 320) {

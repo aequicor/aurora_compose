@@ -23,7 +23,7 @@ internal val page = Page(
     description = S.ChatMessageDescription,
     searchAliases = S.ChatMessageKeywords,
     content = { Example() },
-    includes = listOf("message-actions", "chat-reference"),
+    includes = listOf("message-actions", "chat-reference", "chat-reply"),
     related = listOf("agent-chat", "streaming-text", "work-history"),
     preview = { Compact() },
     spec = Specification(
@@ -40,18 +40,28 @@ internal val page = Page(
         accessibility = S.ChatMessageAccessibility,
         keyboard = S.ChatMessageKeyboard,
         usage = listOf(
+            UsageTopic(S.ChatReplySentTitle, S.ChatMessageReplyGuide, UsageExamples.ChatMessageReplyExample),
             UsageTopic(S.ChatMessageDeliveryTitle, S.ChatMessageDeliveryGuide, UsageExamples.ChatMessageDeliveryExample),
             UsageTopic(S.ChatMessageSlotTitle, S.ChatMessageSlotGuide, UsageExamples.ChatMessageSlotExample),
         ),
         requirements = listOf(
             WidgetRequirement("MSG-01", S.ChatMessageTimeTitle, S.ChatMessageTimeRule),
             WidgetRequirement("MSG-02", S.ChatMessageBadgeTitle, S.ChatMessageBadgeRule),
+            WidgetRequirement("MSG-03", S.ChatReplySentTitle, S.ChatReplySentRule),
         ),
         api = listOf(
             ApiParameter("message: ChatMessage", S.ChatMessageApiMessage),
             ApiParameter("modifier: Modifier = Modifier", S.ApiModifier, inOverview = false),
             ApiParameter("actions: List<MessageAction> = emptyList()", S.ChatMessageApiActions),
             ApiParameter("content: (@Composable (ChatMessage) → Unit)? = null", S.ChatMessageApiContent),
+        ),
+        overloads = listOf(
+            ApiOverload("AuroraChatMessage", listOf(
+                ApiParameter("message: ChatMessage", S.ChatMessageApiMessage),
+                ApiParameter("onOpenReply: (MessageReference) → Unit", S.ChatMessageReplyApi),
+                ApiParameter("modifier: Modifier = Modifier", S.ApiModifier),
+                ApiParameter("actions: List<MessageAction> = emptyList()", S.ChatMessageApiActions),
+            )),
         ),
         tokens = listOf(Token.Body, Token.Caption, Token.Large, Token.Border, Token.Error, Token.Gap, Token.Spring),
     ),

@@ -87,6 +87,7 @@ private fun scenarioTitle(name: String) = when (name) {
     "chat-badge" -> AuroraStrings.ChatBadgeMotion
     "chat-menu" -> AuroraStrings.ChatMenuMotion
     "chat-tool" -> AuroraStrings.ChatToolMotion
+    ru.aequicor.uikit.motion.ReplyJumpScenario -> AuroraStrings.ChatReplyJumpTitle
     "cascade" -> AuroraStrings.ExpandCollapse
     ThinkingCompletionScenario -> AuroraStrings.ThinkingDetailTitle
     "press-expand" -> AuroraStrings.PressExpandCollapse

@@ -12,11 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.icons.AuroraIcons
@@ -49,6 +52,23 @@ fun AuroraChatReference(
     onFollow: ((MessageReference) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
+    ReferenceSurface(reference, modifier, outgoing, selected, expanded, onExpandedChange, onFollow, onRemove)
+}
+
+/** The document owns focus, line offsets and the single selection. Both representations
+ * share disclosure, formatting and follow/remove controls. */
+@Composable
+internal fun ReferenceSurface(
+    reference: MessageReference,
+    modifier: Modifier,
+    outgoing: Boolean,
+    selected: Boolean,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    onFollow: ((MessageReference) -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    inText: Boolean = false,
+) {
     val colors = Aurora.colors
     val space = Aurora.spacing
     val anchor = rememberDisclosureTarget()
@@ -63,6 +83,12 @@ fun AuroraChatReference(
         over -> colors.chatQuoteReplyHover
         else -> colors.chatQuoteReply
     }
+    val surface = when {
+        // Inline references share the exact highlight already painted by the editor.
+        inText && selected -> Color.Transparent
+        selected -> LocalTextSelectionColors.current.backgroundColor.compositeOver(fill)
+        else -> fill
+    }
     val accent = if (outgoing) colors.chatQuoteUserAccent else colors.chatQuoteReplyAccent
     val shape = Aurora.shapes.extraSmall
     val collapsed = remember(reference.text) { collapsedQuote(reference.text) }
@@ -73,17 +99,23 @@ fun AuroraChatReference(
         .then(focus.observer).auroraClickable(shape, input) { onFollow(reference) }
     Row(
         modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) LocalTextSelectionColors.current.backgroundColor.compositeOver(fill) else fill)
+            .background(surface)
             .smoothContentSize().height(IntrinsicSize.Min).testTag("quote-card")
-            .semantics { this.selected = selected },
+            .semantics {
+                this.selected = selected
+                if (inText) reference.author?.let { stateDescription = it }
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(accent))
         // Replacing a draft quote cancels any pending follow, toggle or removal.
         key(reference) {
             Column(Modifier.weight(1f).then(link)
-                .padding(horizontal = space.small, vertical = space.extraSmall)) {
-                reference.author?.let { Text(it, style = Aurora.typography.caption, color = accent,
+                .padding(
+                    horizontal = if (inText) space.extraSmall else space.small,
+                    vertical = if (inText) (space.extraSmall + space.tiny) / 2 else space.extraSmall,
+                )) {
+                if (!inText) reference.author?.let { Text(it, style = Aurora.typography.caption, color = accent,
                     fontWeight = FontWeight.SemiBold) }
                 val ink = markdownInk()
                 val format = reference.format
@@ -93,9 +125,20 @@ fun AuroraChatReference(
                     OutputKind.Diff -> codePreview(text, "diff")
                     OutputKind.Code -> codePreview(text, "")
                 }
-                val style = if (format == OutputKind.Code || format == OutputKind.Diff) Aurora.typography.code
-                    else Aurora.typography.bodySmall
-                Text(preview, style = style, color = colors.textSecondary)
+                val style = when {
+                    format == OutputKind.Code || format == OutputKind.Diff -> Aurora.typography.code
+                    inText -> messageStyle()
+                    else -> Aurora.typography.bodySmall
+                }
+                val label = if (inText && selected) remember(preview) {
+                    preview.mapAnnotations { range ->
+                        val span = range.item as? SpanStyle
+                        if (span == null) range else AnnotatedString.Range(
+                            span.copy(background = Color.Unspecified), range.start, range.end, range.tag,
+                        )
+                    }
+                } else preview
+                Text(label, style = style, color = if (inText) colors.chatInk else colors.textSecondary)
             }
             if (collapsed != null && (expanded == null || onExpandedChange != null)) ChatIcon(if (open) AuroraIcons.ChevronDown else ChatIcons.Quote,
                 if (open) S.ChatCollapse.text else S.ChatExpand.text,

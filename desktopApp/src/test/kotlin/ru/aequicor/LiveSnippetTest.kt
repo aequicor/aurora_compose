@@ -213,13 +213,25 @@ class LiveSnippetTest {
             onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
             val original = copy(id)
-            assertContains(original, requireNotNull(entry.page.codeName) + "(")
+            if (id == "chat-reference") {
+                // The default demo edits the actual object in a draft. The standalone
+                // rendering API remains available in both message examples.
+                assertContains(original, "AuroraPromptComposer(")
+                assertContains(original, "MessageReference(")
+                assertContains(original, "QuoteMarker")
+                assertContains(original, "quotes = listOf(quote)")
+            } else if (id == "chat-reply") {
+                assertContains(original, "AuroraPromptComposer(")
+                assertContains(original, "MessageReference(")
+                assertContains(original, "replyTo = source")
+                assertTrue("QuoteMarker" !in original)
+            } else assertContains(original, requireNotNull(entry.page.codeName) + "(")
             onNode(hasText("Свойства") and hasAnyAncestor(hasTestTag("property-editor"))).performClick()
             when (id) {
                 "button", "badge", "dropdown-menu", "tooltip" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
                 "card" -> onNodeWithTag("edit-content").performTextReplacement("Пример № 2")
                 "icon-button" -> onNodeWithTag("edit-contentDescription").performTextReplacement("Пример № 2")
-                "chat-message", "prompt-composer", "chat-reference", "thinking" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
+                "chat-message", "prompt-composer", "chat-reference", "chat-reply", "thinking" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
                 "chat-attachment", "model-option" -> onNodeWithTag("edit-name").performTextReplacement("Пример № 2")
                 "chat-code" -> onNodeWithTag("edit-source").performTextReplacement("Пример № 2")
                 "agent-request" -> onNodeWithTag("edit-prompt").performTextReplacement("Пример № 2")

@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -39,12 +40,15 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.ceil
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import ru.aequicor.getPlatform
 import ru.aequicor.uikit.motion.MessageReveal
 import ru.aequicor.uikit.motion.popupTransition
 import ru.aequicor.uikit.motion.rememberMessageMenuMotion
 import ru.aequicor.uikit.motion.retainMenuHover
-import ru.aequicor.uikit.components.ai_chat.items.AuroraMessageActionItem
+import ru.aequicor.uikit.components.ai_chat.items.MessageActionRow
+import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 
@@ -235,6 +239,11 @@ internal fun ActionMenu(
             // A mouse-opened popup has its own focus owner. Arrow navigation
             // must highlight the active row even without a preceding Tab in the host.
             var keyboardActive by remember(controller.hover, context) { mutableStateOf(false) }
+            val navigation = LocalFocusNavigation.current
+            // On Android an ordinary clickable cannot take focus while the
+            // popup is still in touch mode. Give the first key a destination
+            // without highlighting a row on pointer or touch input.
+            val keyTarget = if (touch) Modifier.focusProperties { canFocus = true } else Modifier
             val shape = if (message) Aurora.shapes.small else Aurora.shapes.medium
             val colors = Aurora.colors
             val type = Aurora.typography.label
@@ -276,7 +285,9 @@ internal fun ActionMenu(
                     .then(face).clip(shape).then(reveal.items)
             } else {
                 val motion = requireNotNull(transition)
-                Modifier.padding(4.dp).width(width).heightIn(max = if (message) 280.dp else 340.dp)
+                val height = if (message) Modifier.heightIn(max = 280.dp)
+                    else Modifier.commandMenuHeight(touch, type.lineHeight)
+                Modifier.padding(4.dp).width(width).then(height)
                     .hoverable(menu).testTag("chat-action-menu")
                     .graphicsLayer {
                         alpha = motion.alpha.value
@@ -286,6 +297,21 @@ internal fun ActionMenu(
                     }
                     .chatIsland(shape, surface)
             }
+            val scroll = rememberScrollState()
+            val scope = rememberCoroutineScope()
+            fun focusCommand(index: Int) {
+                current = index
+                focus[index].requestFocus()
+                // Browser focus scrolling can stop a few pixels short or be
+                // interrupted by the next key. Pin the two known endpoints.
+                if (!message && (index == 0 || index == focus.lastIndex)) {
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        scroll.scrollTo(if (index == 0) 0 else scroll.maxValue)
+                    }
+                }
+            }
+            val content = if (message) Modifier.verticalScroll(scroll).padding(4.dp)
+                else Modifier.commandMenuScroll(scroll, colors.chatTool.copy(alpha = .65f))
             Column(
                 frame.then(if (open) Modifier else Modifier.clearAndSetSemantics { })
                     .onPreviewKeyEvent { event ->
@@ -298,8 +324,7 @@ internal fun ActionMenu(
                             }
                             Key.MoveHome, Key.MoveEnd -> {
                                 keyboardActive = true
-                                current = if (event.key == Key.MoveHome) 0 else focus.lastIndex
-                                focus[current].requestFocus()
+                                focusCommand(if (event.key == Key.MoveHome) 0 else focus.lastIndex)
                             }
                             Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
                                 val item = entries[current.coerceIn(entries.indices)]
@@ -308,22 +333,46 @@ internal fun ActionMenu(
                             }
                             Key.DirectionDown, Key.DirectionUp -> {
                                 keyboardActive = true
-                                current = (current + if (event.key == Key.DirectionDown) 1 else -1).mod(focus.size)
-                                focus[current].requestFocus()
+                                focusCommand((current + if (event.key == Key.DirectionDown) 1 else -1).mod(focus.size))
                             }
                             else -> return@onPreviewKeyEvent false
                         }
                         true
-                    }.verticalScroll(rememberScrollState()).padding(4.dp),
+                    }.then(content),
             ) {
                 entries.forEachIndexed { idx, item ->
                     key(open, focus[idx]) {
-                        AuroraMessageActionItem(
+                        // A stationary pointer can remain over another command during
+                        // key navigation. Resume hover only on a real pointer gesture.
+                        // A hover-opened menu must leave focus in the draft editor.
+                        val followPointer = if (controller.hover) Modifier else Modifier.pointerInput(focus[idx]) {
+                            awaitPointerEventScope {
+                                // For an unpressed mouse Skiko can report the current
+                                // position as previousPosition on every hover event.
+                                var last = Offset.Unspecified
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (!open || !controller.open) continue
+                                    val pointer = event.changes.firstOrNull() ?: continue
+                                    val moved = pointer.type == PointerType.Mouse &&
+                                        (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) &&
+                                        pointer.position != last && !pointer.pressed
+                                    last = if (event.type == PointerEventType.Exit) Offset.Unspecified else pointer.position
+                                    if (moved || event.type == PointerEventType.Press) {
+                                        keyboardActive = false
+                                        navigation?.keyboard = false
+                                        if (moved && current != idx) focus[idx].requestFocus()
+                                    }
+                                }
+                            }
+                        }
+                        MessageActionRow(
                             action = item,
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus[idx])
+                            modifier = Modifier.fillMaxWidth().then(followPointer).focusRequester(focus[idx]).then(keyTarget)
                                 .onFocusChanged { if (it.isFocused) current = idx },
                             message = message,
                             keyboardActive = keyboardActive && current == idx,
+                            allowHover = !keyboardActive,
                             surface = surface,
                             onChoose = { if (open && controller.open) { close(false); item.choose() } },
                         )
@@ -332,7 +381,7 @@ internal fun ActionMenu(
             }
             LaunchedEffect(open, focus, controller.hover) {
                 if (open && !controller.hover) {
-                    keyboardActive = false
+                    keyboardActive = navigation?.keyboard == true
                     current = 0
                     focus.first().requestFocus()
                 }

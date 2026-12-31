@@ -60,6 +60,38 @@ async function frame(name) {
   await page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
 }
 
+async function checkLongMenu(name) {
+  const panel = id('chat-action-menu');
+  const bounds = await panel.boundingBox();
+  assert.equal(bounds.height, 328, 'Ten single-line commands and two 4 dp gutters');
+  async function verify(first, last, label) {
+    await settle();
+    const frameBounds = await panel.boundingBox();
+    const a = await panel.getByText(first, { exact: true }).boundingBox();
+    const b = await panel.getByText(last, { exact: true }).boundingBox();
+    assert.deepEqual(frameBounds, bounds, 'Panel moved while scrolling');
+    assert.ok(a && b, label + ' bounds');
+    assert.equal(a.height, 32);
+    assert.equal(b.height, 32);
+    assert.equal(a.y - bounds.y, 4, label + ' top');
+    assert.equal(bounds.y + bounds.height - (b.y + b.height), 4, label + ' bottom');
+    await frame(name + label);
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('End');
+    await page.waitForTimeout(65);
+    await page.keyboard.press('Home');
+    await page.waitForTimeout(65);
+  }
+  await page.keyboard.press('End');
+  await verify('Цитата Markdown', 'Повторить правку', 'end');
+  await page.keyboard.press('Home');
+  await verify('Полужирный', 'Цитата Markdown', 'home');
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.wheel(0, 1100);
+  await verify('Цитата Markdown', 'Повторить правку', 'wheel');
+}
+
 try {
   await page.goto(origin + prefix, { waitUntil: 'networkidle', timeout: 60000 });
   await click(page.getByRole('radio', { name: 'Светлая тема' }).first());
@@ -80,6 +112,7 @@ try {
     await click(id('chat-format'));
     await id('chat-action-menu').waitFor();
     await frame(name + 'share');
+    if (!process.argv.includes('--reference')) await checkLongMenu(name);
     await page.keyboard.press('Escape');
     await id('chat-action-menu').waitFor({ state: 'detached' });
     await page.keyboard.press('Control+a');

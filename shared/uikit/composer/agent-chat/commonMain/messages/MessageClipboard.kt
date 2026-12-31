@@ -29,7 +29,7 @@ internal sealed interface MessageClip {
 
 internal expect suspend fun writeMessageClip(clipboard: Clipboard, value: MessageClip)
 
-private fun formattedClip(ink: MarkdownInk, markdown: String, plain: String?): MessageClip.Formatted {
+internal fun formattedClip(ink: MarkdownInk, markdown: String, plain: String?): MessageClip.Formatted {
     val styled = streamMarkup(markdown, ink) { }
     return MessageClip.Formatted(plain ?: styled.text, markdown, styled.clipboardHtml())
 }
@@ -79,6 +79,8 @@ private fun String.escaped() = replace("&", "&amp;").replace("<", "&lt;")
 
 private val allowedLinks = setOf("http", "https", "mailto")
 
+internal fun String.isChatLink(): Boolean = ':' in this && substringBefore(':').lowercase() in allowedLinks
+
 /** Emit only text and known formatting. A model's raw HTML is never put on the clipboard as markup. */
 internal fun AnnotatedString.clipboardHtml(): String {
     val links = getLinkAnnotations(0, length)
@@ -98,12 +100,13 @@ internal fun AnnotatedString.clipboardHtml(): String {
             if (styles.any { (it.fontWeight?.weight ?: 0) >= FontWeight.SemiBold.weight }) part = "<strong>$part</strong>"
             if (styles.any { it.textDecoration == TextDecoration.LineThrough }) part = "<s>$part</s>"
             val link = links.firstOrNull { it.start <= a && it.end >= b }?.item
+            if (link == null && styles.any { it.textDecoration == TextDecoration.Underline }) part = "<u>$part</u>"
             val url = when (link) {
                 is LinkAnnotation.Url -> link.url
                 is LinkAnnotation.Clickable -> link.tag
                 else -> null
             }
-            if (url != null && ':' in url && url.substringBefore(':').lowercase() in allowedLinks) {
+            if (url != null && url.isChatLink()) {
                 part = "<a href=\"${url.escaped()}\">$part</a>"
             }
             append(part)

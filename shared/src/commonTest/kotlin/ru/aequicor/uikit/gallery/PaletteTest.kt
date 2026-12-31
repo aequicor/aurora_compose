@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.gallery
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import ru.aequicor.uikit.tokens.*
 import kotlin.test.*
@@ -53,6 +54,16 @@ class PaletteTest {
             for (surface in listOf(chatOutgoing, surfaceContainer)) {
                 assertTrue(contrast(chatInk, surface) >= 4.5f)
                 assertTrue(contrast(chatMetadata, surface) >= 4.5f, "timestamp $chatMetadata on $surface")
+            }
+            for (base in listOf(chatBadge, surfaceContainer, menuSurface)) {
+                val hover = chatActionTint.copy(alpha = 26f / 255).compositeOver(base)
+                val compactHover = primary.copy(alpha = .065f).compositeOver(base)
+                for (surface in listOf(base, hover, compactHover)) {
+                    val ink = dangerOn(surface)
+                    assertTrue(contrast(ink, surface) >= 4.5f, "destructive action $ink on $surface")
+                    assertTrue(ink.red > ink.green && ink.red > ink.blue)
+                    if (contrast(danger, surface) >= 4.5f) assertEquals(danger, ink)
+                }
             }
         }
     }

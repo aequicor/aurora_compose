@@ -2,6 +2,9 @@
 Run before changing the widget with --pass-id 0, then with the new pass number.
 Pass 0 is the geometry baseline, never the target for the defective surface.
 The source crops are evidence of the bug. Use --sources to audit them separately.
+--legacy replays the original eight-action toolbar check. The current toolbar is
+measured independently on a pinned version of the dropdown wizard. The composer,
+button gaps and outer placement always use the untouched pass-0 measurements.
 """
 import argparse
 import csv
@@ -18,6 +21,9 @@ SURFACE = {"classic-light": (224, 246, 217), "mono-light": (243, 243, 243),
            "classic-dark": (39, 63, 53), "mono-dark": (43, 43, 43)}
 DIVIDER = {"classic-light": (205, 215, 204), "mono-light": (196, 196, 196),
            "classic-dark": (135, 129, 143), "mono-dark": (115, 115, 115)}
+WIZARD_DIVIDER = {**DIVIDER, "classic-light": (226, 226, 229)}
+HOVER = {"classic-light": (247, 246, 249), "classic-dark": (31, 51, 41),
+         "mono-light": (245, 245, 245), "mono-dark": (36, 36, 36)}
 SAMPLES = ("open", "hover", "share")
 PARTS = ("settings", "composer", "attach", "input", "send")
 TAG = "chat-"
@@ -66,7 +72,7 @@ def icon_mask(area):
     return background - values >= max(1, (background - ink) * .4)
 
 
-def geometry(img, bounds, mode, scale, opened):
+def geometry(img, bounds, mode, scale, opened, *, legacy=False):
     f = {}
     origin = bounds["chat-settings"][:2]
     dark = mode.endswith("dark")
@@ -91,7 +97,7 @@ def geometry(img, bounds, mode, scale, opened):
         if key == "settings":
             # Detect vertical separators from actual RGB. In particular do not confuse
             # an upright glyph or a text background seam with a segment separator.
-            color = np.array(DIVIDER[mode])
+            color = np.array((DIVIDER if legacy else WIZARD_DIVIDER)[mode])
             mask = np.max(np.abs(crop(img, bounds[TAG+key]) - color), axis=2) <= 1
             columns = np.flatnonzero(mask.sum(0) >= 12 * scale)
             seams = [a for a in np.split(columns, np.where(np.diff(columns) > 1)[0]+1) if a.size]
@@ -101,9 +107,13 @@ def geometry(img, bounds, mode, scale, opened):
                 l, r = int(group[0]), int(group[-1]+1)
                 visible(f, f"divider{i}", region[:, l:r], mask[:, l:r], (l, 0))
             for i, (a, b) in enumerate(zip(edges, edges[1:])):
+                # The wizard has a 14 dp chevron, a 6 dp gap and 8 dp end
+                # padding (16 dp on the last item). Split in the empty gap.
+                before = 23 if legacy else 33 if i == len(seams) else 25
+                split = b - before * scale
                 a += 6 * scale
                 b -= 6 * scale
-                for name, start, end in [("text", a, b-17*scale), ("arrow", b-17*scale, b)]:
+                for name, start, end in [("text", a, split), ("arrow", split, b)]:
                     sample = region[4*scale:-4*scale, start:end]
                     visible(f, f"setting{i}."+name, sample, sample.mean(2) < (184 if name == "arrow" else 156), (start, 4*scale), name=="text")
         elif key == "action-menu":
@@ -138,6 +148,26 @@ def patches(image, rectangles, k, scale):
             yield face[3*s:-3*s, 76*s:80*s]
 
 
+def wizard_cells(image, rectangles, mode, scale, active):
+    """Each hit area may have its own hover color. Inspect every cell independently."""
+    face = crop(image, rectangles["chat-settings"])
+    mask = np.max(np.abs(face - np.array(WIZARD_DIVIDER[mode])), axis=2) <= 1
+    columns = np.flatnonzero(mask.sum(0) >= 12 * scale)
+    seams = [a for a in np.split(columns, np.where(np.diff(columns) > 1)[0]+1) if a.size]
+    if len(seams) != 2:
+        return  # separator.count and the individual divider metrics will fail
+    starts = [0, *(int(t[-1])+1 for t in seams)]
+    ends = [*(int(t[0]) for t in seams), face.shape[1]]
+    s = scale
+    for i, (a,b) in enumerate(zip(starts, ends)):
+        l = a + (9*s if i == 0 else s)
+        r = b - (9*s if i == 2 else s)
+        samples = [face[2*s:6*s, l:r], face[-6*s:-2*s, l:r],
+                   face[3*s:-3*s, l:l+4*s]]
+        color = HOVER[mode] if active and i == 1 else SURFACE[mode]
+        yield "settings.cell"+str(i), color, np.concatenate([a.reshape(-1, 3) for a in samples])
+
+
 def check_source():
     metadata = json.loads(Path(__file__).with_name("islands.json").read_text())
     for source, info in metadata.items():
@@ -167,7 +197,8 @@ def main():
     parser.add_argument("--pass-id", required=True)
     parser.add_argument("--web", choices=("js", "wasmJs"))
     parser.add_argument("--sources", action="store_true")
-    parser.add_argument("--control", choices=("self", "shift"))
+    parser.add_argument("--legacy", action="store_true")
+    parser.add_argument("--control", choices=("self", "shift", "band"))
     args = parser.parse_args()
     if args.sources:
         check_source()
@@ -175,6 +206,11 @@ def main():
     fixed = json.loads(Path(__file__).with_name("island-geometry.json").read_text())
     baseline = fixed["web" if args.web else "desktop"]
     dest = ROOT / ("pass-"+args.pass_id+"-"+(args.web or "desktop"))
+    if args.legacy:
+        dest = Path(str(dest)+"-legacy")
+    else:
+        wizard = json.loads(Path(__file__).with_name("island-wizard-geometry.json").read_text())
+        toolbar = wizard["web" if args.web else "desktop"]
     if args.control:
         dest = Path(str(dest)+"-"+args.control)
     for mode, expected in SURFACE.items():
@@ -194,25 +230,43 @@ def main():
                 ref = None
                 if path("0").with_suffix(".png").exists():
                     ref, anchors = frame(path("0"), bool(args.web))
-                    assert old == geometry(ref, anchors, mode, scale, phase == "share"), "changed original raster"
+                    assert old == geometry(ref, anchors, mode, scale, phase == "share", legacy=True), "changed original raster"
+                if not args.legacy:
+                    # Keep the original measurements for every unchanged part.
+                    keys = ("settings.", "divider", "separator.", "setting0.", "setting1.", "setting2.",
+                            "action-menu.", "popup.", "format.x")
+                    old = {k: v for k, v in old.items() if not k.startswith(keys)}
+                    old.update({k: v for k, v in zip(toolbar["columns"], toolbar[label]) if v is not None})
                 fresh, actual = frame(path(args.pass_id), bool(args.web))
                 if args.control:
-                    old = geometry(fresh, actual, mode, scale, phase == "share")
+                    old = geometry(fresh, actual, mode, scale, phase == "share", legacy=args.legacy)
                     ref, anchors = fresh.copy(), actual
                     if args.control == "shift" and phase == "open":
                         x, y, r, b = actual["chat-input"]
                         fresh[y:b, x:r] = np.roll(fresh[y:b, x:r], 5, axis=1)
+
+                    if args.control == "band" and phase == "open":
+                        x, y, r, b = actual["chat-settings"]
+                        fresh[y+3*scale:y+4*scale, x+9*scale:r-9*scale] = [205, 22, 107]
 
                 def metric(k, a, b, tolerance):
                     delta = None if a is None or b is None else round(float(b)-float(a), 3)
                     ok = delta is not None and abs(delta) <= tolerance
                     rows.append((label+"."+k, a, b, delta, tolerance, "PASS" if ok else "FAIL"))
 
-                new = geometry(fresh, actual, mode, scale, phase == "share")
+                new = geometry(fresh, actual, mode, scale, phase == "share", legacy=args.legacy)
                 for k in sorted(set(old) | set(new)):
                     metric(k, old.get(k), new.get(k), .25 if k.endswith(".stroke") else 0 if k.endswith((".rows", ".count")) else 1)
                 for key in ("settings", "composer", "format"):
                     if key == "format" and (phase == "share" or "chat-format" not in actual):
+                        continue
+                    if key == "settings" and not args.legacy:
+                        for cell, color, data in wizard_cells(fresh, actual, mode, scale, phase == "hover"):
+                            span = np.ptp(data, axis=0)
+                            med = np.median(data, axis=0)
+                            for j, channel in enumerate("rgb"):
+                                metric(cell+".uniform."+channel, 0, span[j], 0)
+                                metric(cell+".fill."+channel, color[j], med[j], 3)
                         continue
                     data = np.concatenate([a.reshape(-1, 3) for a in patches(fresh, actual, key, scale)])
                     span = np.ptp(data, axis=0)

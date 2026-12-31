@@ -1,11 +1,13 @@
 package ru.aequicor.uikit.chat
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
@@ -40,7 +42,23 @@ internal fun SelectionFormatMenu(ui: ChatUi, line: Rect, controller: ChatMenuSta
     ) {
         Box(Modifier.padding(4.dp).chatIsland(Aurora.shapes.small, glass = true)) {
             ChatMenu(AuroraIcons.Type, S.ChatFormat.text, formatOptions(ui),
-                Modifier.testTag("chat-format"), controller = controller)
+                Modifier.preserveDraftSelection(ui).testTag("chat-format"), controller = controller)
+        }
+    }
+}
+
+/** A toolbar command or a pinned source must not collapse the
+ * editor selection before a click is dispatched. Never consume the press. */
+internal fun Modifier.preserveDraftSelection(ui: ChatUi): Modifier = pointerInput(ui) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        ui.protectingDraftSelection = true
+        try {
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+            } while (event.changes.any { it.pressed })
+        } finally {
+            ui.protectingDraftSelection = false
         }
     }
 }
@@ -48,31 +66,29 @@ internal fun SelectionFormatMenu(ui: ChatUi, line: Rect, controller: ChatMenuSta
 @Composable
 private fun formatOptions(ui: ChatUi): List<ChatOption> {
     val state = ui.state
-    fun update(draft: ChatDraft) {
-        state.editDraft(draft)
-        ui.focusInput()
-    }
-    fun surround(mark: String) {
-        val draft = state.draft
-        val selection = draft.selection
-        val text = draft.text.substring(selection.min, selection.max)
-        if (selection.collapsed || QuoteMarker in text) return
-        val next = draft.replace(selection, mark + text + mark)
-        val caret = next.selection.end - mark.length
-        update(next.copy(selection = TextRange(caret - text.length, caret)))
+    fun apply(command: DraftCommand) {
+        ui.applyFormat(command)
+        ui.focusAfterMenu()
     }
     return listOf(
-        ChatOption(S.ChatBold.text) { surround("**") },
-        ChatOption(S.ChatItalic.text) { surround("*") },
-        ChatOption(S.CodeTab.text, AuroraIcons.Code) { surround("`") },
-        ChatOption(S.ChatList.text, AuroraIcons.Tasks) {
-            val draft = state.draft
-            val from = draft.text.take(draft.selection.min).lastIndexOf('\n') + 1
-            update(draft.replace(TextRange(from), "- "))
-        },
-        ChatOption(S.ChatIndent.text) { update(state.draft.indentList(false)) },
-        ChatOption(S.ChatOutdent.text) { update(state.draft.indentList(true)) },
-        ChatOption(S.ChatUndo.text, AuroraIcons.ChevronLeft) { state.undo(); ui.focusInput() },
-        ChatOption(S.ChatRedo.text, AuroraIcons.ChevronRight) { state.redo(); ui.focusInput() },
+        ChatOption(S.ChatBold.text) { apply(DraftCommand.Bold) },
+        ChatOption(S.ChatItalic.text) { apply(DraftCommand.Italic) },
+        ChatOption(S.ChatUnderline.text) { apply(DraftCommand.Underline) },
+        ChatOption(S.ChatStrike.text) { apply(DraftCommand.Strike) },
+        ChatOption(S.CodeTab.text, AuroraIcons.Code) { apply(DraftCommand.Code) },
+        ChatOption(S.ChatMakeLink.text, AuroraIcons.Link) { apply(DraftCommand.Link) },
+        ChatOption(S.ChatList.text, AuroraIcons.Tasks) { apply(DraftCommand.Bullet) },
+        ChatOption(S.ChatNumbered.text) { apply(DraftCommand.Number) },
+        ChatOption(S.ChatChecklist.text) { apply(DraftCommand.Task) },
+        ChatOption(S.ChatBlockQuote.text) { apply(DraftCommand.Quote) },
+        ChatOption(S.ChatHeading1.text) { apply(DraftCommand.Heading1) },
+        ChatOption(S.ChatHeading2.text) { apply(DraftCommand.Heading2) },
+        ChatOption(S.ChatHeading3.text) { apply(DraftCommand.Heading3) },
+        ChatOption(S.ChatParagraph.text) { apply(DraftCommand.Paragraph) },
+        ChatOption(S.ChatIndent.text) { apply(DraftCommand.Indent) },
+        ChatOption(S.ChatOutdent.text) { apply(DraftCommand.Outdent) },
+        ChatOption(S.ChatClearMarkup.text) { apply(DraftCommand.Clear) },
+        ChatOption(S.ChatUndo.text, AuroraIcons.ChevronLeft) { ui.typing.cancel(); state.undo(); ui.focusAfterMenu() },
+        ChatOption(S.ChatRedo.text, AuroraIcons.ChevronRight) { ui.typing.cancel(); state.redo(); ui.focusAfterMenu() },
     )
 }

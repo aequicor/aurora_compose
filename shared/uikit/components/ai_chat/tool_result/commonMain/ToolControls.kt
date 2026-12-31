@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import ru.aequicor.getPlatform
 import ru.aequicor.uikit.chat.*
-import ru.aequicor.uikit.components.AuroraTooltip
+import ru.aequicor.uikit.components.TooltipAnchor
 import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.auroraClickable
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
@@ -32,7 +32,7 @@ internal fun TranscriptAction(
     label: String,
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
-    tint: Color = Color.Transparent,
+    tint: Color = Aurora.colors.chatActionTint.copy(alpha = 26f / 255),
     enabled: Boolean = true,
     completed: Boolean = false,
     onClick: () -> Unit,
@@ -44,8 +44,11 @@ internal fun TranscriptAction(
     val active = enabled && (hovered || focus.visible)
     val colors = Aurora.colors
     val copied = S.ChatCopied.text
-    val ready = workTooltipVisible(active && !touch && !completed)
-    AuroraTooltip(label, visible = if (ready) null else false) {
+    TooltipAnchor(label, retainOnPopupHover = true, ready = { inside ->
+        val allowed = enabled && !touch && !completed
+        val ready = workTooltipVisible(inside && allowed)
+        allowed && ready
+    }) {
         Box(modifier.size(if (touch) 48.dp else size).then(focus.observer)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .background(if (active) tint else Color.Transparent, Aurora.shapes.small)
@@ -74,7 +77,7 @@ internal fun WorkCopyButton(
     val copy = rememberMessageCopy(ui) { copies++ }
     TranscriptAction(
         TranscriptIcons.Copy, S.ChatCopyOutput.text, Modifier.testTag("copy-output-${event.id}$suffix"),
-        size = 24.dp, tint = Aurora.colors.chatActionTint.copy(alpha = 26f / 255),
+        size = 24.dp,
         enabled = enabled, completed = done,
     ) {
         val output = block?.body.orEmpty().ifBlank { command }

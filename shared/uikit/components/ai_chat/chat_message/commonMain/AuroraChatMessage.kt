@@ -35,6 +35,28 @@ fun AuroraChatMessage(
     actions: List<MessageAction> = emptyList(),
     content: (@Composable (ChatMessage) -> Unit)? = null,
 ) {
+    ChatMessageView(message, modifier, actions, content, onOpenReply = null)
+}
+
+/** A host with its own transcript can resolve the same target as the chat widget. */
+@Composable
+fun AuroraChatMessage(
+    message: ChatMessage,
+    onOpenReply: (MessageReference) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: List<MessageAction> = emptyList(),
+) {
+    ChatMessageView(message, modifier, actions, content = null, onOpenReply = onOpenReply)
+}
+
+@Composable
+private fun ChatMessageView(
+    message: ChatMessage,
+    modifier: Modifier,
+    actions: List<MessageAction>,
+    content: (@Composable (ChatMessage) -> Unit)?,
+    onOpenReply: ((MessageReference) -> Unit)?,
+) {
     val touch = getPlatform().usesTouchLayout
     val author = if (message is UserMessage) S.ChatYou.text else S.ChatAgent.text
     BoxWithConstraints(modifier.smoothContentSize().fillMaxWidth()) {
@@ -58,7 +80,7 @@ fun AuroraChatMessage(
                     .then(pointer.body).messageFace(message)) {
                     key(content == null) {
                         MessageAnswer(message, touch) { onLayout ->
-                            if (content != null) Column { content(message) } else PlainMessage(message, onLayout)
+                            if (content != null) Column { content(message) } else PlainMessage(message, onLayout, onOpenReply)
                         }
                     }
                 }
@@ -68,7 +90,9 @@ fun AuroraChatMessage(
 }
 
 @Composable
-private fun PlainMessage(message: ChatMessage, onLayout: (TextLayoutResult) -> Unit) {
+private fun PlainMessage(
+    message: ChatMessage, onLayout: (TextLayoutResult) -> Unit, onOpenReply: ((MessageReference) -> Unit)?,
+) {
     val user = message as? UserMessage
     val agent = message as? AgentMessage
     val error = user?.error ?: agent?.error
@@ -78,8 +102,10 @@ private fun PlainMessage(message: ChatMessage, onLayout: (TextLayoutResult) -> U
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(Aurora.spacing.extraSmall)) {
             if (message is RequestRecord) RequestRecordSummary(message)
-            user?.content?.replyTo?.let { AuroraChatReference(it, outgoing = it.author == S.ChatYou.text) }
             user?.files?.forEach { Text(it.name, style = caption, color = colors.chatInk) }
+            user?.content?.replyTo?.let {
+                AuroraMessageReply(it, fromUser = it.author == S.ChatYou.text, onFollow = onOpenReply)
+            }
             if (text.isNotEmpty()) BasicText(
                 text, Modifier.testTag("message-text-${message.id}"), style = messageStyle(),
                 onTextLayout = { if (error == null) onLayout(it) },

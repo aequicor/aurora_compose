@@ -136,6 +136,8 @@ internal class TranscriptRows(
         return span.key(size - 1 - index - span.start)
     }
 
+    fun message(id: String?): ChatMessage? = first[id]?.let { spans[it].message }
+
     fun position(id: String, target: MessageTarget): Int? {
         val begin = first[id] ?: return null
         val fallback = size - 1 - spans[begin].start
@@ -186,7 +188,8 @@ internal fun TranscriptRows.RowAt(
     }
     if (span.type == "bubble" || span.type == "answer") {
         MessageBubble(message, ui, Modifier.padding(top = gap), holdForActions, previous,
-            detached = span.type == "answer")
+            detached = span.type == "answer",
+            replySource = (message as? UserMessage)?.content?.replyTo?.let { message(it.sourceId) })
         return
     }
     val agent = message as AgentMessage

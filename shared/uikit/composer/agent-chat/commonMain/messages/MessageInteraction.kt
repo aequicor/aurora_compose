@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
@@ -12,7 +13,9 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.round
-import ru.aequicor.uikit.motion.referenceHighlight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import ru.aequicor.uikit.tokens.AuroraStrings as S
 import ru.aequicor.uikit.primitives.markdown.selectedMarkdown
 import ru.aequicor.uikit.theme.Aurora
 
@@ -266,23 +269,22 @@ internal fun Modifier.messageRegion(
         it.reference.sourceId == owner.id && it.reference.target.copy(range = null) == region.target
     }
     val flash = owner.ui.navigation.marked?.takeIf {
-        owner.ui.child == null && it.id == owner.id && it.target.copy(range = null) == region.target
+        it.id == owner.id && it.target.copy(range = null) == region.target
     }
     if (flash == null && chosen.isEmpty()) return placed
-    val pulse = flash?.let { request ->
-        referenceHighlight(request) {
-            if (owner.ui.navigation.marked === request) owner.ui.navigation.marked = null
-        }
+    val selectionTint = Aurora.colors.primary
+    val sourceTint = Aurora.colors.chatSourceHighlight
+    val found = if (flash == null) placed else {
+        val label = S.ChatSourceHighlighted.text
+        placed.semantics { stateDescription = label }
     }
-    val tint = Aurora.colors.primary
-    return placed.drawWithContent {
-        drawContent()
+    return found.drawWithContent {
         val box = region.coordinates
         val text = region.textCoordinates
         val origin = if (box?.isAttached == true && text?.isAttached == true) box.localPositionOf(text, Offset.Zero)
             else Offset.Zero
         val layout = region.textLayout
-        fun highlight(range: TextRange?, alpha: Float) {
+        fun highlight(range: TextRange?, tint: Color, alpha: Float) {
             if (alpha <= 0f) return
             val color = tint.copy(alpha = alpha)
             if (layout != null && range != null && range.min >= 0 && range.max <= layout.layoutInput.text.length) {
@@ -291,7 +293,17 @@ internal fun Modifier.messageRegion(
                 }
             } else drawRect(color)
         }
-        chosen.forEach { highlight(it.reference.target.range, .16f) }
-        if (flash != null && pulse != null) highlight(flash.target.range, .22f * pulse.value)
+        // The body is already clipped to the bubble. Tint its surface, not
+        // the glyphs or the surrounding margins. Nested panels may paint an
+        // opaque surface of their own, so apply their lighter cue on top.
+        if (flash != null && region.target.part == MessagePart.Body) {
+            val opacity = if (flash.target.range == null) .62f else .80f
+            highlight(flash.target.range, sourceTint, opacity * flash.glow.alpha)
+        }
+        drawContent()
+        if (flash != null && region.target.part != MessagePart.Body) {
+            highlight(flash.target.range, sourceTint, .36f * flash.glow.alpha)
+        }
+        chosen.forEach { highlight(it.reference.target.range, selectionTint, .16f) }
     }
 }

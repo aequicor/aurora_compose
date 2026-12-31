@@ -69,9 +69,13 @@ fun ReportToolOutput(onAction: (ChatAction) -> Unit) {
 
 Выберите «Команда». Задайте команду и результат. В шапке появится команда, под ней — моноширинный вывод. Для завершённого примера передан код возврата 0, для ошибки — 1. Если `exitCode` отсутствует, в конце нет строки кода. При переданном `workingDirectory` путь выводится над командой. [ToolOutputFragment](../commonMain/ToolOutput.kt) не запускает процесс и не определяет статус по содержимому журнала.
 
+На компьютере наведите указатель на доступную кнопку копирования. [TranscriptAction](../../../tool_result/commonMain/ToolControls.kt) подсветит кнопку, сохранив заливку заголовка. Дождитесь подсказки и переведите на неё указатель через промежуток. Подсказка останется открытой. На Desktop [delayedHintFollowsThePointerAcrossTheGapAndBetweenCopyActions](../../../chat_code/desktopTest/TranscriptActionTest.kt) проверяет этот переход у кнопки вывода внутри результата и неизменность её границ.
+
 ## Размеры и обновления
 
 [ToolOutputBody](../commonMain/ToolOutput.kt) занимает ширину родителя. Отступы по умолчанию составляют 8 dp в начале и снизу, 4 dp сверху и в конце. Высоту определяют строки заголовка, текст и вложения. [TranscriptAction](../../../tool_result/commonMain/ToolControls.kt) отводит под копирование 24 dp на компьютере и 48 dp на сенсорном экране. В самостоятельной панели [smoothContentSize](../../../../../motion/motion/commonMain/resize/ContentResize.kt) сглаживает смену размера. Для обновлений одного результата сохраняйте `event.id`. Новый идентификатор создаёт новое состояние панели и диалогов вложений.
+
+В узкой панели заголовок «Проверить макет на 320 dp» остаётся в строке вызова. В результате «320 dp» число и единица помещаются на одной строке. [nestedCallAndOutputKeepTheNumberWithItsUnit](../../tool_call/desktopTest/ToolCallTest.kt) проверяет это на Desktop в обеих темах.
 
 ## API
 

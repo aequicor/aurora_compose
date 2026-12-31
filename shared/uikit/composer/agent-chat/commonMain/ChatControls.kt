@@ -45,7 +45,8 @@ import ru.aequicor.uikit.tokens.AuroraStrings as S
 internal fun ChatIcon(
     icon: ImageVector, label: String, modifier: Modifier = Modifier,
     enabled: Boolean = true, primary: Boolean = false, selected: Boolean = false,
-    iconSize: Dp = 17.dp, size: Dp = 32.dp, sendFace: Boolean = false, onClick: () -> Unit,
+    iconSize: Dp = 17.dp, size: Dp = 32.dp, sendFace: Boolean = false,
+    tint: Color = Color.Unspecified, onClick: () -> Unit,
 ) {
     val palette = Aurora.colors
     val attach = icon === TranscriptIcons.Attach
@@ -65,6 +66,7 @@ internal fun ChatIcon(
     }
     val ink = when {
         !enabled -> palette.textTertiary.copy(alpha = .62f)
+        tint != Color.Unspecified -> tint
         attach -> palette.chatAttachInk
         primary -> palette.onPrimary
         selected -> palette.onPrimaryContainer

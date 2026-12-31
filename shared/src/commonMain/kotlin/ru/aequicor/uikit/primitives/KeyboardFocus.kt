@@ -24,6 +24,15 @@ private val KeyEvent.isTabNavigation: Boolean
 internal class FocusNavigation {
     var keyboard by mutableStateOf<Boolean?>(null)
 
+    // A shell can bind the same command as a rich-text editor. Track the
+    // focused owner, including handoff between two editors in one frame.
+    private var formattingOwner: Any? = null
+    val editingRichText get() = formattingOwner != null
+    fun textEditorFocus(owner: Any, focused: Boolean) {
+        if (focused) formattingOwner = owner
+        else if (formattingOwner === owner) formattingOwner = null
+    }
+
     val observer = Modifier
         .pointerInput(this) {
             awaitPointerEventScope {

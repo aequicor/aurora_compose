@@ -51,6 +51,8 @@ class InlineQuoteEditingTest {
             assertSelection(state, TextRange(9))
             val before = onNodeWithTag("quote-caret", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val firstBounds = card.fetchSemanticsNode().boundsInRoot
+            assertEquals(field.fetchSemanticsNode().boundsInRoot.left, firstBounds.left)
+            assertEquals(firstBounds.left, before.left)
             assertTrue(before.height > 0 && before.right <= firstBounds.left + 1f, "$before / $firstBounds")
             assertTrue(before.center.y >= firstBounds.center.y, "$before / $firstBounds")
             field.performTextInput("before")
@@ -108,6 +110,37 @@ class InlineQuoteEditingTest {
             runOnIdle {
                 assertEquals("A\n$QuoteMarker\nB", state.draft.text)
                 assertEquals(listOf(reference), state.draft.quotes)
+            }
+        }
+
+    @Test fun copyAfterReversingAWordSelectionKeepsItsDirectionAndNoExtraSeparator() =
+        runDesktopComposeUiTest(640, 680) {
+            val text = "Проверка релиза\n$QuoteMarker\nОсталось проверить **Android**."
+            val marker = text.indexOf(QuoteMarker)
+            val last = text.substring(marker + 2)
+            val initial = TextRange(text.length, marker + 2)
+            val state = editorState(text, selection = initial)
+            val clipboard = TestClipboard()
+            showEditor(state, clipboard = clipboard)
+            val field = onNodeWithTag("chat-input").requestFocus()
+            for ((word, copy) in listOf(Key.AltLeft to Key.MetaLeft, Key.CtrlLeft to Key.CtrlLeft)) {
+                runOnIdle { state.editDraft(state.draft.copy(selection = initial)) }
+                field.press(Key.DirectionLeft, word, Key.ShiftLeft)
+                field.press(Key.DirectionRight, word, Key.ShiftLeft)
+                assertSelection(state, initial)
+                field.press(Key.C, copy)
+                waitForIdle()
+                assertEquals(last, clipboard.read(DataFlavor.stringFlavor))
+                assertSelection(state, initial)
+                field.press(Key.DirectionLeft, word, Key.ShiftLeft)
+                assertSelection(state, TextRange(text.length, marker))
+                field.press(Key.C, copy)
+                waitForIdle()
+                assertEquals("$quotedMarkdown\n$last", clipboard.read(DataFlavor.stringFlavor))
+                assertSelection(state, TextRange(text.length, marker))
+                field.press(Key.DirectionRight, word, Key.ShiftLeft)
+                assertSelection(state, initial)
+                assertEquals(text, runOnIdle { state.draft.text })
             }
         }
 
@@ -281,9 +314,13 @@ class InlineQuoteEditingTest {
             val card = onNodeWithTag("quote-card", useUnmergedTree = true)
             val bounds = card.fetchSemanticsNode().boundsInRoot
             val origin = field.fetchSemanticsNode().positionInRoot
-            val marginX = bounds.left.toInt() - 2
+            // Sample inside the leading hit area, just past the 2 dp accent.
+            val marginX = bounds.left.toInt() + 3
             val marginY = bounds.center.y.toInt()
-            val background = captureToImage().toPixelMap()[marginX, marginY]
+            // The glass tint varies horizontally. Compare each stop with its own idle pixel.
+            val idle = captureToImage().toPixelMap()
+            val background = idle[marginX, marginY]
+            val rightX = bounds.right.toInt() + 10
             val start = Offset(1f, 10f)
             val leftHalf = Offset(bounds.left + 28f, bounds.center.y) - origin
             val rightHalf = Offset(bounds.right - 90f, bounds.center.y) - origin
@@ -300,8 +337,12 @@ class InlineQuoteEditingTest {
                 field.assertIsFocused()
                 card.assertIsSelected()
                 assertTrue(actions.isEmpty(), "Dragging must not follow the reference")
-                assertEquals(background, captureToImage().toPixelMap()[marginX, marginY],
-                    "Selection must not paint a second rectangle outside the quote")
+                // The selected object and its left caret stop must share one fill.
+                val pixels = captureToImage().toPixelMap()
+                val selected = pixels[bounds.right.toInt() - 76, marginY]
+                assertNotEquals(background, selected)
+                assertEquals(selected, pixels[marginX, marginY], "A second highlight overlaps the selected quote")
+                assertEquals(idle[rightX, marginY], pixels[rightX, marginY], "Highlight beyond the right stop")
             }
 
             drag(leftHalf, lastLine)
@@ -355,6 +396,10 @@ class InlineQuoteEditingTest {
             checkFill(idle)
             assertEquals(initial, card.fetchSemanticsNode().boundsInRoot)
 
+            onNodeWithTag("quote-before", useUnmergedTree = true).performTouchInput { click() }
+            field.assertIsFocused()
+            assertSelection(state, TextRange(2))
+            assertTrue(actions.isEmpty())
             after.performTouchInput { click() }
             field.assertIsFocused()
             assertSelection(state, TextRange(3))

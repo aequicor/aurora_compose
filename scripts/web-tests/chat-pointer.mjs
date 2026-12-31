@@ -68,10 +68,16 @@ try {
   await shot('expanded');
   await clickCenter(page, history);
   await id('step-tests').waitFor({state:'detached'});
+  await settle();
   assert.equal(await id('chat-format').count(), 0);
-  await clickCenter(page, id('chat-input'));
+  await clickCenter(page, id('chat-editor-viewport'));
+  await page.locator('.compose-backing-field:focus').waitFor({state:'attached'});
   await page.keyboard.insertText('Selection');
+  await id('chat-input').filter({hasText:'Selection'}).waitFor();
+  await paint(page);
   await page.keyboard.press('Control+a');
+  await page.waitForFunction(() => String(getSelection()) === 'Selection');
+  await id('chat-format').waitFor();
   await clickCenter(page, id('chat-format'));
   await menu.waitFor();
   await settle();

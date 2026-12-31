@@ -52,6 +52,13 @@ internal val aiChatMessageActionsMotion = MotionProfile(
     usage = "AuroraMessageActions(actions)",
 )
 
+internal val aiChatReplyMotion = MotionProfile(
+    title = AuroraStrings.ExpandCollapse,
+    description = AuroraStrings.ChatReplyBehavior,
+    scenarios = listOf("hover", "cascade", ru.aequicor.uikit.motion.ReplyJumpScenario),
+    usage = "AuroraChatReply(source, onFollow = onOpen, onRemove = onDismiss)",
+)
+
 internal val aiChatPromptMotion = MotionProfile(
     title = AuroraStrings.ExpandCollapse,
     description = AuroraStrings.PromptComposerBehavior,

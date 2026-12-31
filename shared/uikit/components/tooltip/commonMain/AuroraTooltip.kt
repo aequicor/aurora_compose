@@ -43,13 +43,26 @@ fun AuroraTooltip(
     visible: Boolean? = null,
     leading: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
+) = TooltipAnchor(text, modifier, visible, leading, content = content)
+
+/** Delayed hints must observe the same hover region as the popup, including its gap. */
+@Composable
+internal fun TooltipAnchor(
+    text: String,
+    modifier: Modifier = Modifier,
+    visible: Boolean? = null,
+    leading: (@Composable () -> Unit)? = null,
+    retainOnPopupHover: Boolean = false,
+    ready: @Composable (Boolean) -> Boolean = { true },
+    content: @Composable () -> Unit,
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
     val active = hovered || (focused && LocalFocusNavigation.current?.keyboard != false)
     var dismissed by remember(active) { mutableStateOf(false) }
-    val show = visible ?: (active && !dismissed)
+    val available = ready(active)
+    val show = visible ?: (active && available && !dismissed)
     var inView by remember { mutableStateOf(true) }
     Box(modifier.onGloballyPositioned { inView = !it.boundsInWindow().isEmpty }
         .hoverable(hover)
@@ -70,17 +83,17 @@ fun AuroraTooltip(
                 popupPositionProvider = remember(group, inset) { TooltipPosition(group, inset) },
                 properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
             ) {
-                TooltipLabel(text, leading)
+                TooltipLabel(text, leading, if (retainOnPopupHover) Modifier.hoverable(hover) else Modifier)
             }
         }
     }
 }
 
 @Composable
-private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?) {
+private fun TooltipLabel(text: String, leading: (@Composable () -> Unit)?, modifier: Modifier) {
     val spacing = Aurora.spacing
     Row(
-        modifier = Modifier.widthIn(max = 280.dp).padding(vertical = spacing.extraSmall)
+        modifier = modifier.widthIn(max = 280.dp).padding(vertical = spacing.extraSmall)
             .background(Aurora.colors.textPrimary, Aurora.shapes.small)
             .padding(horizontal = spacing.medium, vertical = spacing.small)
             .smoothContentSize(),

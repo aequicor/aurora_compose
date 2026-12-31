@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -20,6 +21,7 @@ import ru.aequicor.getPlatform
 import ru.aequicor.uikit.chat.ChatSettings
 import ru.aequicor.uikit.motion.wizardLoading
 import ru.aequicor.uikit.components.ai_chat.items.AuroraModelOption
+import ru.aequicor.uikit.primitives.LocalFocusNavigation
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
@@ -108,15 +110,23 @@ internal fun WizardPopup(
         key(step, busy, actionReplaced) {
             WizardBackHandler(onBack)
             val focus = LocalFocusManager.current
+            val input = LocalInputModeManager.current
+            val navigation = LocalFocusNavigation.current
             val back = remember { FocusRequester() }
             LaunchedEffect(step) { back.requestFocus() }
             Column(Modifier.width(width).heightIn(max = maxHeight)
                 .wizardSurface(colors.menuSurface).testTag("model-picker")
+                // The popup has its own input root. Observe Tab and pointer presses here too.
+                .then(navigation?.observer ?: Modifier)
                 .onPreviewKeyEvent {
                     if (it.type != KeyEventType.KeyDown) false
                     else when (it.key) {
-                        Key.DirectionDown -> focus.moveFocus(FocusDirection.Next)
-                        Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous)
+                        Key.DirectionDown, Key.DirectionUp -> {
+                            // Like Tab, make options focusable on the first key after a tap.
+                            input.requestInputMode(InputMode.Keyboard)
+                            navigation?.keyboard = true
+                            focus.moveFocus(if (it.key == Key.DirectionDown) FocusDirection.Next else FocusDirection.Previous)
+                        }
                         Key.Escape -> { onDismiss(); true }
                         Key.Back -> { onBack(); true }
                         else -> false
@@ -124,7 +134,10 @@ internal fun WizardPopup(
                 }) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     WizardButton(S.ChatPrevious.text, onBack,
-                        Modifier.align(Alignment.CenterStart).focusRequester(back).testTag("picker-back"), height) {
+                        // A touchscreen launcher can leave the window in touch input mode.
+                        // Keep a focus target so the first external Escape also reaches the menu.
+                        Modifier.align(Alignment.CenterStart).focusRequester(back)
+                            .focusProperties { canFocus = true }.testTag("picker-back"), height) {
                         WizardText("←", Modifier.padding(horizontal = space.small))
                     }
                     // A long engine/model name must leave room for a selectable

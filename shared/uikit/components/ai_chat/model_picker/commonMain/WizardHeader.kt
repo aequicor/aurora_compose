@@ -133,13 +133,29 @@ internal fun WizardHeader(
             // Reduce the padding first, then let the row scroll. Shrinking each
             // label to an equal share truncated even short model names at 320 dp.
             val compact = maxWidth < 320.dp
-            val pad = if (compact) space / 2 else space
+            val narrow = maxWidth < 280.dp
+            val pad = when {
+                narrow -> space / 4
+                compact -> space / 2
+                else -> space
+            }
+            val gap = when {
+                narrow -> 1.dp
+                compact -> 3.dp
+                else -> 6.dp
+            }
+            val glyph = when {
+                narrow -> 10.dp
+                compact -> 12.dp
+                else -> 14.dp
+            }
+            val labelStyle = if (narrow) Aurora.typography.caption else Aurora.typography.label
             val condensed = solid && maxWidth < 440.dp && WizardStep.Model in values
             val target = if (touch) 48.dp else 32.dp
             val segment = (maxWidth - (target + if (touch) 0.dp else 1.dp) * (values.size - 1)
                 - if (touch) space * 2 else 0.dp).coerceAtLeast(target)
             ParameterLayout(surface.horizontalScroll(rememberScrollState())
-                .then(if (touch) Modifier.padding(horizontal = space) else Modifier)) {
+                .then(if (touch) Modifier.padding(horizontal = if (narrow) space / 2 else space) else Modifier)) {
                 values.entries.forEachIndexed { index, (step, value) ->
                     key(step) {
                         val label = value.ifBlank { step.label.text }
@@ -187,10 +203,10 @@ internal fun WizardHeader(
                                     Modifier.weight(1f, fill = false).widthIn(max = 220.dp)
                                         .onGloballyPositioned { textBounds = it.boundsInWindow(clipBounds = false).roundToIntRect() },
                                     color = if (selected) colors.chatQuoteReplyAccent else colors.chatInk,
-                                    maxLines = 1,
+                                    style = labelStyle, maxLines = 1,
                                     onLayout = { clipped = it.hasVisualOverflow || it.lineCount > 0 && it.isLineEllipsized(0) })
-                                Spacer(Modifier.width(if (compact) 3.dp else 6.dp))
-                                Box(Modifier.size(if (compact) 12.dp else 14.dp)) {
+                                Spacer(Modifier.width(gap))
+                                Box(Modifier.size(glyph)) {
                                     if (enabled || current != null) Icon(TranscriptIcons.Expand, null,
                                         Modifier.fillMaxSize(), tint = colors.chatTool)
                                 }

@@ -10,7 +10,7 @@ import org.intellij.markdown.MarkdownTokenTypes as T
 import org.intellij.markdown.flavours.gfm.GFMElementTypes as G
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes as GT
 
-internal enum class Format { Strong, Italic, Strike, Code, Link, Heading, Bullet, Task, Quote }
+internal enum class Format { Strong, Italic, Strike, Underline, Code, Link, Heading, Bullet, Task, Quote }
 internal data class Decoration(
     val format: Format,
     val range: TextRange,
@@ -43,6 +43,10 @@ private val headingTypes = setOf(E.ATX_1, E.ATX_2, E.ATX_3, E.ATX_4, E.ATX_5, E.
 private val headingStart = Regex("^#{1,6}[ \\t]+")
 private val fenceStart = Regex("^\\s*(`{3,}|~{3,})\\s*([^\\s]*)")
 private val delimiter = Regex("^\\s*:?-{2,}:?\\s*$")
+
+// A literal, attribute-free underline is the only inline HTML extension.
+// It is a text decoration. No HTML parser or external resource is involved.
+private val underline = Regex("""<u>([^\r\n]+?)</u>""")
 
 internal fun parseMarkdown(source: String, quotes: List<String> = emptyList()): MarkdownDocument {
     val styles = mutableListOf<Decoration>()
@@ -122,6 +126,13 @@ internal fun parseMarkdown(source: String, quotes: List<String> = emptyList()): 
             return // A partially typed document is still editable as plain text.
         }
         visit(root, 0)
+        if ("<u>" in text) for (match in underline.findAll(text)) {
+            val from = segment + match.range.first
+            val until = segment + match.range.last + 1
+            if (blocks.any { it.range.min < until && it.range.max > from } ||
+                styles.any { it.format == Format.Code && it.range.min < until && it.range.max > from }) continue
+            styles += Decoration(Format.Underline, TextRange(from, until), TextRange(from + 3, until - 4))
+        }
     }
 
     var index = 0

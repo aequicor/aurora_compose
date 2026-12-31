@@ -2,6 +2,7 @@ package ru.aequicor.uikit.tokens
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 
 @Immutable
@@ -76,8 +77,33 @@ data class AuroraColors(
     val chatPickerTrack: Color = borderStrong,
     val chatHeaderShadow: Color = chatInk.copy(alpha = .08f),
     val chatHeaderContact: Color = chatHeaderShadow.copy(alpha = .04f),
+    val chatReplyAccent: Color = info,
+    val chatReplyText: Color = textPrimary,
+    val chatSourceHighlight: Color = chatQuoteReplyFocus,
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
+}
+
+/** Keep the palette's error ink wherever it is readable. Tinted menu surfaces
+ * can require a darker red in light mode or a lighter one in dark mode. */
+internal fun AuroraColors.dangerOn(surface: Color): Color {
+    val backdrop = surface.compositeOver(background).luminance() + .05f
+    fun contrast(color: Color): Float {
+        val ink = color.luminance() + .05f
+        return maxOf(ink, backdrop) / minOf(ink, backdrop)
+    }
+    if (contrast(danger) >= 4.5f) return danger
+    val target = if (contrast(Color.White) > contrast(Color.Black)) Color.White else Color.Black
+    // Skia can round the translucent hover fill one channel step differently
+    // from compositeOver. Allow for that rounding only when correcting the ink.
+    var low = 0
+    var high = 255
+    fun blend(amount: Int) = target.copy(alpha = amount / 255f).compositeOver(danger)
+    while (low + 1 < high) {
+        val mid = (low + high) / 2
+        if (contrast(blend(mid)) >= 4.6f) high = mid else low = mid
+    }
+    return blend(high)
 }
 
 
@@ -153,4 +179,7 @@ internal fun AuroraColors.roles() = linkedMapOf(
     "chatPickerTrack" to chatPickerTrack,
     "chatHeaderShadow" to chatHeaderShadow,
     "chatHeaderContact" to chatHeaderContact,
+    "chatReplyAccent" to chatReplyAccent,
+    "chatReplyText" to chatReplyText,
+    "chatSourceHighlight" to chatSourceHighlight,
 )

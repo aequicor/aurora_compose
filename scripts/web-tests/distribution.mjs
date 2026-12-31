@@ -64,7 +64,9 @@ export async function openCatalogChat(page) {
   await page.waitForTimeout(400);
   await paint(page);
   await clickCenter(page, row);
-  await page.locator('#chat-input').waitFor();
+  // The reply and quote documentation also mount real input fields.
+  // Wait for the editor in the conversation, not a departing example.
+  await page.locator('#agent-chat #chat-input').waitFor();
   await page.waitForTimeout(450);
   await paint(page);
 }

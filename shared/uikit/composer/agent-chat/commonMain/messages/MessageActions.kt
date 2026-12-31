@@ -28,17 +28,24 @@ internal fun messageOptions(
     val caps = state.snapshot.capabilities
     val canReply = caps.reply && ui.child == null && (message !is UserMessage || message.delivery == Delivery.Delivered)
     val primary = context?.source ?: source
-    val reply = if (canReply && primary.text.isNotBlank()) ChatOption(S.ChatReply.text, ChatIcons.Reply) {
-        val hit = primary.target
-        val event = (message as? AgentMessage)?.steps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
-        val command = (event?.content?.firstOrNull() as? ToolContent.Console)?.command
-        val reference = if (event == null) source.takeIf { it.text.isNotBlank() } ?: primary
-        else primary.copy(text = command ?: event.title,
-            target = MessageTarget(MessagePart.Tool, hit.stepId, event.id),
-            format = if (command == null) OutputKind.Text else OutputKind.Code)
-        state.editDraft(state.draft.copy(replyTo = reference))
-        ui.selection.clear()
-        ui.focusInput()
+    val reply = if (canReply && (primary.text.isNotBlank() || message.files.isNotEmpty())) {
+        ChatOption(S.ChatReply.text, ChatIcons.Reply) {
+            val hit = primary.target
+            val event = (message as? AgentMessage)?.steps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
+            val command = (event?.content?.firstOrNull() as? ToolContent.Console)?.command
+            val reference = when {
+                event != null -> primary.copy(text = command ?: event.title,
+                    target = MessageTarget(MessagePart.Tool, hit.stepId, event.id),
+                    format = if (command == null) OutputKind.Text else OutputKind.Code)
+                source.text.isNotBlank() -> source
+                message.files.isNotEmpty() -> source.copy(
+                    text = message.files.joinToString { it.name }, format = OutputKind.Text)
+                else -> primary
+            }
+            state.editDraft(state.draft.copy(replyTo = reference))
+            ui.selection.clear()
+            ui.focusAfterMenu()
+        }
     } else null
 
     if (context != null) {
@@ -48,7 +55,7 @@ internal fun messageOptions(
             if (caps.quotes && ui.child == null) options += ChatOption(S.ChatQuote.text, ChatIcons.ReferenceQuote) {
                 state.editDraft(state.draft.quoteAll(context.selected.map { it.reference }))
                 ui.selection.clear()
-                ui.focusInput()
+                ui.focusAfterMenu()
             }
             options += ChatOption(S.ChatCopySelection.text, ChatIcons.ReferenceCopy) { copySelection(context.selected, copy) }
         } else if (primary.text.isNotEmpty()) {
@@ -67,7 +74,7 @@ internal fun messageOptions(
         options += ChatOption(S.Copy.text, TranscriptIcons.Copy) { copy(source.text, source.text) }
     }
     if (message is UserMessage && message.delivery != Delivery.Sending && caps.edit && ui.child == null) {
-        options += ChatOption(S.ChatEdit.text, TranscriptIcons.Edit) { state.editMessage(message.id); ui.focusInput() }
+        options += ChatOption(S.ChatEdit.text, TranscriptIcons.Edit) { state.editMessage(message.id); ui.focusAfterMenu() }
     }
     if (state.snapshot.idle && ui.child == null) {
         if (message is UserMessage && message.delivery == Delivery.Failed && message.retryAllowed) {

@@ -26,3 +26,18 @@ fun MessageReportExample() {
         BasicText("Отчёт · " + it.text)
     }
 }
+
+@Composable
+fun MessageSourceExample() {
+    val source = MessageReference("status", "Тесты прошли.", "Агент")
+    val answer = UserMessage("sent", ChatDraft("Добавь в отчёт", replyTo = source), "10:31")
+    var showing by remember { mutableStateOf(false) }
+    if (showing) {
+        androidx.compose.foundation.layout.Column {
+            AuroraChatMessage(AgentMessage("status", source.text, "10:30"))
+            ru.aequicor.uikit.components.AuroraButton("К ответу", { showing = false })
+        }
+    } else {
+        AuroraChatMessage(answer, onOpenReply = { showing = it.sourceId == source.sourceId })
+    }
+}

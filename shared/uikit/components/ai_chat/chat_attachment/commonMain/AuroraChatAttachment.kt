@@ -84,15 +84,15 @@ fun AuroraChatAttachment(
     val surface = promptTint(if (draft) tint else tint.copy(alpha = 0f))
     Column(modifier.fillMaxWidth().messageRegion(area, file.name, files = options, format = OutputKind.Text)
         .background(surface, shape).promptResize().testTag("file-${file.id}")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = space.extraSmall),
+        Row(Modifier.fillMaxWidth().padding(end = space.extraSmall),
             verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).testTag("open-file-${file.id}").semantics {
                     if (file.progress != null) progressBarRangeInfo = if (fraction == null) ProgressBarRangeInfo.Indeterminate
                         else ProgressBarRangeInfo(fraction, 0f..1f)
-                }.then(if (draft) Modifier.hoverAction(shape, onClick = open)
+                }.then(if (draft) Modifier.hoverAction(shape, hoverColor = colors.navigationSelectedHover, onClick = open)
                     else Modifier.pointerHoverIcon(PointerIcon.Hand).auroraClickable(shape, onClick = open))
-                    .padding(vertical = 6.dp, horizontal = space.extraSmall),
+                    .padding(start = space.extraSmall * 2, end = space.extraSmall, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.small),
             ) {
                 if (preview != null) Image(preview, null, Modifier.size(40.dp).clip(shape), contentScale = ContentScale.Crop)

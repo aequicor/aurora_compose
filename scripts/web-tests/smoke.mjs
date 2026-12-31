@@ -231,7 +231,10 @@ async function snapshot(page, name) {
   await page.locator('#preview-state').first().waitFor({state: 'attached'});
   // The streaming demonstration emits new data for longer than the transition timeout.
   // Verify its final, stable state here. streaming-text.mjs measures the active frames.
-  await page.locator('#stream-status').first().waitFor({state: 'detached', timeout: 15000});
+  // A static live-region example in the article can remain mounted indefinitely.
+  // Only the active replay in the playground completes on its own.
+  const stream = page.locator('#live-preview').filter({has: page.locator('#stream-replay')});
+  await stream.locator('#stream-status').first().waitFor({state: 'detached', timeout: 15000});
   // Compose animations run in Wasm rather than CSS. Wait for the rendered pixels to settle.
   let png;
   let stableFrames = 0;

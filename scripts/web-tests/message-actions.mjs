@@ -81,7 +81,11 @@ async function check(target) {
     await id('tool-output-inspect').waitFor();
     await wait();
     await shot('all');
-    await context(id('tool-output-test'), 62, 38);
+    // The first output can be shorter than a full line of log text. A
+    // fixed y below its bottom would open the step menu between blocks.
+    const output = id('tool-output-test');
+    const outputBounds = await box(output);
+    await context(output, outputBounds.width / 2, outputBounds.height / 2);
     await option('Свернуть инструмент').waitFor();
     assert.equal(await option('Свернуть этап').count(), 0);
     await shot('output');

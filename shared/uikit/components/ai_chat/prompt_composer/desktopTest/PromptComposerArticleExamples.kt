@@ -75,3 +75,20 @@ fun QuotedPromptExample() {
         }
     })
 }
+
+@Composable
+fun TwoSourcesInDraft() {
+    val state = remember {
+        val sources = listOf(
+            MessageReference("a", "Тесты", format = OutputKind.Text),
+            MessageReference("b", "Сборка", format = OutputKind.Text),
+        )
+        val draft = ChatDraft(
+            "Проверка релиза\r\n$QuoteMarker\r\n$QuoteMarker\r\nОсталось проверить",
+            quotes = sources,
+        )
+        AgentChatState(ChatSnapshot("pair", draft = draft,
+            capabilities = ChatCapabilities(attachments = false)))
+    }
+    AuroraPromptComposer(state, {})
+}

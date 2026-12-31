@@ -19,7 +19,8 @@ fun LatestReply() {
 ## Состав
 
 - [Меню действий](../../message_actions/docs/Specification.md) доступно у реплики, если в `actions` есть хотя бы одна команда.
-- [Цитата](../../chat_reference/docs/Specification.md) показывает над текстом вопроса фрагмент сообщения, на которое отвечает пользователь.
+- [Ответ на сообщение](../../chat_reply/docs/Specification.md) показывает под вложениями компактную строку с источником.
+- [Цитата](../../chat_reference/docs/Specification.md) располагается среди абзацев сообщения внутри виджета. У неё собственное выделение и раскрытие.
 
 ## Вопрос, ответ и доставка
 
@@ -68,6 +69,29 @@ Tab и Shift+Tab перемещают фокус между доступными
 
 На узком сенсорном экране, по умолчанию уже 784 dp, удерживайте сообщение и отпустите палец или перо. [messageHold](../../../../composer/agent-chat/commonMain/MessageBubble.kt) проверяет системный порог долгого нажатия, отменяет жест при прокрутке, выходе за границы или втором касании. На широком экране доступна отдельная кнопка. Правый клик по фрагменту и выделение сразу нескольких реплик обрабатывает только [MessageFrame виджета](../../../../composer/agent-chat/commonMain/MessageBubble.kt).
 
+## MSG-03. Перейти к источнику ответа
+
+Откройте [состояние «Ответ в ленте»](../../chat_reply/docs/Specification.md) и нажмите значок либо текст. Отдельная реплика вызывает обработчик. В этом примере приложение показывает источник до возврата кнопкой. В [агентском чате](../../../../composer/agent-chat/docs/Specification.md) списком и подсветкой управляет виджет.
+
+```kotlin
+@Composable
+fun MessageSourceExample() {
+    val source = MessageReference("status", "Тесты прошли.", "Агент")
+    val answer = UserMessage("sent", ChatDraft("Добавь в отчёт", replyTo = source), "10:31")
+    var showing by remember { mutableStateOf(false) }
+    if (showing) {
+        androidx.compose.foundation.layout.Column {
+            AuroraChatMessage(AgentMessage("status", source.text, "10:30"))
+            ru.aequicor.uikit.components.AuroraButton("К ответу", { showing = false })
+        }
+    } else {
+        AuroraChatMessage(answer, onOpenReply = { showing = it.sourceId == source.sourceId })
+    }
+}
+```
+
+Замените последний вызов на `AuroraChatMessage(answer)`. Строка остаётся в сообщении, но без обработчика нажатие ничего не открывает. Переданный слот `content` заменяет всё стандартное тело, включая эту строку. [`PlainMessage`](../commonMain/AuroraChatMessage.kt) использует ту же [`AuroraMessageReply`](../../chat_reply/commonMain/AuroraMessageReply.kt), что и [`MessageContent`](../../../../composer/agent-chat/commonMain/MessageBubble.kt). В самом чате текст вопроса, его вложения и встроенные цитаты остаются самостоятельными целями. У Reply есть только одно действие перехода.
+
 ## Motion
 
 [messageBadge](../../../../motion/motion/commonMain/chat/ChatMotion.kt) ждёт 500 мс и проявляет кнопку за 220 мс при стандартной теме. Возврат во время затухания продолжает переход с текущей прозрачности. При `AuroraMotion(normal = Duration.ZERO)` задержка наведения сохраняется, проявление происходит сразу. [smoothContentSize](../../../../motion/motion/commonMain/resize/ContentResize.kt) использует пружину темы для изменения размера самостоятельного сообщения. В виджете [timestampMotion](../../../../motion/motion/commonMain/chat/TimestampMotion.kt) связывает перенос времени с раскрытием истории.
@@ -79,7 +103,11 @@ Tab и Shift+Tab перемещают фокус между доступными
 - [bodySlotKeepsTimeAndTheBadgeDispatchesItsAction](../desktopTest/ChatMessageComponentTest.kt) проверяет тёмную тему, сохранение времени в слоте, неподвижность сообщения при наведении и выполнение команды.
 - Для интеграции с виджетом [MessageHoverTest.aShortBubbleDoesNotChaseThePointerAndItsTimeStaysInline](../../../../composer/agent-chat/desktopTest/MessageHoverTest.kt) проверяет время внутри последней строки на нескольких плотностях. [AutomaticMotionTest.reversingTheBadgeDoesNotReplayItsDelayOrFlash](../../../../composer/agent-chat/desktopTest/AutomaticMotionTest.kt) проверяет прерывание проявления. Сенсорный сценарий самостоятельного компонента здесь описан по обработчику, без утверждения о прогоне на устройстве.
 
+- [`SentReplyJumpTest.standaloneReplyUsesOneActionAcrossThumbnailTextAndIcon`](../../chat_reply/desktopTest/SentReplyJumpTest.kt) на Desktop проверяет передачу ссылки через `onOpenReply`, одиночный вызов и вариант без обработчика.
+
 ## Параметры
+
+### [`AuroraChatMessage(message, modifier, actions, content)`](../commonMain/AuroraChatMessage.kt)
 
 [Объявление AuroraChatMessage](../commonMain/AuroraChatMessage.kt) принимает модель и список команд от приложения. При смене `message.id` состояние меню создаётся заново.
 
@@ -89,3 +117,12 @@ Tab и Shift+Tab перемещают фокус между доступными
 | `modifier` | `Modifier` | Нет | `Modifier` | Внешняя строка сообщения |
 | `actions` | `List<MessageAction>` | Нет | `emptyList()` | Доступные [команды](../../message_actions/docs/Specification.md) |
 | `content` | `(@Composable (ChatMessage) -> Unit)?` | Нет | `null` | Собственное тело вместо стандартного |
+
+### [`AuroraChatMessage(message, onOpenReply, modifier, actions)`](../commonMain/AuroraChatMessage.kt)
+
+| Параметр | Kotlin | Обязателен | По умолчанию | Назначение |
+| --- | --- | --- | --- | --- |
+| `message` | `ChatMessage` | Да | — | Ссылка хранится в `UserMessage.content.replyTo`. Если она отсутствует, строка не рисуется. |
+| `onOpenReply` | `(MessageReference) -> Unit` | Да | — | После активации получает исходную ссылку. За показ источника отвечает приложение. |
+| `modifier` | `Modifier` | Нет | `Modifier` | Внешняя строка сообщения. |
+| `actions` | `List<MessageAction>` | Нет | `emptyList()` | Меню реплики. Набор команд не влияет на доступность перехода. |

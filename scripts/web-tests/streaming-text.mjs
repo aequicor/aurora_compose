@@ -87,11 +87,15 @@ async function verify(target) {
       const row=page.getByText('Потоковый текст',{exact:true}).first();
       await row.waitFor();await wait();await click(row);
     }
+    await id('stream-replay').waitFor();
     // Compose merges the running label into the clickable heading on web.
     const state = label => id('preview-state').filter({hasText:label});
     await state('Свёрнуто').waitFor({timeout:15000});
+    await page.locator('#tool-output-thinking').nth(1).waitFor({state:'detached'});
+    await choose(1);
+    await state('Развёрнуто').waitFor();
+    await page.locator('#tool-output-thinking').nth(1).waitFor();
     await wait();
-    if (await page.locator('#tool-output-thinking').count()<2) await choose(1);
     await capture('component');
     const selector=await id('preview-state').boundingBox();
     await track('stream-toggle','closed');

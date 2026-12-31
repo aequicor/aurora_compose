@@ -173,7 +173,8 @@ class DisclosureAnchorTest {
 
     @Test fun aSingleKeyboardReleaseAndAQuoteStayStillWithoutAnimation() = runDesktopComposeUiTest(320, 690) {
         val history = List(20) { AgentMessage("old-$it","Ответ $it") }
-        val body = ChatDraft("По этому поводу", replyTo = MessageReference("old-3", "Длинная цитата. ".repeat(27)))
+        val body = ChatDraft("$QuoteMarker\nПо этому поводу",
+            quotes = listOf(MessageReference("old-3", "Длинная цитата. ".repeat(27))))
         val messages = history + UserMessage("quote", body, "12:00") + AgentMessage(
             "a", "Результат", "12:01", steps = listOf(WorkStep("s","Сборка", WorkStatus.Completed)),
         )

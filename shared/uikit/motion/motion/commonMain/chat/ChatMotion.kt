@@ -294,17 +294,3 @@ internal fun ChatTailVisibility(visible: Boolean, modifier: Modifier, content: @
         content()
     }
 }
-
-/** A source stays distinguishable long enough to locate it after a quote jump. */
-@Composable
-internal fun referenceHighlight(request: Any, onFinish: () -> Unit): State<Float> {
-    val finish by rememberUpdatedState(onFinish)
-    val strength = remember(request) { Animatable(1f) }
-    val motion = Aurora.motion
-    LaunchedEffect(request, motion.normal) {
-        delay(1200L)
-        strength.animateTo(0f, tween(motion.normal.toMillisInt() * 5 / 4, easing = motion.standardEasing))
-        finish()
-    }
-    return strength.asState()
-}

@@ -30,6 +30,7 @@ import kotlin.time.Duration
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.AuroraWorkHistory
 import ru.aequicor.uikit.components.ai_chat.items.AuroraToolCall
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraMotion
@@ -165,6 +166,32 @@ class ToolCallTest {
             val capture = Image.makeFromBitmap(captureToImage().asSkiaBitmap())
             File("build/visual-check").apply { mkdirs() }.resolve("tool-call-kinds-$theme.png")
                 .writeBytes(capture.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+    }
+
+    @Test fun nestedCallAndOutputKeepTheNumberWithItsUnit() {
+        val event = ToolEvent("measure", "Проверить макет на 320 dp", WorkStatus.Completed,
+            content = listOf(ToolContent.Text("320 dp")))
+        val other = ToolEvent("report", "Отчёт", WorkStatus.Completed)
+        val step = WorkStep("tests", "Запуск тестов", WorkStatus.Completed, listOf(event, other), "Done")
+        for (theme in ThemeMode.entries) runDesktopComposeUiTest(320, 600) {
+            setContent {
+                AuroraTheme(theme) {
+                    // A 320 dp gallery page has a 256 dp preview inside its gutters.
+                    AuroraWorkHistory(listOf(step), Modifier.width(256.dp), expanded = true)
+                }
+            }
+            onNodeWithTag("step-tests").performClick()
+            val title = onNodeWithText(event.title, useUnmergedTree = true)
+            val call = onNodeWithTag("tool-measure")
+            val idle = call.fetchSemanticsNode().boundsInRoot
+            title.assertSingleLine(event.title)
+            call.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(480)
+            assertEquals(idle, call.fetchSemanticsNode().boundsInRoot)
+            title.assertSingleLine(event.title)
+            call.performClick()
+            onNodeWithText("320 dp", useUnmergedTree = true).assertIsDisplayed().assertSingleLine("320 dp")
         }
     }
 

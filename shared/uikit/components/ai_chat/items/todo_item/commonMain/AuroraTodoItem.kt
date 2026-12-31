@@ -76,7 +76,7 @@ fun AuroraTodoItem(
                 // Keep the trailing note from taking the title's share of the row.
                 Text(
                     text = detail,
-                    modifier = Modifier.alignByBaseline().limitDetailWidth().padding(start = Aurora.spacing.small),
+                    modifier = Modifier.alignByBaseline().padding(start = Aurora.spacing.small).limitDetailWidth(),
                     style = Aurora.typography.bodySmall,
                     color = colors.textSecondary,
                 )

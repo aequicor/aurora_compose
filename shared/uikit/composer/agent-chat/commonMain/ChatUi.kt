@@ -36,6 +36,8 @@ internal class ChatUi(
     var visibleBounds by mutableStateOf(IntRect.Zero)
     var barBounds by mutableStateOf(IntRect.Zero)
     val input = FocusRequester()
+    var menuFocusRequest by mutableIntStateOf(0)
+        private set
     val reading = ReadingPosition()
     val feed get() = reading.list
     private var childId by mutableStateOf<String?>(null)
@@ -52,6 +54,8 @@ internal class ChatUi(
     var preview by mutableStateOf<ChatFile?>(null)
     var editFile by mutableStateOf<ChatFile?>(null)
     private val disclosures = mutableMapOf<Pair<String?, String>, WorkDisclosure>()
+    val typing = DraftTyping()
+    var protectingDraftSelection = false
     val selection = TranscriptSelection()
     val navigation = ReferenceNavigation()
 
@@ -63,9 +67,27 @@ internal class ChatUi(
     fun emit(effect: ChatAction?) { if (effect != null) host.value(effect) }
     fun focusInput() { if (child == null) input.requestFocus() }
 
+    fun focusAfterMenu() {
+        if (child != null) return
+        input.requestFocus()
+        menuFocusRequest++
+    }
+
+    /** Dismiss just the uppermost source. Preserve typed text, selection, and attachments. */
+    fun dismissDraftContext() {
+        val draft = state.draft
+        when {
+            draft.replyTo != null -> state.editDraft(draft.copy(replyTo = null))
+            draft.editingId != null -> state.editDraft(draft.copy(editingId = null))
+            else -> return
+        }
+        focusInput()
+    }
+
     fun send() {
         if (applyingMode || importing || review.isNotEmpty()) return
         val effect = state.send(services.clock()) ?: return
+        typing.cancel()
         navigation.cancel()
         selection.clear()
         emit(effect)
@@ -77,20 +99,21 @@ internal class ChatUi(
     fun jump(reference: MessageReference) {
         navigation.cancel()
         val id = reference.sourceId
-        val messages = state.snapshot.messages
-        val at = messages.indexOfFirst { it.id == id }
+        // Message ids are local to a transcript. A child can contain the
+        // same key as its parent and must not navigate the parent by mistake.
+        val messages = if (child == null) state.snapshot.messages
+            else state.snapshot.subagents.firstOrNull { it.id == child }?.history.orEmpty()
+        val destination = messages.firstOrNull { it.id == id }
         when {
             id == null -> notice = S.ChatUnavailable
             !hasFeed -> emit(ChatAction.OpenSource(state.chatId, id))
-            at < 0 -> {
+            destination == null -> {
                 notice = S.ChatUnavailable
                 emit(ChatAction.OpenSource(state.chatId, id))
             }
             else -> {
-                child = null
                 selection.clear()
-                reading.following = at == messages.lastIndex
-                val agent = messages[at] as? AgentMessage
+                val agent = destination as? AgentMessage
                 if (agent != null) {
                     val work = disclosure(id, agent.status == ReplyStatus.Running)
                     // The reply may have finished while its row was offscreen.

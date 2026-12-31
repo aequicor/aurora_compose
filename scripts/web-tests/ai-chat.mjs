@@ -333,6 +333,13 @@ async function exercise(browser, target, width, url) {
       const bar = await box(header);
       assert.ok(panel.x >= -1 && panel.y >= -1 && panel.x+panel.width <= width+1 &&
         panel.y+panel.height <= height+1, 'Clipped popup ' + JSON.stringify(panel));
+      if (embedded && name === 'engine') {
+        for (const key of ['engine','model','reasoning']) {
+          const r = await box(value(key));
+          assert.ok(r.x >= bar.x-1 && r.x+r.width <= bar.x+bar.width+1,
+            'The default segment is clipped: '+JSON.stringify({key,r,bar}));
+        }
+      }
       const gap = Math.max(panel.y-(bar.y+bar.height), bar.y-(panel.y+panel.height));
       assert.ok(Math.abs(gap-4) <= 1, 'Unexpected anchor gap: ' + JSON.stringify({panel,bar,gap}));
       assert.ok((await modal.textContent()).includes(number + ' из 3'), await modal.ariaSnapshot());

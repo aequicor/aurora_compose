@@ -89,9 +89,10 @@ data class ChatDraft(
         inserted: List<MessageReference> = emptyList(),
         input: TextFieldValue? = null,
     ): DraftEdit {
-        var from = range.min
-        var to = range.max
-        require(from >= 0 && to <= text.length)
+        require(range.min >= 0 && range.max <= text.length)
+        val slice = quoteSlice(range)
+        var from = slice?.editRange?.min ?: range.min
+        var to = slice?.editRange?.max ?: range.max
         val beforeCount = text.take(from).count { it == QuoteMarker }
         val afterCount = text.substring(to).count { it == QuoteMarker }
         val remaining = quotes.take(beforeCount) + inserted + quotes.takeLast(afterCount)
@@ -116,8 +117,10 @@ data class ChatDraft(
         val following = text.getOrNull(to)
         fun needsBreak(a: Char?, b: Char?) = a != null && b != null && !a.isBreak() && !b.isBreak() &&
             (a == QuoteMarker || b == QuoteMarker)
-        val leading = if (needsBreak(previous, value.firstOrNull() ?: following)) "\n" else ""
-        val trailing = if (needsBreak(value.lastOrNull(), following)) "\n" else ""
+        val leading = slice?.beforeEdit.orEmpty() +
+            if (needsBreak(previous, value.firstOrNull() ?: following)) "\n" else ""
+        val trailing = (if (needsBreak(value.lastOrNull(), following)) "\n" else "") +
+            slice?.afterEdit.orEmpty()
         val result = text.replaceRange(from, to, leading + value + trailing)
         // A break typed before a card creates a text row *above* it. On the other edge
         // that same break creates a text row below. Neither needs a second empty row.
@@ -160,9 +163,12 @@ data class ChatDraft(
     }
 
     internal fun selectedMarkdown(range: TextRange): String {
-        val count = text.take(range.min).count { it == QuoteMarker }
-        val selected = text.substring(range.min, range.max)
-        return ChatDraft(selected, quotes.drop(count).take(selected.count { it == QuoteMarker })).markdown
+        val slice = quoteSlice(range)
+        val bounds = slice?.range ?: range
+        val count = text.take(bounds.min).count { it == QuoteMarker }
+        val selected = text.substring(bounds.min, bounds.max)
+        val markdown = ChatDraft(selected, quotes.drop(count).take(selected.count { it == QuoteMarker })).markdown
+        return slice?.copyOf(markdown) ?: markdown
     }
 }
 

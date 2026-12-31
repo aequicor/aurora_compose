@@ -128,10 +128,8 @@ internal fun AuroraTextInput(
 ) {
     val colors = Aurora.colors
     val focus = rememberFocusVisibility()
-    if (!singleLine && focus.focused && value.selection.collapsed &&
-        value.selection.end == value.text.length && value.text.endsWith('\n')
-    ) {
-        PreserveTrailingBreak()
+    if (!singleLine && focus.focused && value.selection.max == value.text.length && value.text.endsWith('\n')) {
+        PreserveTrailingBreak(value.selection.min)
     }
     BasicTextField(
         value = value,
@@ -162,4 +160,4 @@ internal fun AuroraTextInput(
 }
 
 @Composable
-internal expect fun PreserveTrailingBreak()
+internal expect fun PreserveTrailingBreak(selectionStart: Int)
