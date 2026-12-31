@@ -1,0 +1,130 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+package io.github.aequicor.heartbeat.features.aistudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.*
+import io.github.aequicor.heartbeat.designsystem.components.HbAuroraFont
+import io.github.aequicor.heartbeat.designsystem.components.HbDesktopFocusIndication
+import io.github.aequicor.heartbeat.designsystem.foundation.HbAppearance
+import io.github.aequicor.heartbeat.designsystem.theme.HbTheme
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioAction.EnginePicker
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState.ChatEnginePickerState
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState.ChatEnginePickerState.*
+import org.jetbrains.skia.Image
+import java.io.File
+import kotlin.test.Test
+
+class WizardReferenceTest {
+    @Test fun wizard() = runDesktopComposeUiTest(720, 620) {
+        val dir = File("build/wizard").apply { mkdirs() }
+        val engines = listOf(Choice("local", "Локальный"), Choice("remote", "Удалённый"))
+        val models = listOf(Choice("fast", "Быстрая"), Choice("detail", "Подробная"))
+        val levels = listOf(Choice("std", "Стандартное"), Choice("extra", "Расширенное"))
+        var picker by mutableStateOf(ChatEnginePickerState(
+            engines = engines, models = models, levels = levels,
+            confirmed = Selection(engines.first(), models.first(), levels.first()),
+            engine = engines.first(), model = models.first(), level = levels.first(),
+        ))
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                HbTheme(appearance = HbAppearance.Light, fontFamily = HbAuroraFont()) {
+                    HbDesktopFocusIndication(Modifier.fillMaxSize().background(Color(0xffe6f3d9)).testTag("scene")) {
+                        Box(Modifier.fillMaxSize().padding(24.dp)) {
+                            AuroraChatEngineParameters(picker, picker.confirmed, false, { action ->
+                                picker = when (action) {
+                                    is EnginePicker.Open -> picker.copy(step = action.step)
+                                    is EnginePicker.Engine -> picker.copy(step = Step.Model, engine = engines.first { it.id == action.id })
+                                    is EnginePicker.Model -> picker.copy(step = Step.Reasoning, model = models.first { it.id == action.id })
+                                    is EnginePicker.Reasoning -> {
+                                        val level = levels.first { it.id == action.id }
+                                        picker.copy(level = level, step = null,
+                                            confirmed = Selection(checkNotNull(picker.engine), picker.model, level))
+                                    }
+                                    EnginePicker.Back -> picker.copy(step = when (picker.step) {
+                                        Step.Reasoning -> Step.Model
+                                        Step.Model -> Step.Engine
+                                        else -> null
+                                    })
+                                    EnginePicker.Dismiss -> picker.copy(step = null)
+                                    else -> picker
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        }
+        val trace = StringBuilder()
+        fun frame(count: Int) {
+            repeat(count) { mainClock.advanceTimeByFrame() }
+            waitForIdle()
+        }
+        fun sample(tag: String) {
+            waitForIdle()
+            val nodes = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true).fetchSemanticsNodes()
+            runOnUiThread {
+                for (node in nodes) {
+                    val bounds = node.boundsInWindow
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                    for (layout in layouts) {
+                        val style = layout.layoutInput.style
+                        trace.appendLine(listOf(tag, layout.layoutInput.text.text, bounds.left, bounds.top,
+                            bounds.width, bounds.height, layout.firstBaseline, style.fontSize.value,
+                            style.fontWeight?.weight ?: 400, style.lineHeight.value, style.letterSpacing.value)
+                            .joinToString("\t"))
+                    }
+                }
+            }
+            Image.makeFromBitmap(captureToImage().asSkiaBitmap()).use { pic ->
+                checkNotNull(pic.encodeToData()).use { data -> dir.resolve("$tag.png").writeBytes(data.bytes) }
+            }
+        }
+        fun neutral() = onNodeWithTag("scene").performMouseInput { moveTo(Offset(680f, 580f), delayMillis = 0) }
+        fun transition(label: String, tag: String) {
+            onAllNodesWithContentDescription(label, useUnmergedTree = true).onLast().performClick()
+            neutral()
+            frame(1)
+            sample("$tag-1")
+            frame(4)
+            sample("$tag-5")
+            frame(25)
+            sample(tag)
+        }
+        mainClock.advanceTimeBy(1200)
+        waitForIdle()
+        mainClock.autoAdvance = false
+        try {
+            neutral()
+            frame(30)
+            sample("idle")
+            transition("Движок, Локальный", "engine")
+            onNodeWithContentDescription("Удалённый", useUnmergedTree = true).performMouseInput { moveTo(center) }
+            frame(30)
+            sample("hover")
+            transition("Локальный", "model")
+            transition("Быстрая", "reasoning")
+            transition("Назад", "back")
+            onNodeWithContentDescription("Быстрая", useUnmergedTree = true).performClick()
+            neutral()
+            frame(30)
+            transition("Расширенное", "select")
+            dir.resolve("trace.tsv").writeText(trace.toString())
+        } finally {
+            mainClock.autoAdvance = true
+        }
+    }
+}

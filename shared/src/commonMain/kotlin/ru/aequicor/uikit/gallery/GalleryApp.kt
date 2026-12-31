@@ -15,6 +15,7 @@ import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.gallery.templates.NavigationShellTemplate
 import ru.aequicor.uikit.motion.PageTransition
 import ru.aequicor.uikit.theme.ThemeMode
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.GalleryLanguage
 
@@ -24,6 +25,7 @@ fun GalleryApp(
     onThemeModeChange: (ThemeMode) -> Unit,
     onLanguageChange: (GalleryLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    onPaletteChange: ((AuroraPalette) -> Unit)? = null,
 ) {
     var route by remember {
         mutableStateOf<GalleryRoute>(initialComponentId?.let { GalleryRoute.Component(it) } ?: GalleryRoute.Catalog())
@@ -65,6 +67,7 @@ fun GalleryApp(
                 },
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                onPaletteChange = onPaletteChange,
                 onLanguageChange = onLanguageChange,
             )
         },

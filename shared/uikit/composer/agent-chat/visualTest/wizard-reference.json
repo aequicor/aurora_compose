@@ -1,0 +1,39 @@
+{
+  "revision": "ab60c260bb0aa22a4f57c030a5e0c6f4d03cce47",
+  "fixture": "1eead7377ff4eaeac4d564f607f1b4207fb7644b44ab43e19d58d8e662373534",
+  "source": "d03be3f9f328ec00b54004bb1ae07567ceeaed07092149764f0d94fecc7f9f9d",
+  "screenshot": {
+    "size": [
+      990,
+      712
+    ],
+    "sha256": "87079481dfacaf14c4b553a0b5643c786a6412038c2ed67d23d47f2206fd447d"
+  },
+  "viewport": [
+    720,
+    620
+  ],
+  "density": 1,
+  "fontScale": 1,
+  "theme": "Light",
+  "captures": {
+    "back-1.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "back-5.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "back.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "engine-1.png": "8ea0ba66fce6cccb6d75e014df79031db5a3fc094d3ee3cd62b5a25901d5d76f",
+    "engine-5.png": "8ea0ba66fce6cccb6d75e014df79031db5a3fc094d3ee3cd62b5a25901d5d76f",
+    "engine.png": "8ea0ba66fce6cccb6d75e014df79031db5a3fc094d3ee3cd62b5a25901d5d76f",
+    "hover.png": "4e8891aa083a5783212b573d653588f91b38cb5450ad8ee31208b98184989fdb",
+    "idle.png": "162612650ab36ee36630a2f39d8d4be99c236082e7f138c0975dc2953f603394",
+    "model-1.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "model-5.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "model.png": "587781233de4b91a20c7d57ed9c9ba88f7643a17d8a094654369abd07f828a29",
+    "reasoning-1.png": "649f35c5ffdb8fdb4cb6e2e4009f4f99cd898bd1450541c1958f4df1bbefa4ee",
+    "reasoning-5.png": "649f35c5ffdb8fdb4cb6e2e4009f4f99cd898bd1450541c1958f4df1bbefa4ee",
+    "reasoning.png": "649f35c5ffdb8fdb4cb6e2e4009f4f99cd898bd1450541c1958f4df1bbefa4ee",
+    "select-1.png": "6c3b88462a2ad27893bc824a6088d608060f08ea26ad0f6fa9593744b5b468b9",
+    "select-5.png": "6c3b88462a2ad27893bc824a6088d608060f08ea26ad0f6fa9593744b5b468b9",
+    "select.png": "6c3b88462a2ad27893bc824a6088d608060f08ea26ad0f6fa9593744b5b468b9",
+    "trace.tsv": "a991a403ad80a4d7b4314b02228057ea526174913c6039836096987bdc994e7e"
+  }
+}

@@ -17,30 +17,16 @@ class TokenSnapshotTest {
         fun add(path: String, kind: String, value: Any) {
             lines += "$path\t$kind\t$value"
         }
-        for ((theme, colors) in mapOf("light" to auroraLightColors(), "dark" to auroraDarkColors())) {
-            add("colors.$theme.background", "argb", colors.background.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.surface", "argb", colors.surface.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.surfaceContainer", "argb", colors.surfaceContainer.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.surfaceInset", "argb", colors.surfaceInset.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.border", "argb", colors.border.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.borderStrong", "argb", colors.borderStrong.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.textPrimary", "argb", colors.textPrimary.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.textSecondary", "argb", colors.textSecondary.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.textTertiary", "argb", colors.textTertiary.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.primary", "argb", colors.primary.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.onPrimary", "argb", colors.onPrimary.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.primaryContainer", "argb", colors.primaryContainer.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.onPrimaryContainer", "argb", colors.onPrimaryContainer.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.success", "argb", colors.success.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.warning", "argb", colors.warning.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.danger", "argb", colors.danger.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.info", "argb", colors.info.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.onSuccess", "argb", colors.onSuccess.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.navigationSelected", "argb", colors.navigationSelected.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.navigationHover", "argb", colors.navigationHover.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.navigationSelectedHover", "argb", colors.navigationSelectedHover.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.chatBackdrop", "argb", colors.chatBackdrop.toArgb().toUInt().toString(16).padStart(8, '0'))
-            add("colors.$theme.menuSurface", "argb", colors.menuSurface.toArgb().toUInt().toString(16).padStart(8, '0'))
+        val palettes = mapOf(
+            "light" to auroraLightColors(),
+            "dark" to auroraDarkColors(),
+            "monochromeLight" to auroraMonochromeLightColors(),
+            "monochromeDark" to auroraMonochromeDarkColors(),
+        )
+        for ((theme, colors) in palettes) {
+            for ((role, value) in colors.roles()) {
+                add("colors.$theme.$role", "argb", value.toArgb().toUInt().toString(16).padStart(8, '0'))
+            }
         }
         val spacing = AuroraSpacing()
         add("spacing.tiny", "dp", spacing.tiny.value)

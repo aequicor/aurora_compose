@@ -44,6 +44,7 @@ internal fun <T> StatePreview(
     title: Label = AuroraStrings.State,
     properties: @Composable () -> Unit,
     code: @Composable () -> String,
+    screen: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = Aurora.colors
@@ -72,13 +73,26 @@ internal fun <T> StatePreview(
                             onChange(options[key.toInt()].first)
                         }) {
                             options.forEachIndexed { index, (_, label) ->
-                                AuroraDropdownMenuRadioItem(label.text, index.toString(), closeOnSelect = true)
+                                AuroraDropdownMenuRadioItem(label.text, index.toString(),
+                                    Modifier.testTag("preview-state-option-$index"), closeOnSelect = true)
                             }
                         }
                     }
                 }
             }
         }
+    }
+    // Stage.Screen already provides the outer frame, expand action and code tab.
+    if (screen) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().background(colors.background).padding(horizontal = Aurora.spacing.medium)) {
+                selector()
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).testTag("live-preview"), propagateMinConstraints = true) {
+                LiveMotion(content)
+            }
+        }
+        return
     }
     PreviewWorkspace(selector, properties, code) {
         val space = Aurora.spacing
@@ -131,7 +145,7 @@ internal fun <T> StatePreview(
 @Composable
 internal fun Modifier.previewDots(firstRow: Dp = 16.dp): Modifier {
     val colors = Aurora.colors
-    val ink = colors.primary.copy(alpha = if (colors.isDark) .34f else .27f)
+    val ink = colors.brandViolet.copy(alpha = if (colors.isDark) .34f else .27f)
     return drawBehind {
         val step = 16.dp.toPx()
         val radius = 1.05.dp.toPx()

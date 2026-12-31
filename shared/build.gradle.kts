@@ -44,10 +44,12 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }
         commonMain.dependencies {
+            implementation(libs.markdown)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -78,12 +80,22 @@ dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
 
-// One directory per catalog entry. Only directory names participate in discovery;
-// Compose authors keep normal Kotlin symbols and compile-time type checks.
-val kitEntries = file("uikit").listFiles().orEmpty()
-    .filter { it.isDirectory && !it.isHidden }
+// Nested groups mirror their Kotlin package. The leaf alone defines the public
+// catalog ID and the resource path, so moving a page never breaks saved links.
+val kitRoot = file("uikit")
+fun File.catalogId() = name.replace('_', '-')
+fun File.catalogPath() = relativeTo(kitRoot).invariantSeparatorsPath.substringAfter('/')
+fun entryFolders(parent: File): List<File> {
+    val children = parent.listFiles().orEmpty().filter { it.isDirectory && !it.isHidden }
+    // Stop at the page root, including incomplete entries so they fail validation.
+    if (children.isEmpty() || children.any { it.name in setOf("docs", "assets", "strings") ||
+                it.name.endsWith("Main") || it.name.endsWith("Test") }) return listOf(parent)
+    return children.flatMap(::entryFolders)
+}
+val kitEntries = kitRoot.listFiles().orEmpty().filter { it.isDirectory && !it.isHidden }
     .flatMap { section -> section.listFiles().orEmpty().filter { it.isDirectory && !it.isHidden } }
-    .sortedBy { it.name }
+    .flatMap(::entryFolders)
+    .sortedBy { it.catalogId() }
 
 // Generate strongly typed keys for both Compose and non-Compose clients (catalog search).
 // A missing translation must fail the build, even for a page that is never opened.
@@ -125,18 +137,37 @@ abstract class GenerateAuroraStrings : DefaultTask() {
         }
         fun quote(text: String) = "\"" + text.replace("\\", "\\\\").replace("\\\\n", "\\n")
             .replace("\"", "\\\"").replace("$", "\\$") + "\""
-        val entries = keys.entries.joinToString(",\n") { (key, values) ->
-            val arguments = languages.zip(values).joinToString { (code, value) -> "$code = ${quote(value)}" }
-            "    $key(Translations($arguments))"
+        // An enum initializer that also constructs six strings per entry can
+        // exhaust the Wasm optimizer. Keep names/ordinals stable and initialize
+        // the translations in small independent objects on first access.
+        val batchSize = 48
+        val batches = keys.values.chunked(batchSize)
+        val entries = keys.keys.joinToString(",\n") { "    $it" }
+        val cases = batches.indices.joinToString("\n") { index ->
+            "        $index -> StringBatch$index.values[ordinal % $batchSize]"
         }
+        val tables = batches.mapIndexed { index, rows ->
+            val fields = rows.joinToString(",\n") { row ->
+                val cells = languages.zip(row).joinToString { (code, value) -> "$code = ${quote(value)}" }
+                "        Translations($cells)"
+            }
+            "private object StringBatch$index {\n    val values = arrayOf(\n$fields,\n    )\n}"
+        }.joinToString("\n\n")
         output.file("AuroraStrings.kt").get().asFile.apply {
             parentFile.mkdirs()
             writeText("""
                 |package ru.aequicor.uikit.tokens
                 |
-                |enum class AuroraStrings(private val translations: Translations) : LocalizedString by translations {
-                |$entries
+                |enum class AuroraStrings : LocalizedString {
+                |$entries;
+                |
+                |    override fun resolve(language: GalleryLanguage): String = when (ordinal / $batchSize) {
+                |$cases
+                |        else -> error("Unmapped translation " + name)
+                |    }.resolve(language)
                 |}
+                |
+                |$tables
             """.trimMargin())
         }
     }
@@ -144,7 +175,7 @@ abstract class GenerateAuroraStrings : DefaultTask() {
 
 val generateAuroraStrings = tasks.register<GenerateAuroraStrings>("generateAuroraStrings") {
     bundles.from(fileTree("src/commonMain") { include("strings/*.properties") })
-    bundles.from(fileTree("uikit") { include("*/*/strings/*.properties") })
+    bundles.from(fileTree("uikit") { include("**/strings/*.properties") })
     output.set(layout.buildDirectory.dir("generated/aurora/strings"))
 }
 kotlin.sourceSets.getByName("commonMain").generatedKotlin.srcDir(generateAuroraStrings)
@@ -203,7 +234,7 @@ abstract class GenerateUsageExamples : DefaultTask() {
 }
 
 val generateUsageExamples = tasks.register<GenerateUsageExamples>("generateUsageExamples") {
-    sources.from(fileTree("uikit") { include("components/*/docs/Examples.kt") })
+    sources.from(fileTree("uikit") { include("components/**/docs/Examples.kt") })
     output.set(layout.buildDirectory.dir("generated/aurora/usage"))
 }
 kotlin.sourceSets.getByName("commonMain").generatedKotlin.srcDir(generateUsageExamples)
@@ -222,13 +253,14 @@ val uiSkills = rootProject.file("skills").listFiles().orEmpty()
 
 abstract class GenerateCatalog : DefaultTask() {
     @get:Input abstract val skillIds: ListProperty<String>
-    @get:Input abstract val ids: ListProperty<String>
+    @get:Input abstract val pagePaths: ListProperty<String>
     @get:OutputDirectory abstract val output: DirectoryProperty
 
     @TaskAction
     fun generate() {
-        val entries = ids.get().joinToString("\n") { id ->
-            val pkg = id.replace('-', '_')
+        val entries = pagePaths.get().joinToString("\n") { path ->
+            val id = path.substringAfterLast('/').replace('_', '-')
+            val pkg = path.replace('/', '.').replace('-', '_')
             "    ru.aequicor.uikit.pages.$pkg.page.register(\"$id\"),"
         }
         val skills = skillIds.get().joinToString { "\"$it\"" }
@@ -249,7 +281,10 @@ abstract class GenerateCatalog : DefaultTask() {
 
 val seen = mutableSetOf<String>()
 for (entry in kitEntries) {
-    require(entry.name.matches(Regex("[a-z][a-z0-9]*(-[a-z0-9]+)*")) && seen.add(entry.name)) {
+    val segments = entry.catalogPath().split('/')
+    val separator = if (segments.size > 1) "_" else "[-_]"
+    val valid = Regex("[a-z][a-z0-9]*(${separator}[a-z0-9]+)*")
+    require(segments.all { it.matches(valid) } && seen.add(entry.catalogId())) {
         "Duplicate or invalid Aurora ID: $entry"
     }
     require(entry.resolve("docs/Page.kt").isFile) { "Missing $entry/docs/Page.kt" }
@@ -258,8 +293,12 @@ for (entry in kitEntries) {
         kotlin.sourceSets.getByName(name).kotlin.srcDir(entry.resolve(name))
     }
 }
+// The default hierarchy creates webMain after the target-specific source sets.
+kotlin.sourceSets.matching { it.name == "webMain" }.configureEach {
+    kotlin.srcDirs(kitEntries.map { it.resolve("webMain") })
+}
 val generateAuroraCatalog = tasks.register<GenerateCatalog>("generateAuroraCatalog") {
-    ids.set(kitEntries.map { it.name })
+    pagePaths.set(kitEntries.map { it.catalogPath() })
     skillIds.set(uiSkills.map { it.parentFile.name })
     output.set(layout.buildDirectory.dir("generated/aurora/catalog"))
 }
@@ -271,7 +310,7 @@ val collectAuroraAssets = tasks.register<Sync>("collectAuroraAssets") {
         from(skill) { into("files/skills/${skill.parentFile.name}") }
     }
     for (entry in kitEntries) {
-        from(entry.resolve("assets")) { into("files/kit/${entry.name}") }
+        from(entry.resolve("assets")) { into("files/kit/${entry.catalogId()}") }
     }
     into(layout.buildDirectory.dir("generated/aurora/assets"))
 }
@@ -281,7 +320,7 @@ compose.resources {
 
 tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
     // ApiDefaultsTest checks source expressions, including defaults that compile to identical bytecode.
-    inputs.files(fileTree("uikit") { include("*/*/commonMain/**/*.kt") })
+    inputs.files(fileTree("uikit") { include("**/commonMain/**/*.kt") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file("src/commonMain/kotlin/ru/aequicor/uikit/theme/AuroraTheme.kt")
         .withPathSensitivity(PathSensitivity.RELATIVE)

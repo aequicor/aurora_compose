@@ -83,6 +83,11 @@ data class UsageTopic(
     val example: UsageExample,
 )
 
+/** A stable requirement ID links the public example to its interaction contract. */
+data class WidgetRequirement(val id: String, val title: Label, val expectation: Label) {
+    val caption = Label { language -> "$id · ${title.resolve(language)}" }
+}
+
 data class Specification(
     val anatomy: Label,
     val variants: Label,
@@ -99,6 +104,7 @@ data class Specification(
     val parts: List<ApiOverload> = emptyList(),
     val sizing: ComponentSizing? = null,
     val usage: List<UsageTopic> = emptyList(),
+    val requirements: List<WidgetRequirement> = emptyList(),
 ) {
     val overviewProperties = api.filter { it.inOverview }
 }
@@ -117,6 +123,8 @@ data class Page(
     val keywords: String = "",
     val searchAliases: Label,
     val related: List<String> = emptyList(),
+    /** Functional parts, separate from examples of related patterns. */
+    val includes: List<ComponentId> = emptyList(),
     val order: Int = 0,
     val addedAt: kotlin.time.Instant? = null,
     val group: GalleryGroup? = null,
@@ -165,6 +173,7 @@ internal fun ComponentSpec.motionArticle(): ComponentSpec? {
         description = profile.description,
         snippet = { profile.usage },
         related = listOf(id),
+        includes = emptyList(),
         setup = false,
         spec = null,
     ), motionSource = this)
@@ -208,6 +217,22 @@ object GalleryCatalog {
 internal fun validateCatalog(entries: List<ComponentSpec>) {
     val ids = entries.map { it.id }.toSet()
     require(ids.size == entries.size) { "Duplicate page ID" }
+    val pages = entries.associateBy { it.id }
+    val verified = mutableSetOf<ComponentId>()
+    val path = linkedSetOf<ComponentId>()
+    fun checkParts(id: ComponentId) {
+        if (id in verified) return
+        require(path.add(id)) { "Circular component dependency: $path / $id" }
+        val parts = pages.getValue(id).page.includes
+        require(parts.distinct() == parts) { "Duplicate part in $id" }
+        for (part in parts) {
+            require(pages[part]?.section == GallerySection.Components) { "Missing component $part in $id" }
+            checkParts(part)
+        }
+        path.remove(id)
+        verified.add(id)
+    }
+    entries.forEach { checkParts(it.id) }
     val groups = mutableMapOf<String, GalleryGroup>()
     for (entry in entries) {
         val id = entry.id
@@ -223,7 +248,19 @@ internal fun validateCatalog(entries: List<ComponentSpec>) {
             requireNotNull(page.snippet) { "$id: missing usage example" }
         }
         require(ids.containsAll(page.related)) { "$id: unknown related page ${page.related - ids}" }
-        if (page.section == GallerySection.Components || page.section == GallerySection.Effects) requireNotNull(page.spec) { "$id: missing specification" }
+        if (page.section in setOf(GallerySection.Components, GallerySection.Composer, GallerySection.Effects)) {
+            requireNotNull(page.spec) { "$id: missing specification" }
+        }
+        if (page.section == GallerySection.Composer) {
+            val spec = requireNotNull(page.spec)
+            require(!page.codeName.isNullOrBlank() && spec.sizing != null && spec.keyboard != null) {
+                "$id: widgets need a public name, sizing and keyboard behavior"
+            }
+            val keys = spec.requirements.map { it.id }
+            require(keys.isNotEmpty() && keys.none { it.isBlank() } && keys.distinct().size == keys.size) {
+                "$id: widgets need uniquely identified acceptance requirements"
+            }
+        }
         page.spec?.let { spec ->
             require(spec.api.isNotEmpty() && spec.tokens.isNotEmpty()) { "$id: API and tokens required" }
             if (page.stage == Stage.Input) require(spec.input != null && spec.keyboard != null) { "$id: text input behavior" }

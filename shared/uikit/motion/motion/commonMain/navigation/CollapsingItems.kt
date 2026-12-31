@@ -5,24 +5,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.theme.Aurora
 import kotlin.math.roundToInt
 
 private val RevealEase = CubicBezierEasing(.16f, 1f, .3f, 1f)
 private val RevealShape = RoundedCornerShape(8.dp)
 
+/**
+ * Reveal a full-width menu through a moving clip. Wrapping nested labels at
+ * every intermediate width changes the scroll range during navigation.
+ */
 @Composable
-internal fun sidebarWidth(rail: Boolean, full: Dp): Dp {
-    val width by animateDpAsState(
-        if (rail) 68.dp else full,
-        spring(stiffness = 380f / .75f, dampingRatio = 1.037f),
+internal fun Modifier.sidebarViewport(rail: Boolean, full: Dp): Modifier {
+    val collapsed = 68.dp
+    val width = animateDpAsState(
+        targetValue = if (rail) collapsed else full,
+        animationSpec = if (Aurora.motion.normal.inWholeMilliseconds == 0L) snap()
+            else spring(stiffness = 380f / .75f, dampingRatio = 1.037f),
         label = "sidebarWidth",
     )
-    return width
+    return clipToBounds().layout { measurable, constraints ->
+        val viewport = constraints.constrainWidth(width.value.roundToPx())
+        val contentWidth = if (rail && viewport == collapsed.roundToPx()) viewport
+            else constraints.constrainWidth(full.roundToPx())
+        val content = measurable.measure(constraints.copy(minWidth = contentWidth, maxWidth = contentWidth))
+        layout(viewport, content.height) { content.placeRelative(0, 0) }
+    }
 }
 
 @Composable

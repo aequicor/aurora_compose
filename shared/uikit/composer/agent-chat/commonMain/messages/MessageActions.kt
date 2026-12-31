@@ -1,0 +1,83 @@
+package ru.aequicor.uikit.chat
+
+import androidx.compose.runtime.Composable
+import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.tokens.AuroraStrings as S
+
+internal fun copySelection(parts: List<SelectedPart>, copy: (String, String?) -> Unit) {
+    copy(parts.joinToString("\n") { it.reference.asMarkdown() }, parts.joinToString("\n") { it.plain })
+}
+
+/** The badge operates on the original message. A context click operates on the hit
+ * part and captures selection before the popup takes focus. */
+@Composable
+internal fun messageOptions(
+    message: ChatMessage,
+    source: MessageReference,
+    ui: ChatUi,
+    touch: Boolean,
+    context: MessageContext?,
+    work: ChatOption?,
+    copy: (String, String?) -> Unit,
+): List<ChatOption> {
+    val options = mutableListOf<ChatOption>()
+    val state = ui.state
+    val caps = state.snapshot.capabilities
+    val canReply = caps.reply && ui.child == null && (message !is UserMessage || message.delivery == Delivery.Delivered)
+    val primary = context?.source ?: source
+    val reply = if (canReply && primary.text.isNotBlank()) ChatOption(S.ChatReply.text, ChatIcons.Reply) {
+        val hit = primary.target
+        val event = (message as? AgentMessage)?.steps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
+        val reference = if (event == null) source.takeIf { it.text.isNotBlank() } ?: primary
+        else primary.copy(text = event.command ?: event.title,
+            target = MessageTarget(MessagePart.Tool, hit.stepId, event.id),
+            format = if (event.command == null) OutputKind.Text else OutputKind.Code)
+        state.editDraft(state.draft.copy(replyTo = reference))
+        ui.selection.clear()
+        ui.focusInput()
+    } else null
+
+    if (context != null) {
+        if (context.files.isNotEmpty()) return context.files
+        reply?.let(options::add)
+        if (context.selected.isNotEmpty()) {
+            if (caps.quotes && ui.child == null) options += ChatOption(S.ChatQuote.text, ChatIcons.ReferenceQuote) {
+                state.editDraft(state.draft.quoteAll(context.selected.map { it.reference }))
+                ui.selection.clear()
+                ui.focusInput()
+            }
+            options += ChatOption(S.ChatCopySelection.text, ChatIcons.ReferenceCopy) { copySelection(context.selected, copy) }
+        } else if (primary.text.isNotEmpty()) {
+            options += ChatOption(S.ChatCopyText.text, ChatIcons.ReferenceCopy) {
+                copy(primary.asMarkdown(), primary.text.takeUnless { primary.format == OutputKind.Markdown })
+            }
+        }
+        context.fold?.let(options::add)
+        if (!touch && options.isNotEmpty()) return options
+    }
+
+    // On a touch screen a hold is the single route to both selection and message actions.
+    if (context == null && (message is UserMessage || touch)) reply?.let(options::add)
+    if (source.text.isNotEmpty() && (context == null || context.selected.isNotEmpty())) {
+        options += ChatOption(S.Copy.text, TranscriptIcons.Copy) { copy(source.text, source.text) }
+    }
+    if (message is UserMessage && message.delivery != Delivery.Sending && caps.edit && ui.child == null) {
+        options += ChatOption(S.ChatEdit.text, TranscriptIcons.Edit) { state.editMessage(message.id); ui.focusInput() }
+    }
+    if (state.snapshot.idle && ui.child == null) {
+        if (message is UserMessage && message.delivery == Delivery.Failed && message.retryAllowed) {
+            options += ChatOption(if (touch) S.ChatRetry.text else S.ChatResend.text, AuroraIcons.Replay,
+                destructive = true) { ui.emit(state.retryMessage(message.id)) }
+        }
+        if (message is AgentMessage && message.canContinue) {
+            options += ChatOption(S.ChatContinue.text, AuroraIcons.Play) { ui.emit(state.resume(message.id)) }
+        }
+        if (message is AgentMessage && message.status == ReplyStatus.Failed && message.retryAllowed) {
+            options += ChatOption(S.ChatRetry.text, AuroraIcons.Replay, destructive = true) {
+                ui.emit(state.resume(message.id, true))
+            }
+        }
+    }
+    work?.let(options::add)
+    return options
+}

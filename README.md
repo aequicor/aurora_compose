@@ -93,17 +93,21 @@ If you face any issues, please report them on [YouTrack](https://youtrack.jetbra
 
 ## Aurora UI Kit
 
-The sandbox lives in `shared/uikit`. One component or field variant owns one directory. Kotlin sources, docs and tests within it are separate source roots. `docs/Page.kt` is discovered by Gradle. The folder ID uses lower-case words separated by hyphens. The generated index lives under `shared/build/generated/aurora`.
+The sandbox lives in `shared/uikit`. One component or field variant owns one directory. Kotlin sources, docs and tests within it are separate source roots. `docs/Page.kt` is discovered by Gradle. Use a directory level per group and subgroup. Grouped package and directory names use underscores. Gradle turns the last segment into a hyphenated component ID, so navigation, recordings and saved links survive group moves. The generated index lives under `shared/build/generated/aurora`.
 
 The gallery opens the newest entry in Components. `python3 scripts/catalog.py new components <id>` sets its UTC `addedAt` timestamp once. Preserve this value when updating an existing component. Select a sidebar heading to browse its grid, use the arrow to toggle the list, or select Home to browse all sections.
 
 Group related pages by sharing a `GalleryGroup(section, id, title)` and passing it to `Page(group = …)`. Use `parent.child(id, title)` for another level. Each child inherits the section and searchable path. Keep IDs unique among siblings and reuse the same group instance for all its pages. The sidebar and grid derive their hierarchy from the generated pages.
 
+For a nested page use `python3 scripts/catalog.py new components ai_chat/items/example_row`. It gets package `ru.aequicor.uikit.pages.ai_chat.items.example_row` and ID `example-row`. Set its shared `GalleryGroup` in the page. Use `Page.includes` for the actual parts of a composite component. The gallery renders these as links and checks for missing parts and cycles. `Page.related` points to other useful examples.
+
+[AI-chat](shared/uikit/components/ai_chat) contains 13 reusable components and nine individual items. The [agent chat widget](shared/uikit/composer/agent-chat/docs/Specification.md) uses these components in the sandbox. Existing projects should update imports to `ru.aequicor.uikit.components.ai_chat` or `ru.aequicor.uikit.components.ai_chat.items`. The chat data model and `AuroraAgentChat` keep their package `ru.aequicor.uikit.chat`. Text fields follow `ru.aequicor.uikit.components.text_fields.<style>`.
+
 For example, [Text fields](shared/src/commonMain/kotlin/ru/aequicor/uikit/gallery/FieldDocumentation.kt) groups single-line and multiline inputs by style. Outlined, Underlined and Plain share `FieldCore`. Material Classic uses a floating label. Configure the underline through `AuroraFocus.underlinedBorder`.
 
 - [Codex workflow](skills/catalog-component/SKILL.md) covers reference analysis, component creation, changes, transfer and visual checks.
 - [Button example](shared/uikit/components/button/docs/Page.kt) links the live example to its specification. Define all animation behavior in [Motion](shared/uikit/motion/motion/commonMain), then reference a shared [profile](shared/uikit/motion/motion/docs/Profiles.kt) from the page. The same measurements appear in Motion and on the originating page.
-- [Material text field](shared/uikit/components/material-text-field) and [outlined text area](shared/uikit/components/outlined-text-area) illustrate independent field variants. The [reader screen](shared/uikit/composer/reader-screen) accepts a browser slot and uses local sample content in the gallery.
+- [Material text field](shared/uikit/components/text_fields/material_classic/material_text_field) and [outlined text area](shared/uikit/components/text_fields/outlined/outlined_text_area) illustrate independent field variants. The [reader screen](shared/uikit/composer/reader-screen) accepts a browser slot and uses local sample content in the gallery.
 
 ### Localization
 
@@ -111,7 +115,7 @@ The gallery starts in Russian and remembers an explicit choice of Russian, Engli
 
 Search, including suggestions in `AuroraSearchTextField`, tries literal matches first, then physical keyboard layout corrections, then one typo per word of four or more characters. It accepts a missing, extra or substituted character and swapped neighbors. A query can mix layouts and typos without changing the input. For example, `ryjgrf` finds `Кнопка` in Russian, and `игещт` finds `Button`. Search recognizes Russian and US keyboard positions, as well as French AZERTY and German QWERTZ when those languages are selected.
 
-Keep shared copy in [common strings](shared/src/commonMain/strings) and page-specific copy in `shared/uikit/<section>/<id>/strings`. Each UTF-8 file holds one `Key=value` per line. Use `\n` for a line break. The catalog scaffold creates the six files for a new page. Gradle checks key uniqueness and translation coverage and generates `AuroraStrings` for every target.
+Keep shared copy in [common strings](shared/src/commonMain/strings) and page-specific copy in `shared/uikit/<section>/<group path>/<component>/strings`. Each UTF-8 file holds one `Key=value` per line. Use `\n` for a line break. The catalog scaffold creates the six files for a new page. Gradle checks key uniqueness and translation coverage and generates `AuroraStrings` for every target.
 
 Use the localized `<Prefix>Keywords` key for `Page.searchAliases`. Motion articles inherit the original page’s aliases. Pass the key itself to page metadata and read `AuroraStrings.Home.text` in Compose. Use `resolve(language)` outside Compose. Published skills supply their localized titles, summaries and `keywords-<language>` tags in the Markdown header so the original instructions can be copied verbatim.
 

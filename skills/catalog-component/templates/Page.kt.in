@@ -25,6 +25,7 @@ __STATIC_SNIPPET__
         ),
         behavior = AuroraStrings.__PREFIX__Behavior,
         accessibility = AuroraStrings.__PREFIX__Accessibility,
+__WIDGET_SPEC__
         api = listOf(
             ApiParameter("TODO_SIGNATURE", AuroraStrings.__PREFIX__ApiParameter),
         ),

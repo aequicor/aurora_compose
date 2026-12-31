@@ -1,0 +1,61 @@
+package ru.aequicor.specimens
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import ru.aequicor.uikit.components.ai_chat.*
+import ru.aequicor.uikit.chat.*
+
+@Composable
+fun LocalPromptExample() {
+    val state = remember { AgentChatState("notes") }
+    AuroraPromptComposer(state, { event ->
+        if (event is ChatAction.Send) {
+            val turn = event.turn
+            state.delivery(turn.attempt)
+            state.receive(turn.attempt, 1, AgentMessage(turn.replyId))
+        }
+    })
+}
+
+@Composable
+fun StoppablePromptExample() {
+    val state = remember { AgentChatState(ChatSnapshot("job", draft = ChatDraft("Проверь план"))) }
+    AuroraPromptComposer(state, { action ->
+        when (action) {
+            is ChatAction.Send -> state.delivery(action.turn.attempt)
+            is ChatAction.Stop -> {
+                val reply = requireNotNull(state.snapshot.turn).replyId
+                state.receive(action.attempt, 1, AgentMessage(reply, status = ReplyStatus.Stopped))
+            }
+            else -> Unit
+        }
+    })
+}
+
+@Composable
+fun PeoplePromptExample() {
+    val state = remember { AgentChatState("team") }
+    val people = remember {
+        CompletionSource(setOf('@')) { query ->
+            listOf("Анна", "Ася").filter { it.startsWith(query.term, true) }.map {
+                CompletionItem(it, it, "Команда", CompletionAction.Insert(it))
+            }
+        }
+    }
+    AuroraPromptComposer(state, { event ->
+        if (event is ChatAction.Send) state.receive(event.turn.attempt, 1, AgentMessage(event.turn.replyId))
+    }, services = ChatServices(completions = listOf(people)))
+}
+
+@Composable
+fun FilePromptExample() {
+    val state = remember { AgentChatState("review") }
+    val access = ChatFileAccess(pick = {
+        listOf(ChatFile("doc", "report.md", "text/markdown", "# Итоги".encodeToByteArray()))
+    })
+    AuroraPromptComposer(state, { event ->
+        if (event is ChatAction.Send) state.receive(event.turn.attempt, 1, AgentMessage(event.turn.replyId))
+    }, Modifier.width(320.dp), ChatServices(files = access))
+}

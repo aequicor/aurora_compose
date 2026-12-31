@@ -1,0 +1,88 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+package io.github.aequicor.heartbeat.features.aistudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.*
+import io.github.aequicor.heartbeat.designsystem.components.HbAuroraFont
+import io.github.aequicor.heartbeat.designsystem.components.HbDesktopFocusIndication
+import io.github.aequicor.heartbeat.designsystem.foundation.HbAppearance
+import io.github.aequicor.heartbeat.designsystem.theme.HbTheme
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.jetbrains.skia.Image
+import java.io.File
+import kotlin.test.Test
+
+class ChatReferenceCaptureTest {
+    private val wrapped = "Повторный запрос можно отправить после подтверждения остановки. " +
+        "Иначе оба запроса могут выполняться одновременно.\n\n" +
+        "Дождитесь статуса «Остановлено», затем отправьте запрос снова."
+    private val recovery = "Сначала запрашиваем состояние текущего хода. Пока сервер не ответил, " +
+        "показываем «Проверяем состояние» и сохраняем черновик. Если ход ещё выполняется, " +
+        "повторяем остановку с тем же идентификатором. Новый запрос отправляем только после подтверждения."
+    private val work = listOf(Step("verify", "Проверка повторной отправки", "", StepStatus.Done, events = listOf(
+        WorkEvent("read", "Читаю контракт сессии", "", "Отмена: running → stopping → stopped\nПовторная отправка доступна до running", WorkEventKind.File, StepStatus.Done, detailLabel = "Файл: session-contract.md", operation = ToolOperation.READ),
+        WorkEvent("search", "Ищу обработчик остановки", "", "", WorkEventKind.Search, StepStatus.Done, operation = ToolOperation.SEARCH),
+        WorkEvent("think", "Размышления", "Сопоставляю состояние отмены с повторной отправкой…", "Сопоставляю состояние отмены с повторной отправкой…", WorkEventKind.Thinking, StepStatus.Done),
+    ), result = "Повторная отправка доступна до подтверждения остановки."))
+    private fun reply(text: String, time: String, steps: List<Step> = emptyList(), id: String = "one", prompt: String = "ask") =
+        Reply(id, time, text = text, steps = steps, status = ReplyStatus.Completed, promptId = prompt)
+    @Test fun render() {
+        val scenes = linkedMapOf(
+            "message-short-time" to listOf(reply("Да. Черновик сохранён.", "14:04")),
+            "wrapped-reply-insets" to listOf(reply(wrapped, "14:06")),
+            "user-message-trigger" to listOf(User("one", "14:02", "Проверь контракты сессий и сценарий отмены")),
+            "message-spacing" to listOf(
+                reply("Итог проверки сценариев.", "14:03"),
+                reply("Первый результат проверки.", "14:02", id = "b"),
+                reply("Результат предыдущей задачи.", "13:59", id = "a", prompt = "prev"),
+            ),
+            "work-access-rest" to listOf(reply(recovery, "14:06", work)),
+            "agent-message-trigger" to listOf(reply(wrapped, "14:03")),
+            "expanded-work-columns" to listOf(reply("Итог.", "", work)),
+        )
+        for ((name, messages) in scenes) {
+            val width = if (name == "message-spacing") 600 else 976
+            val expanded = name == "expanded-work-columns"
+            runDesktopComposeUiTest(width = width, height = 528) {
+                val state = AiStudioScreenState(
+                    loading = false, messages = messages,
+                    expandedWork = if (expanded) setOf("one") else emptySet(),
+                    expandedSteps = if (expanded) setOf("one/verify") else emptySet(),
+                    expandedEvents = if (expanded) setOf("one/verify/read") else emptySet(),
+                )
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                        HbTheme(appearance = HbAppearance.Light, fontFamily = HbAuroraFont()) {
+                            HbDesktopFocusIndication(Modifier.fillMaxSize().background(Color.Magenta).testTag("scene")) {
+                                AuroraHistory(state, MutableStateFlow(LiveText()), rememberLazyListState(), false, {},
+                                    padding = PaddingValues(top = if (name.contains("work")) 44.dp else 12.dp, bottom = 12.dp),
+                                    readingWidth = 760.dp, viewportHeight = 528.dp)
+                            }
+                        }
+                    }
+                }
+                waitForIdle()
+                if (name.endsWith("-trigger")) onNodeWithTag("scene").performMouseInput { moveTo(Offset(550f, 35f)) }
+                mainClock.advanceTimeBy(1600)
+                waitForIdle()
+                val dir = File("build/golos-chat").apply { mkdirs() }
+                Image.makeFromBitmap(onNodeWithTag("scene").captureToImage().asSkiaBitmap()).use { image ->
+                    checkNotNull(image.encodeToData()).use { File(dir, "aurora-$name.png").writeBytes(it.bytes) }
+                }
+            }
+        }
+    }
+}

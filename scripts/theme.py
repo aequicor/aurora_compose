@@ -90,13 +90,18 @@ def kotlin(tokens, dest):
         path = SOURCE / "tokens" / (name + ".kt")
         (dest / path.name).write_text(path.read_text())
     (dest / "ThemeMode.kt").write_text((SOURCE / "theme/ThemeMode.kt").read_text())
+    (dest / "AuroraFocus.kt").write_text(
+        (ROOT / "shared/uikit/design/focus/commonMain/AuroraFocus.kt").read_text()
+    )
+    for name in ("AuroraIndication.kt", "KeyboardFocus.kt"):
+        (dest / name).write_text((SOURCE / "primitives" / name).read_text())
     def fields(prefix):
         return {k[len(prefix)+1:]: v for k, v in values.items() if k.startswith(prefix + ".")}
     def args(mapping):
         return "".join(f"    {key} = {expr},\n" for key, expr in mapping.items())
     palette = "package ru.aequicor.uikit.tokens\n\nimport androidx.compose.ui.graphics.Color\n\n"
-    for mode in ("light", "dark"):
-        palette += f"fun aurora{mode.title()}Colors() = AuroraColors(\n"
+    for mode in ("light", "dark", "monochromeLight", "monochromeDark"):
+        palette += f"fun aurora{mode[0].upper() + mode[1:]}Colors() = AuroraColors(\n"
         palette += args({k: f"Color(0x{v})" for k,v in fields("colors."+mode).items()}) + ")\n"
     (dest / "AuroraColorSchemes.kt").write_text(palette)
     depth = "package ru.aequicor.uikit.tokens\n\nimport androidx.compose.ui.unit.dp\n\nobject AuroraDepth {\n"
@@ -107,7 +112,7 @@ def kotlin(tokens, dest):
     src = (SOURCE / "theme/AuroraTheme.kt").read_text().split("@Composable\nfun AuroraTheme(")[0]
     src = "\n".join(s for s in src.splitlines() if not s.startswith(("import aurora_compose", "import org.jetbrains.compose.resources", "import ru.aequicor.getPlatform")))
     src = src.replace("getPlatform().usesTouchLayout", "false").replace("import androidx.compose.ui.text.font.FontVariation",
-        "import androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\nimport androidx.compose.foundation.shape.RoundedCornerShape\n"
+        "import androidx.compose.ui.unit.dp\nimport androidx.compose.foundation.shape.RoundedCornerShape\n"
         "import androidx.compose.animation.core.*\nimport kotlin.time.Duration.Companion.milliseconds")
     src += "\n\nprivate val spacing = AuroraSpacing(\n" + args({k:f"{v}.dp" for k,v in fields("spacing").items()}) + ")\n"
     src += "private val shapes = AuroraShapes(\n" + args({k:f"RoundedCornerShape({v}.dp)" for k,v in fields("shapes").items() if k!="pill"}) + ")\n"
@@ -131,18 +136,31 @@ def kotlin(tokens, dest):
         src += f"private fun {mode}Type(base: AuroraTypography) = base.copy(\n" + args(styles) + ")\n"
     src += """
 @Composable
-fun AuroraTheme(themeMode: ThemeMode, font: FontFamily = FontFamily.SansSerif, touch: Boolean = false, content: @Composable () -> Unit) {
-    val colors = if (themeMode.isDark) auroraDarkColors() else auroraLightColors()
+fun AuroraTheme(themeMode: ThemeMode, font: FontFamily = FontFamily.SansSerif, touch: Boolean = false,
+                palette: AuroraPalette = LocalAuroraPalette.current, content: @Composable () -> Unit) {
+    val colors = when (palette) {
+        AuroraPalette.Classic -> if (themeMode.isDark) auroraDarkColors() else auroraLightColors()
+        AuroraPalette.Monochrome -> if (themeMode.isDark) auroraMonochromeDarkColors() else auroraMonochromeLightColors()
+    }
     val typography = remember(font, touch) {
         val base = AuroraTypography.heartbeat(font, touch)
         if (touch) touchType(base) else desktopType(base)
     }
+    val parent = LocalFocusNavigation.current
+    val navigation = parent ?: remember { FocusNavigation() }
     CompositionLocalProvider(
+        LocalAuroraPalette provides palette,
+        LocalFocusNavigation provides navigation,
+        LocalIndication provides remember { AuroraIndication() },
+        LocalTextSelectionColors provides TextSelectionColors(colors.info, colors.info.copy(alpha = .25f)),
         LocalAuroraColors provides colors, LocalAuroraTypography provides typography,
         LocalAuroraSpacing provides spacing, LocalAuroraShapes provides shapes,
         LocalAuroraMotion provides motion, LocalContentColor provides colors.textPrimary,
-        LocalTextStyle provides typography.body, content = content,
-    )
+        LocalTextStyle provides typography.body,
+    ) {
+        if (parent == null) Box(navigation.observer, propagateMinConstraints = true) { content() }
+        else content()
+    }
 }
 """
     (dest / "AuroraTheme.kt").write_text(src)

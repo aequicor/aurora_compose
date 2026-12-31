@@ -32,13 +32,13 @@ compose.desktop {
     }
 }
 
-val kitTests = rootProject.file("shared/uikit").listFiles().orEmpty()
-    .filter { it.isDirectory }
-    .flatMap { it.listFiles().orEmpty().toList() }
-    .map { it.resolve("desktopTest") }
+val kitPages = rootProject.fileTree("shared/uikit") { include("**/docs/Page.kt") }
+val kitTests = kitPages.files.map { it.parentFile.parentFile.resolve("desktopTest") }
 kotlin.sourceSets.named("test") { kotlin.srcDirs(kitTests) }
 
 tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.fileTree("shared/uikit") { include("**/docs/Specification.md") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     val record = providers.environmentVariable("AURORA_RECORD").orNull == "1"
     inputs.property("recordMotion", record)
     outputs.upToDateWhen { !record }

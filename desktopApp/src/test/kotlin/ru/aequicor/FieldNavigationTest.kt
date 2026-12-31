@@ -16,6 +16,12 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.components.*
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextArea
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextArea
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextArea
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextField
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.FieldFocus
 import ru.aequicor.uikit.tokens.FieldBorder

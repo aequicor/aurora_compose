@@ -10,6 +10,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.*
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextField
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.primitives.LocalFocusNavigation

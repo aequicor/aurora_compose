@@ -2,6 +2,8 @@ package ru.aequicor.uikit.theme
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -34,8 +36,11 @@ import ru.aequicor.uikit.tokens.AuroraSpacing
 import ru.aequicor.uikit.tokens.AuroraTypography
 import ru.aequicor.uikit.tokens.auroraDarkColors
 import ru.aequicor.uikit.tokens.auroraLightColors
+import ru.aequicor.uikit.tokens.auroraMonochromeDarkColors
+import ru.aequicor.uikit.tokens.auroraMonochromeLightColors
 
 val LocalAuroraColors = staticCompositionLocalOf { auroraLightColors() }
+val LocalAuroraPalette = staticCompositionLocalOf { AuroraPalette.Classic }
 val LocalAuroraTypography = staticCompositionLocalOf {
     AuroraTypography.heartbeat(FontFamily.SansSerif, getPlatform().usesTouchLayout)
 }
@@ -45,6 +50,9 @@ val LocalAuroraFocus = staticCompositionLocalOf { AuroraFocus() }
 val LocalAuroraMotion = staticCompositionLocalOf { AuroraMotion() }
 
 object Aurora {
+    val palette: AuroraPalette
+        @Composable @ReadOnlyComposable get() = LocalAuroraPalette.current
+
     val colors: AuroraColors
         @Composable @ReadOnlyComposable get() = LocalAuroraColors.current
 
@@ -71,11 +79,14 @@ fun AuroraTheme(
     motion: AuroraMotion = LocalAuroraMotion.current,
     shapes: AuroraShapes = LocalAuroraShapes.current,
     spacing: AuroraSpacing = LocalAuroraSpacing.current,
+    palette: AuroraPalette = LocalAuroraPalette.current,
     content: @Composable () -> Unit,
 ) {
-    val colors = when (themeMode) {
-        ThemeMode.AuroraLight -> auroraLightColors()
-        ThemeMode.AuroraDark -> auroraDarkColors()
+    val colors = remember(palette, themeMode) {
+        when (palette) {
+            AuroraPalette.Classic -> if (themeMode.isDark) auroraDarkColors() else auroraLightColors()
+            AuroraPalette.Monochrome -> if (themeMode.isDark) auroraMonochromeDarkColors() else auroraMonochromeLightColors()
+        }
     }
     val platform = remember { getPlatform() }
     val fonts = platformFonts(themeMode.isDark)
@@ -103,6 +114,8 @@ fun AuroraTheme(
         LocalFocusNavigation provides navigation,
         LocalAuroraFocus provides focus,
         LocalIndication provides remember { AuroraIndication() },
+        LocalAuroraPalette provides palette,
+        LocalTextSelectionColors provides TextSelectionColors(colors.info, colors.info.copy(alpha = .25f)),
         LocalAuroraColors provides colors,
         LocalAuroraTypography provides typography,
         LocalAuroraSpacing provides spacing,

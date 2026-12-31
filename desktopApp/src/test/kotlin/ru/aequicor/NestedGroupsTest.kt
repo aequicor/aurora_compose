@@ -14,6 +14,15 @@ import org.jetbrains.skia.Image
 class NestedGroupsTest {
     private val fields = "Components/text-fields"
 
+    /** The newest component can belong to any group. Set up the branch under test explicitly. */
+    private fun DesktopComposeUiTest.openFields() {
+        val label = "Expand group Text fields"
+        if (onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithContentDescription(label).performScrollTo().performClick()
+        }
+        onNodeWithContentDescription("Collapse group Text fields").assertExists()
+    }
+
     private fun DesktopComposeUiTest.save(name: String) {
         val png = Image.makeFromBitmap(captureToImage().asSkiaBitmap()).encodeToData()!!
         File("build/visual-check/groups").apply { mkdirs() }.resolve("$name.png").writeBytes(png.bytes)
@@ -24,6 +33,9 @@ class NestedGroupsTest {
         setContent { TestGallery() }
         val components = onNodeWithTag("section-Components")
         val widgets = onNodeWithTag("section-Composer")
+        openFields()
+        val ai = onAllNodesWithContentDescription("Collapse group AI-chat")
+        if (ai.fetchSemanticsNodes().isNotEmpty()) ai[0].performScrollTo().performClick()
         onNodeWithContentDescription("Collapse group Text fields").performScrollTo().performClick()
         onNodeWithContentDescription("Expand group Widgets").performScrollTo().performMouseInput { click() }
         fun checkOrder(section: String, vararg names: String) {
@@ -34,14 +46,14 @@ class NestedGroupsTest {
             assertTrue(positions.zipWithNext().all { (a, b) -> a < b }, names.joinToString())
         }
         checkOrder("Components", "Animated Collapsing Items", "Badge", "Button", "Card", "Dropdown Menu", "Text fields")
-        checkOrder("Composer", "Address field", "Templates", "Todo List", "WebView screen")
+        checkOrder("Composer", "Address field", "Templates", "WebView screen")
         widgets.onChildAt(0).performClick()
         onNodeWithTag("catalog-Composer").assertIsDisplayed()
         save("both-en")
         onNodeWithContentDescription("Русский").performClick()
         checkOrder("Components", "Выпадающее меню", "Карточка", "Кнопка", "Метка", "Сворачиваемые пункты", "Текстовые поля")
-        checkOrder("Composer", "Поле адреса", "Список задач", "Шаблоны", "Экран с WebView")
-        val cards = listOf("address-field", "todo-list", "templates", "reader-screen").map {
+        checkOrder("Composer", "Поле адреса", "Шаблоны", "Экран с WebView")
+        val cards = listOf("address-field", "templates", "reader-screen").map {
             onNodeWithTag("catalog-tile-$it").fetchSemanticsNode().boundsInRoot
         }
         assertTrue(cards.zipWithNext().all { (a, b) -> a.top < b.top || a.top == b.top && a.left < b.left })
@@ -63,6 +75,7 @@ class NestedGroupsTest {
     @Test
     fun floatingLabelBelongsToOutlinedInTheGridAndSidebar() = runDesktopComposeUiTest(width = 1280, height = 1040) {
         setContent { TestGallery() }
+        openFields()
         onNodeWithContentDescription("Русский").performClick()
         onNodeWithTag("section-Components").onChildAt(0).performScrollTo().performClick()
         onNodeWithContentDescription("Свернуть группу Текстовые поля").assertExists()
@@ -94,6 +107,7 @@ class NestedGroupsTest {
     @Test
     fun filledGroupContainsTheFilledFieldAndSearch() = runDesktopComposeUiTest(width = 1280, height = 1040) {
         setContent { TestGallery() }
+        openFields()
         onNodeWithContentDescription("Русский").performClick()
         onNodeWithTag("section-Components").onChildAt(0).performScrollTo().performClick()
         onNodeWithContentDescription("Свернуть группу Текстовые поля").assertExists()
@@ -137,7 +151,7 @@ class NestedGroupsTest {
         heading.assertIsFocused()
         onNodeWithTag("catalog-$fields").assertIsDisplayed()
         heading.performKeyInput { pressKey(Key.DirectionRight) }
-        underlined.performClick()
+        underlined.performScrollTo().performClick()
         onNodeWithTag("catalog-$fields/underlined").assertIsDisplayed()
         onNodeWithTag("catalog-card-outlined-text-field").assertDoesNotExist()
         onNodeWithTag("catalog-card-underlined-text-area").performClick()
@@ -163,6 +177,7 @@ class NestedGroupsTest {
         onNodeWithContentDescription("Dark theme").performClick()
         val menu = onNodeWithContentDescription("Open menu")
         menu.performTouchInput { click() }
+        openFields()
         onNodeWithTag("section-Components").onChildAt(0).performScrollTo().assertIsDisplayed().performTouchInput { click() }
         menu.performTouchInput { click() }
         onNodeWithContentDescription("Collapse group Text fields").assertExists()

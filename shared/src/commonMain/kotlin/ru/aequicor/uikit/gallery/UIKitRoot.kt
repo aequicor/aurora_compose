@@ -25,9 +25,10 @@ fun UIKitRoot(
 ) {
     val settings = remember(preferences) { GallerySettings(preferences) }
     var themeMode by remember(settings) { mutableStateOf(settings.theme()) }
+    var palette by remember(settings) { mutableStateOf(settings.palette()) }
     var language by remember(settings) { mutableStateOf(settings.language()) }
     CompositionLocalProvider(LocalGalleryLanguage provides language) {
-        AuroraTheme(themeMode = themeMode) {
+        AuroraTheme(themeMode = themeMode, palette = palette) {
             val background = Aurora.colors.background
             LaunchedEffect(language, background) { updateGalleryDocument(language.code, background) }
             Box(
@@ -39,6 +40,10 @@ fun UIKitRoot(
                 StoryboardHost(preferences) {
                     GalleryApp(
                         themeMode = themeMode,
+                        onPaletteChange = {
+                            palette = it
+                            settings.savePalette(it)
+                        },
                         onThemeModeChange = {
                             themeMode = it
                             settings.saveTheme(it)

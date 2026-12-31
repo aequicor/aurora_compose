@@ -16,8 +16,14 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.components.*
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextArea
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextArea
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextArea
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextField
 import ru.aequicor.uikit.components.dropdown.*
-import ru.aequicor.uikit.components.todo.*
+import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.composer.AddressField
 import ru.aequicor.uikit.gallery.GalleryCatalog
 import ru.aequicor.uikit.gallery.GallerySection
@@ -35,6 +41,7 @@ class ContentSizeTest {
     private fun DesktopComposeUiTest.sample(
         name: String,
         change: () -> Unit,
+        lastFrame: () -> Unit = {},
         measure: DesktopComposeUiTest.() -> Map<String, Int>,
     ): List<String> {
         waitForIdle()
@@ -49,6 +56,7 @@ class ContentSizeTest {
                 output.resolve("$name.png").writeBytes(image.encodeToData()!!.bytes)
             }
         }
+        lastFrame()
         mainClock.autoAdvance = true
         val jumps = mutableListOf<String>()
         output.resolve("$name.tsv").printWriter().use { writer ->
@@ -209,6 +217,7 @@ class ContentSizeTest {
                     "button" -> listOf("Наведение", "Нажатие", "Обычное")
                     "icon-button" -> listOf("Выбрана", "Обычная")
                     "card" -> listOf("Развёрнуто", "Свёрнуто")
+                    "streaming-text" -> listOf("Развёрнуто", "Свёрнуто", "Идёт передача", "Развёрнуто")
                     "dropdown-menu" -> listOf("С линией", "Закрыто")
                     "tooltip" -> listOf("Видна", "Скрыта", "Автоматически")
                     "filled-text-field", "floating-text-field", "password-text-field",
@@ -218,12 +227,31 @@ class ContentSizeTest {
                         if (width == 320) listOf("Все", "Ошибка", "Пустое", "Заполнено", "Отключено")
                         else listOf("Ошибка", "Пустое", "Все", "Отключено", "Заполнено")
                     }
-                    else -> error("Add state transitions for $id")
+                    else -> {
+                        check(entry.page.group?.path?.firstOrNull()?.id == "ai-chat") { "Add state transitions for $id" }
+                        selector.performClick()
+                        waitForIdle()
+                        val options = onAllNodes(radio and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+                        val titles = options.map { it.config[SemanticsProperties.Text].single().text }
+                        assertTrue(titles.size >= 2, id)
+                        onNodeWithTag("preview-state-option-0").performClick()
+                        waitForIdle()
+                        titles.drop(1) + titles.first()
+                    }
                 }
                 for ((index, state) in states.withIndex()) {
                     selector.performClick()
-                    val item = onNode(hasText(state) and radio).assertExists()
-                    jumps += sample("$id-$width-$index", { item.performClick() }) {
+                    val item = onNode(hasText(state) and radio and hasAnyAncestor(isPopup())).assertExists()
+                    val liveStream = id == "streaming-text" && state == "Идёт передача"
+                    jumps += sample("$id-$width-$index", { item.performClick() }, lastFrame = {
+                        if (liveStream) {
+                            // At 800 ms the demo is still emitting. Waiting for idle first
+                            // would also complete the stream and automatically fold it.
+                            selector.assertTextEquals(state)
+                            onNodeWithTag("stream-status").assertExists()
+                            assertEquals(initial, selector.fetchSemanticsNode().boundsInRoot)
+                        }
+                    }) {
                         val live = onNodeWithTag("live-preview").fetchSemanticsNode().boundsInRoot
                         val footer = onNodeWithTag("preview-size").fetchSemanticsNode().boundsInRoot
                         buildMap {
@@ -232,7 +260,11 @@ class ContentSizeTest {
                             if (id == "dropdown-menu") put("width", onNodeWithTag("menu-trigger").assertTextEquals("Параметры").fetchSemanticsNode().size.width)
                         }
                     }
-                    selector.assertTextEquals(state)
+                    if (liveStream) {
+                        mainClock.advanceTimeBy(9000)
+                        selector.assertTextEquals("Свёрнуто")
+                        onNodeWithTag("stream-status").assertDoesNotExist()
+                    } else selector.assertTextEquals(state)
                     assertEquals(initial, selector.fetchSemanticsNode().boundsInRoot)
                 }
                 if (id == "badge") {

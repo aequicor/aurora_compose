@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.components.AuroraButton
-import ru.aequicor.uikit.components.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
 import ru.aequicor.uikit.gallery.demos.IconsDemo
 import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.theme.Aurora

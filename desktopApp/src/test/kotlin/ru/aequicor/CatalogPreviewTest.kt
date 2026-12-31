@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraSpacing
@@ -73,7 +75,12 @@ class CatalogPreviewTest {
         for (size in listOf(1000, 320, 640, 930, 1000)) {
             runOnUiThread { width = size.dp }
             val gap = spacing.large.value
-            val tiles = cards.map { onNodeWithTag("catalog-tile-${it.id}").fetchSemanticsNode().boundsInRoot }
+            // A single-column catalogue is taller than the viewport. The clipped rectangle of a
+            // fully off-screen tile is Rect.Zero, even when it is correctly measured and placed.
+            val tiles = cards.map {
+                val tile = onNodeWithTag("catalog-tile-${it.id}").fetchSemanticsNode()
+                Rect(tile.positionInRoot, tile.size.toSize())
+            }
             var left = gap
             var top = tiles.first().top
             var bottom = top
@@ -95,16 +102,18 @@ class CatalogPreviewTest {
                 assertTrue(row.maxOf { it.width } - row.minOf { it.width } <= 1f)
                 assertTrue(row.all { it.height == row.first().height })
             }
+            onNodeWithTag("catalog-tile-${cards.last().id}").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("catalog-tile-${cards.first().id}").performScrollTo().assertIsDisplayed()
             button.assertTextEquals(AuroraStrings.Done.ru)
         }
     }
 
     @Test
     fun expandingExamplesLeavesEveryTileInPlace() = runDesktopComposeUiTest(width = 1008, height = 1200) {
-        var section by mutableStateOf(GallerySection.Components)
+        var group by mutableStateOf<GalleryGroup?>(null)
         setContent {
             AuroraTheme(ThemeMode.AuroraLight) {
-                key(section) { CatalogScreen({}, section = section) }
+                key(group) { CatalogScreen({}, section = GallerySection.Components, group = group) }
             }
         }
         fun tiles() = onAllNodes(SemanticsMatcher("catalog tiles") {
@@ -119,7 +128,7 @@ class CatalogPreviewTest {
                 trigger.performClick()
                 repeat(32) { frame ->
                     mainClock.advanceTimeByFrame()
-                    assertEquals(initial, tiles(), "$section, step $step, frame $frame")
+                    assertEquals(initial, tiles(), "$group, step $step, frame $frame")
                 }
                 if ((step == 0) != initiallyOpen) details.assertIsDisplayed() else details.assertDoesNotExist()
             }
@@ -127,7 +136,7 @@ class CatalogPreviewTest {
         }
         toggle(onNodeWithText(AuroraStrings.People.ru), onNodeWithText(AuroraStrings.RecentActivity.ru), false)
         toggle(onNodeWithText("AuroraCard"), onNodeWithText(AuroraStrings.CardSubtitle.ru, useUnmergedTree = true), false)
-        runOnUiThread { section = GallerySection.Composer }
+        runOnUiThread { group = GalleryCatalog.requireById("todo-list").page.group }
         val todo = hasAnyAncestor(hasTestTag("preview-todo-list"))
         toggle(onNode(hasText(AuroraStrings.TodoList.ru) and todo), onNodeWithText(AuroraStrings.Deploy.ru), true)
     }

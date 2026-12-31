@@ -12,28 +12,72 @@ KIT = ROOT / "shared/uikit"
 GROUPS = dict(components="Components", composer="Composer", design="Design",
               icons="Icons", illustration="Illustration", motion="Motion", effects="Effects")
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
-PLATFORMS = ("commonMain", "androidMain", "jvmMain", "jsMain", "wasmJsMain")
+PLATFORMS = ("commonMain", "androidMain", "jvmMain", "webMain", "jsMain", "wasmJsMain")
+
+
+SEGMENT = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+
+
+def page_id(folder):
+    """Paths mirror Kotlin packages. Deep links and recorded assets keep the original ID."""
+    return folder.name.replace("_", "-")
+
+
+def package_name(path):
+    return ".".join(s.replace("-", "_") for s in path)
 
 
 def entries(root):
-    return sorted(p for p in root.glob("*/*") if p.is_dir() and not p.name.startswith("."))
+    def folders(parent):
+        return sorted(p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")
+                      and not p.is_symlink() and p.name != "__pycache__")
+
+    def visit(path):
+        children = folders(path)
+        if not children or any(c.name in ("docs", "strings", "assets") or
+                               c.name.endswith(("Main", "Test")) for c in children):
+            yield path
+        else:
+            for child in children:
+                yield from visit(child)
+
+    return [leaf for section in folders(root) for top in folders(section) for leaf in visit(top)]
+
+
+def valid_path(parts):
+    if len(parts) == 1:
+        return bool(SLUG.fullmatch(parts[0]) or SEGMENT.fullmatch(parts[0]))
+    return all(SEGMENT.fullmatch(item) for item in parts)
 
 
 def scaffold(root, group, slug):
-    if not SLUG.fullmatch(slug):
-        raise ValueError("Use a lower-case, hyphenated ID")
-    if any(p.name == slug for p in entries(root)):
+    parts = slug.split("/")
+    if not valid_path(parts):
+        raise ValueError("Use lowercase package segments and underscores within grouped paths")
+    slug = parts[-1].replace("_", "-")
+    dest = root / group / Path(*parts)
+    all_entries = entries(root)
+    if any(page_id(p) == slug or p in dest.parents or dest in p.parents for p in all_entries):
         raise ValueError(f"{slug}: already exists. Compare behavior and ask before modifying.")
     template = (ROOT / "skills/catalog-component/templates/Page.kt.in").read_text()
+    widget_spec = ""
+    if group == "composer":
+        widget_spec = (
+            "        keyboard = AuroraStrings.__PREFIX__Keyboard,\n"
+            "        requirements = listOf(\n"
+            f'            WidgetRequirement("{slug.upper()}-01", AuroraStrings.__PREFIX__Check,\n'
+            "                AuroraStrings.__PREFIX__Expectation),\n"
+            "        ),\n"
+        )
+    template = template.replace("__WIDGET_SPEC__\n", widget_spec)
     prefix = "".join(word.capitalize() for word in slug.split("-"))
-    page = template.replace("__PACKAGE__", slug.replace("-", "_")).replace(
+    page = template.replace("__PACKAGE__", package_name(parts)).replace(
         "__SECTION__", GROUPS[group]).replace("__PREFIX__", prefix)
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     added_at = f'    addedAt = kotlin.time.Instant.parse("{timestamp}"),\n' if group == "components" else ""
     page = page.replace("__ADDED_AT__\n", added_at)
     snippet = '' if group == "components" else '    snippet = { "TODO_USAGE" },\n'
     page = page.replace("__STATIC_SNIPPET__\n", snippet)
-    dest = root / group / slug
     dest.mkdir(parents=True, exist_ok=False)
     for directory in ("docs", "commonMain", "desktopTest"):
         (dest / directory).mkdir()
@@ -93,8 +137,9 @@ def validate(root):
     if root == KIT:
         errors.extend(check_focus_rules(ROOT / "shared/src/commonMain/kotlin/ru/aequicor/uikit"))
     for folder in entries(root):
-        slug, group = folder.name, folder.parent.name
-        if not SLUG.fullmatch(slug) or slug in seen or group not in GROUPS:
+        group, *parts = folder.relative_to(root).parts
+        slug = page_id(folder)
+        if not valid_path(parts) or slug in seen or group not in GROUPS:
             errors.append(f"{folder}: invalid or duplicate ID / unknown section")
         seen.add(slug)
         page = folder / "docs/Page.kt"
@@ -102,7 +147,7 @@ def validate(root):
             errors.append(f"{slug}: missing docs/Page.kt")
             continue
         source = page.read_text()
-        if "TODO_" in source or f"package ru.aequicor.uikit.pages.{slug.replace('-', '_')}\n" not in source:
+        if "TODO_" in source or f"package ru.aequicor.uikit.pages.{package_name(parts)}\n" not in source:
             errors.append(f"{slug}: unfinished page or wrong package")
         if group == "components" and not re.search(r"\baddedAt\s*=", source):
             errors.append(f"{slug}: missing addedAt in docs/Page.kt")
@@ -149,7 +194,7 @@ def main():
     cmd.add_parser("list")
     make = cmd.add_parser("new")
     make.add_argument("group", choices=GROUPS)
-    make.add_argument("slug")
+    make.add_argument("slug", help="ID or nested path, e.g. ai_chat/chat_message")
     cmd.add_parser("sources").add_argument("slug")
     args = cli.parse_args()
     if args.command == "new":
@@ -158,7 +203,7 @@ def main():
         for folder in entries(KIT):
             print(folder.relative_to(KIT))
     elif args.command == "sources":
-        found = [p for p in entries(KIT) if p.name == args.slug]
+        found = [p for p in entries(KIT) if page_id(p) == args.slug.replace("_", "-")]
         if len(found) != 1:
             raise ValueError("Expected a single matching folder")
         for target in PLATFORMS:

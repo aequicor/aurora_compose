@@ -10,6 +10,28 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal val page = Page(
     section = GallerySection.Composer,
+    codeName = "AddressField",
+    spec = Specification(
+        anatomy = AuroraStrings.AddressAnatomy,
+        variants = AuroraStrings.AddressVariants,
+        states = AuroraStrings.AddressStates,
+        behavior = AuroraStrings.AddressBehavior,
+        input = AuroraStrings.AddressInput,
+        keyboard = AuroraStrings.AddressKeyboard,
+        accessibility = AuroraStrings.AddressAccessibility,
+        sizing = ComponentSizing(AuroraStrings.AddressLayoutWidth, AuroraStrings.AddressLayoutHeight,
+            AuroraStrings.AddressLayoutPadding),
+        requirements = listOf(WidgetRequirement("ADDR-01", AuroraStrings.AddressCheck, AuroraStrings.AddressExpectation)),
+        api = listOf(
+            ApiParameter("value: String", AuroraStrings.ApiValue),
+            ApiParameter("onValueChange: (String) → Unit", AuroraStrings.ApiOnValueChange),
+            ApiParameter("label: String", AuroraStrings.ApiFieldLabel),
+            ApiParameter("clearLabel: String", AuroraStrings.AddressApiClear),
+            ApiParameter("invalidLabel: String", AuroraStrings.AddressApiInvalid),
+            ApiParameter("modifier: Modifier = Modifier", AuroraStrings.ApiModifier),
+        ),
+        tokens = listOf(Token.Body, Token.LabelText, Token.Gap, Token.Border, Token.Error, Token.Fast),
+    ),
     title = AuroraStrings.AddressField,
     keywords = "AddressField",
     searchAliases = AuroraStrings.AddressKeywords,

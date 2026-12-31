@@ -147,12 +147,17 @@ internal fun PropertyRow(
 }
 
 @Composable
-internal fun PropertyText(name: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+internal fun PropertyText(
+    name: String, value: String, secret: Boolean = false, multiline: Boolean = false, onChange: (String) -> Unit,
+) {
     val playback = LocalPlayback.current
     PropertyRow(name) {
         AuroraTextInput(
             value, { playback?.release(); onChange(it) }, label = name,
-            modifier = Modifier.testTag("edit-$name").background(Aurora.colors.background, Aurora.shapes.small),
+            modifier = Modifier.testTag("edit-$name")
+                .then(if (multiline) Modifier.height(100.dp) else Modifier)
+                .background(Aurora.colors.background, Aurora.shapes.small),
+            singleLine = !multiline,
             textStyle = Aurora.typography.label,
             transformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         ) { _, editor ->

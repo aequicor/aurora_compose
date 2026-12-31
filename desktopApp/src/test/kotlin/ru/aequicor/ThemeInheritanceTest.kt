@@ -15,6 +15,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.components.*
+import ru.aequicor.uikit.components.text_fields.material_classic.AuroraMaterialTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.plain.AuroraPlainTextField
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.*
 import kotlin.test.*

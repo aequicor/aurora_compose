@@ -5,6 +5,8 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasAnyAncestor
 
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -25,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
@@ -80,9 +84,10 @@ class GalleryPreferencesTest {
         onNodeWithText(latest.page.description.ru).assertExists()
         assertEquals(emptyMap(), saved)
         capture("ru-light")
-        onNodeWithTag("section-Composer").performScrollTo().onChildAt(0).performClick()
+        onNodeWithTag("group-Components/ai-chat").onChildAt(0).performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag("catalog-Components/ai-chat").performScrollToNode(hasTestTag("catalog-card-todo-list"))
         onNodeWithTag("catalog-card-todo-list").performScrollTo().performClick()
-        onNodeWithText("План работы").assertExists()
+        onNode(hasText("План работы") and hasAnyAncestor(hasTestTag("live-preview"))).assertExists()
         onNodeWithContentDescription("Тёмная тема").performMouseInput { click(center) }
         onNodeWithText("Код").performClick()
         onNodeWithText("title = \"План работы\"", substring = true).assertExists()
@@ -90,7 +95,7 @@ class GalleryPreferencesTest {
         english.requestFocus()
         english.performKeyInput { pressKey(Key.Enter) }
         english.assertIsSelected()
-        onNodeWithContentDescription("Copy").assertExists()
+        onNode(hasContentDescription("Copy") and hasAnyAncestor(hasTestTag("property-editor"))).assertExists()
         onNodeWithText("title = \"Implementation plan\"", substring = true).assertExists()
         assertEquals(mapOf("language" to "en", "theme" to "dark"), saved)
 

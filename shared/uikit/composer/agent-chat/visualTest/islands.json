@@ -1,0 +1,38 @@
+{
+  "mono-settings": {
+    "name": "codex-clipboard-7ca87a54-f1ce-4619-a6e3-7d735be8e846.png",
+    "sha256": "5c57a9537893b65f4df782e13dde851407ee9998cdae81a0feb31897aac1ff64",
+    "bytes": 13325,
+    "size": [
+      606,
+      108
+    ]
+  },
+  "mono-composer": {
+    "name": "codex-clipboard-0025b91f-c8f7-42a0-ae25-afd2d2eaff49.png",
+    "sha256": "35b45d9c0e2ea07ecde91fcc562eaae87ed9cd26731edf7cbc309b24b3b7061b",
+    "bytes": 21318,
+    "size": [
+      1556,
+      154
+    ]
+  },
+  "classic-settings": {
+    "name": "codex-clipboard-9fc92bfa-c2ce-4534-8650-6e6611d4ef6d.png",
+    "sha256": "29763ed49948115c65692adcbf4b34f9cf4aff0d9386aaee42063b3de1df16bb",
+    "bytes": 26123,
+    "size": [
+      612,
+      78
+    ]
+  },
+  "classic-composer": {
+    "name": "codex-clipboard-78fc6a7e-5950-4092-bfe6-2e643d0a15c7.png",
+    "sha256": "a7436e90625187d1fc7fdadd4c4ea46f65270e7b1cdbd3bd01d4e1dd796db547",
+    "bytes": 68279,
+    "size": [
+      1552,
+      152
+    ]
+  }
+}

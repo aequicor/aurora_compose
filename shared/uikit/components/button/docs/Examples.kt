@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import ru.aequicor.uikit.components.*
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
 import ru.aequicor.uikit.gallery.forCode
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora

@@ -127,7 +127,7 @@ class AuroraTooltipTest {
         onNodeWithTag("catalog-search").performTextClearance()
         val swatch = onNodeWithText("colors.primary")
         swatch.performMouseInput { moveTo(center) }
-        onNode(hasText("#3F1D62") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        onNode(hasText("#176244") and hasAnyAncestor(isPopup())).assertIsDisplayed()
         checkSwatch(auroraLightColors().primary, auroraLightColors().textPrimary)
         save("light-hover")
         swatch.performMouseInput { click() }
@@ -163,13 +163,16 @@ class AuroraTooltipTest {
             }
         }
         val expected = mapOf(
-            Token.Primary to "#DCD4E8", Token.Fast to "172ms", Token.Small to "11 dp", Token.Pill to "50%",
+            Token.Primary to "#94DAB4", Token.Fast to "172ms", Token.Small to "11 dp", Token.Pill to "50%",
             Token.Padding to "19 dp", Token.Gap to "9.5 dp", Token.FocusRing to "3 dp", Token.Body to "15 / 22 sp",
         )
         for (token in Token.entries) {
             runOnUiThread {
                 target = null
-                page = pages.first { token in it.page.spec!!.tokens }
+                // The menu case checks its tooltip against the surface swatch above it.
+                // Other components can use this motion token without listing that swatch.
+                page = if (token == Token.Menu) GalleryCatalog.requireById("dropdown-menu")
+                    else pages.first { token in it.page.spec!!.tokens }
             }
             val link = onNodeWithText(token.path).performScrollTo()
             link.performMouseInput { moveTo(center) }

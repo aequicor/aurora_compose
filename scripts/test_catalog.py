@@ -7,6 +7,36 @@ import theme
 
 
 class GuardTest(unittest.TestCase):
+    def test_group_paths_keep_stable_ids_and_nested_page_packages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            parts = "ai_chat/tools/tool_result"
+            entry = catalog.scaffold(root, "components", parts)
+            self.assertEqual(root / "components" / parts, entry)
+            self.assertEqual([entry], catalog.entries(root))
+            self.assertEqual("tool-result", catalog.page_id(entry))
+            self.assertIn("package ru.aequicor.uikit.pages.ai_chat.tools.tool_result",
+                          (entry / "docs/Page.kt").read_text())
+            for invalid in ("tool-result", "tool_result", "other/tool_result",
+                            "other/sub-group/different", "ai_chat/tools/tool_result/another", "../outside"):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    catalog.scaffold(root, "components", invalid)
+            (entry / "docs/Page.kt").unlink()
+            self.assertTrue(any("missing docs" in s for s in catalog.validate(root)))
+
+    def test_widget_scaffold_includes_acceptance_requirements(self):
+        with tempfile.TemporaryDirectory() as folder:
+            widget = catalog.scaffold(Path(folder), "composer", "sample-widget")
+            code = (widget / "docs/Page.kt").read_text()
+            self.assertIn('WidgetRequirement("SAMPLE-WIDGET-01"', code)
+            self.assertIn('keyboard = AuroraStrings.SampleWidgetKeyboard', code)
+            self.assertIn('sizing = ComponentSizing(', code)
+            self.assertNotIn('__WIDGET_SPEC__', code)
+            for language in ("ru", "en", "es", "fr", "de", "pt"):
+                labels = (widget / "strings" / (language + ".properties")).read_text()
+                for key in ("Keyboard", "Check", "Expectation"):
+                    self.assertIn(f"SampleWidget{key}=", labels)
+
     def test_scaffold_uses_typed_strings_in_all_languages(self):
         with tempfile.TemporaryDirectory() as folder:
             entry = catalog.scaffold(Path(folder), "components", "sample-tile")

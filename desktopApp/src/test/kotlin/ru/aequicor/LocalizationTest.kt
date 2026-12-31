@@ -107,7 +107,8 @@ class LocalizationTest {
     fun liveSwitchUpdatesCodeAndKeepsThePage() = runDesktopComposeUiTest(width = 1280, height = 900) {
         val settings = Settings()
         setContent { UIKitRoot(preferences = settings) }
-        onNodeWithTag("section-Components").performScrollTo().onChildAt(0).performClick()
+        onNodeWithTag("section-Components").onChildAt(0).performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithTag("catalog-Components").performScrollToNode(hasTestTag("catalog-card-animated-collapsing-items"))
         onNodeWithTag("catalog-card-animated-collapsing-items").performScrollTo().performClick()
         onNodeWithText("Код").performClick()
         for (language in GalleryLanguage.entries) {

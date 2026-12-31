@@ -6,7 +6,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.components.CompactButtonSize
-import ru.aequicor.uikit.components.AuroraOutlinedTextField
+import ru.aequicor.uikit.components.text_fields.outlined.AuroraOutlinedTextField
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings

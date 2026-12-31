@@ -1,6 +1,11 @@
 package ru.aequicor.uikit.gallery
 
+import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.GalleryLanguage
+
+/** Keep the assembled chat in Widgets. Its reusable parts share this catalog group. */
+internal val aiChat = GalleryGroup(GallerySection.Components, "ai-chat", AuroraStrings.AiChat)
+internal val aiChatItems = aiChat.child("items", AuroraStrings.AiChatParts)
 
 /** A group is shared by its pages. Only the pages themselves get component IDs. */
 class GalleryGroup private constructor(

@@ -3,6 +3,7 @@ package ru.aequicor.uikit.gallery
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import ru.aequicor.uikit.theme.ThemeMode
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.tokens.GalleryLanguage
 
 interface GalleryPreferences {
@@ -18,12 +19,16 @@ internal expect fun updateGalleryDocument(language: String, background: Color)
 /** Only explicit choices are stored. */
 internal class GallerySettings(private val preferences: GalleryPreferences) {
     private val themeKey = "theme"
+    private val paletteKey = "palette"
     private val languageKey = "language"
 
     fun theme(): ThemeMode = when (read(themeKey)) {
         "dark" -> ThemeMode.AuroraDark
         else -> ThemeMode.AuroraLight
     }
+
+    fun palette(): AuroraPalette = if (read(paletteKey) == "monochrome") AuroraPalette.Monochrome else AuroraPalette.Classic
+    fun savePalette(value: AuroraPalette) = write(paletteKey, value.name.lowercase())
 
     fun language(): GalleryLanguage =
         GalleryLanguage.fromCode(read(languageKey)) ?: GalleryLanguage.Default

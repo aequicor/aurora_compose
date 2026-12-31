@@ -1,0 +1,52 @@
+package ru.aequicor.specimens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.*
+import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.AuroraButton
+import ru.aequicor.uikit.components.ai_chat.AuroraWorkHistory
+
+@Composable
+fun CompletedHistoryExample() {
+    AuroraWorkHistory(listOf(
+        WorkStep("lint", "Проверка стиля", WorkStatus.Completed, summary = "Ошибок нет"),
+    ))
+}
+
+@Composable
+fun ControlledHistoryExample() {
+    var open by remember { mutableStateOf(false) }
+    val steps = listOf(
+        WorkStep("read", "Чтение проекта", WorkStatus.Completed),
+        WorkStep("check", "Проверка сборки", WorkStatus.Running),
+    )
+    Column {
+        AuroraWorkHistory(steps, title = "План", expanded = open, onExpandedChange = { open = it })
+        AuroraButton(if (open) "Скрыть" else "Показать", { open = !open })
+    }
+}
+
+@Composable
+fun LiveHistoryExample() {
+    var running by remember { mutableStateOf(true) }
+    val status = if (running) WorkStatus.Running else WorkStatus.Completed
+    val calls = listOf(ToolEvent("build", "Сборка", status, "Модули проверены"))
+    Column {
+        AuroraWorkHistory(listOf(
+            WorkStep("verify", "Проверки", status, calls, if (running) "Идёт сборка" else "Готово"),
+        ))
+        AuroraButton(if (running) "Завершить" else "Повторить", { running = !running })
+    }
+}
+
+@Composable
+fun NestedHistoryExample() {
+    val check = ToolEvent(
+        "verify", "Запуск тестов", WorkStatus.Completed,
+        details = "12 тестов пройдено", command = "gradle check", tool = ToolKind.Command,
+    )
+    AuroraWorkHistory(
+        listOf(WorkStep("tests", "Тесты", WorkStatus.Completed, listOf(check), "Успешно")),
+        expanded = true,
+    )
+}

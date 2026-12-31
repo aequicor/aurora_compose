@@ -14,24 +14,64 @@ class ApiDefaultsTest {
     // The kit declares public parameters one per line with the closing parenthesis at column zero.
     private val declaration = Regex("""(?ms)^fun (?:<[^>]+> )?(?:Modifier\.)?(\w+)\(\n(.*?)^\)""")
 
+    // Widget contracts also document the value objects passed to the entry point.
+    private val constructor = Regex("""(?ms)^(?:data )?class (\w+)\(\n(.*?)^\)""")
+
+    private val nested = Regex("""(?ms)^    data class (\w+)\(\n(.*?)^    \)""")
+    private val owner = Regex("""(?m)^sealed (?:interface|class) (\w+)\b""")
+
     @Test
     fun documentedParametersMatchKotlinDeclarations() {
-        val folders = File("uikit").walkTopDown().maxDepth(2)
-            .filter { it.resolve("docs/Page.kt").isFile }.associateBy { it.name }
+        val folders = File("uikit").walkTopDown().filter {
+            it.isFile && it.name == "Page.kt" && it.parentFile.name == "docs"
+        }.map { it.parentFile.parentFile }.associateBy { it.name.replace('_', '-') }
         for (component in GalleryCatalog.components) {
             val spec = component.page.spec ?: continue
             // The design guide combines examples from several APIs.
             if (component.section == GallerySection.Design) continue
-            val declarations = folders.getValue(component.id).resolve("commonMain").walkTopDown()
+            val includesModels = component.section == GallerySection.Composer || component.page.group?.path?.firstOrNull()?.id == "ai-chat"
+            val folder = folders.getValue(component.id)
+            val directories = folder.relativeTo(File("uikit")).invariantSeparatorsPath.split('/').drop(1).dropLast(1)
+            assertEquals(component.page.group?.path.orEmpty().map { it.id.replace('-', '_') }, directories, component.id)
+            val sourceRoots = buildList {
+                add(folder.resolve("commonMain"))
+                // AI-chat parts use the public message and request models owned by the widget.
+                if (component.page.group?.path?.firstOrNull()?.id == "ai-chat") {
+                    add(folders.getValue("agent-chat").resolve("commonMain"))
+                }
+            }
+            val declarations = sourceRoots.asSequence().flatMap { it.walkTopDown() }
                 .filter { it.extension == "kt" }
-                .flatMap { declaration.findAll(it.readLines().joinToString("\n")) }
-                .groupBy({ it.groupValues[1] }, { match ->
-                    match.groupValues[2].trim().lines().map { it.trim().removeSuffix(",").replace("->", "→") }
+                .flatMap { file ->
+                    val source = file.readLines().joinToString("\n")
+                    val functions = declaration.findAll(source)
+                    val matches = if (includesModels) functions + constructor.findAll(source) + nested.findAll(source)
+                    else functions
+                    matches.mapNotNull { match ->
+                        val name = match.groupValues[1]
+                        val qualifier = if (match.value.startsWith("    ")) {
+                            // An internal sealed type may also contain nested declarations.
+                            val enclosing = owner.findAll(source.substring(0, match.range.first)).lastOrNull()
+                                ?: return@mapNotNull null
+                            enclosing.groupValues[1] + "."
+                        } else ""
+                        (qualifier + name) to match
+                    }
+                }
+                .groupBy({ it.first }, { (_, match) ->
+                    match.groupValues[2].trim().lines().filterNot { it.trimStart().startsWith("/**") }.map {
+                        it.trim().removePrefix("override ").removePrefix("val ").removeSuffix(",").replace("->", "→")
+                    }
                 })
-            val main = declarations.keys.single {
+            val main = if (includesModels) requireNotNull(component.page.codeName)
+            else declarations.keys.single {
                 it.removePrefix("Aurora").lowercase() == component.id.replace("-", "")
             }
             assertEquals(declarations.getValue(main).single(), spec.api.map(ApiParameter::signature), component.id)
+            if (component.id == "templates") {
+                val documented = listOf(main) + spec.parts.map { it.name }
+                assertEquals(declarations.keys.filter { it.endsWith("Template") }.sorted(), documented.sorted())
+            }
             if (component.id == "dropdown-menu") {
                 val documented = listOf(main) + (spec.overloads + spec.parts).map { it.name }
                 assertEquals(declarations.flatMap { (name, functions) -> functions.map { name } }.sorted(), documented.sorted())

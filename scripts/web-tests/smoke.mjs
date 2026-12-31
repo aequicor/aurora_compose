@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import http from 'node:http';
+import { serveDistribution, paint, clickCenter } from './distribution.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
@@ -10,40 +10,10 @@ const prefix = '/aurora_compose/';
 const html = await fs.readFile(path.join(dist, 'index.html'), 'utf8');
 const cdnScript = html.match(/<script\b[^>]*src="(https:\/\/[^" ]+\/webApp\.js)"/);
 const cdnBase = cdnScript?.[1].replace(/webApp\.js$/, '');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-  '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2' };
 await fs.mkdir(output, { recursive: true });
-
-async function asset(relative) {
-  const file = path.resolve(dist, relative);
-  assert.ok(file.startsWith(`${dist}${path.sep}`), `Path outside distribution: ${relative}`);
-  return { body: await fs.readFile(file), contentType: mime[path.extname(file)] ?? 'application/octet-stream' };
-}
-
-// A real HTTP origin with no root-level assets catches broken project-site URLs.
-const server = http.createServer(async (request, response) => {
-  try {
-    const url = new URL(request.url, 'http://localhost');
-    if (url.pathname === '/favicon.ico') { response.writeHead(204).end(); return; }
-    if (!url.pathname.startsWith(prefix)) { response.writeHead(404).end(); return; }
-    const file = await asset(decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html');
-    response.writeHead(200, { 'Content-Type': file.contentType });
-    response.end(file.body);
-  } catch {
-    response.writeHead(404).end();
-  }
-});
-await new Promise((resolve, reject) => {
-  server.once('error', reject);
-  server.listen(0, '127.0.0.1', resolve);
-});
-const origin = `http://127.0.0.1:${server.address().port}`;
+const { origin, asset, server } = await serveDistribution(dist, prefix);
 const results = [];
 let browser;
-
-async function paint(page) {
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-}
 
 // Compose exposes invisible semantics to screen readers. Use those bounds to
 // inspect the actual pixels in the screenshot, including the editable glyphs.
@@ -99,15 +69,12 @@ async function checkCanvasText(page, dark) {
   await checkInk(page, clip, dark ? [255, 255, 255] : [16, 17, 20], 100);
 }
 
-async function clickCenter(page, locator) {
-  const { x, y, width, height } = await locator.boundingBox();
-  await page.mouse.click(x + width / 2, y + height / 2);
-}
-
 async function checkDropdownText(page) {
   const brand = await page.getByText('Aurora UI Kit', { exact: true }).boundingBox();
   const before = await page.screenshot({ clip: brand });
-  const item = page.getByRole('radio', { name: 'Все', exact: true });
+  // StatePreview is shared by all component pages. Its first choice depends on the latest
+  // component and isn't necessarily the "All" preset from the text-field examples.
+  const item = page.locator('#preview-state-option-0');
   await clickCenter(page, page.locator('#preview-state'));
   await item.waitFor();
   await paint(page);
@@ -261,6 +228,10 @@ async function checkPinchZoom(page) {
 async function snapshot(page, name) {
   await paint(page);
   await page.mouse.move(0, 0);
+  await page.locator('#preview-state').first().waitFor({state: 'attached'});
+  // The streaming demonstration emits new data for longer than the transition timeout.
+  // Verify its final, stable state here. streaming-text.mjs measures the active frames.
+  await page.locator('#stream-status').first().waitFor({state: 'detached', timeout: 15000});
   // Compose animations run in Wasm rather than CSS. Wait for the rendered pixels to settle.
   let png;
   let stableFrames = 0;

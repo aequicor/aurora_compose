@@ -8,6 +8,7 @@
     "desktopApp/build",
     "local.properties",
     "shared/build",
+    "uikit/build",
     "webApp/build"
   ]
 }

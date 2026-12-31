@@ -63,7 +63,8 @@ class LiveSnippetTest {
             for ((index, topic) in requireNotNull(entry.page.spec).usage.withIndex()) {
                 val section = onNodeWithTag("usage-$index")
                 section.performScrollTo().assertIsDisplayed()
-                onNodeWithText(topic.title.ru).assertIsDisplayed()
+                onNode(hasText(topic.title.ru) and hasAnyAncestor(hasTestTag("usage-$index")) and
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertIsDisplayed()
                 val preview = onNodeWithTag("usage-preview-$index").assertIsDisplayed()
                 val controls = (hasSetTextAction() or hasClickAction()) and hasAnyAncestor(hasTestTag("usage-preview-$index"))
                 assertTrue(onAllNodes(controls).fetchSemanticsNodes().isNotEmpty(), "$id $index")
@@ -209,18 +210,28 @@ class LiveSnippetTest {
         show { id }
         for (entry in GalleryCatalog.bySection(GallerySection.Components)) {
             runOnUiThread { id = entry.id }
-            onNodeWithText("Код").performClick()
+            onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
             val original = copy(id)
             assertContains(original, requireNotNull(entry.page.codeName) + "(")
-            onNodeWithText("Свойства").performClick()
+            onNode(hasText("Свойства") and hasAnyAncestor(hasTestTag("property-editor"))).performClick()
             when (id) {
                 "button", "badge", "dropdown-menu", "tooltip" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
                 "card" -> onNodeWithTag("edit-content").performTextReplacement("Пример № 2")
                 "icon-button" -> onNodeWithTag("edit-contentDescription").performTextReplacement("Пример № 2")
+                "chat-message", "prompt-composer", "chat-reference", "thinking" -> onNodeWithTag("edit-text").performTextReplacement("Пример № 2")
+                "chat-attachment", "model-option" -> onNodeWithTag("edit-name").performTextReplacement("Пример № 2")
+                "chat-code" -> onNodeWithTag("edit-source").performTextReplacement("Пример № 2")
+                "agent-request" -> onNodeWithTag("edit-prompt").performTextReplacement("Пример № 2")
+                "model-picker" -> onNodeWithTag("edit-engineLabel").performTextReplacement("Пример № 2")
+                "todo-item", "suggestion-item", "tool-call", "tool-output", "work-step",
+                "message-actions", "work-history", "chat-suggestions", "tool-result", "todo-list",
                 "animated-collapsing-items" -> onNodeWithTag("edit-title").performTextReplacement("Пример № 2")
+                "streaming-text" -> onNodeWithTag("edit-activeLabel").performTextReplacement("Пример № 2")
                 else -> onNodeWithTag("edit-label").performTextReplacement("Пример № 2")
             }
-            onNodeWithText("Код").performClick()
+            onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
             val edited = copy("$id-edited")
             assertNotEquals(original, edited)
             assertContains(edited, "\"Пример № 2\"")
@@ -241,7 +252,8 @@ class LiveSnippetTest {
             onNode(hasText(AuroraStrings.Profile.ru) and hasAnyAncestor(isPopup())).performClick()
         }
         onNodeWithTag("edit-disabled").performClick()
-        onNodeWithText("Код").performClick()
+        onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         val edited = copy("menu-custom")
         assertContains(edited, "text = \"Файл \\\"A\\\" \\\\ \\\$folder\"")
         assertContains(edited, "style = AuroraDropdownMenuTriggerStyle.Underlined")
@@ -255,7 +267,8 @@ class LiveSnippetTest {
         onNodeWithTag("edit-icon").performClick()
         onNodeWithTag("edit-icon-2").performClick()
         onNodeWithTag("edit-contentDescription").performTextReplacement("Найти")
-        onNodeWithText("Код").performClick()
+        onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         val initial = copy("icon-search")
         assertContains(initial, "icon = AuroraIcons.Search")
         assertContains(initial, "mutableStateOf(false)")
@@ -273,7 +286,8 @@ class LiveSnippetTest {
             onNodeWithTag("edit-$name").performClick()
             onNodeWithTag("edit-$name-$index").performClick()
         }
-        fun code() = onNodeWithText("Код").performClick()
+        fun code() = onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
 
         choose("style", 2)
         onNodeWithTag("edit-leadingIcon").performClick()
@@ -326,7 +340,8 @@ class LiveSnippetTest {
         onNodeWithTag("edit-value").performTextReplacement("example.org")
         onNodeWithTag("edit-placeholder").performTextReplacement("Ваш сайт")
         onNodeWithTag("edit-enabled").performClick()
-        onNodeWithText("Код").performClick()
+        onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         val code = copy("prefix-custom")
         assertContains(code, "prefix = \"https://docs.\"")
         assertContains(code, "mutableStateOf(\"example.org\")")
@@ -334,14 +349,16 @@ class LiveSnippetTest {
         assertContains(code, "enabled = false")
 
         runOnUiThread { id = "outlined-text-area" }
-        onNodeWithText("Код").performClick()
+        onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         onAllNodes(hasSetTextAction() and hasAnyAncestor(hasTestTag("live-preview")))[0]
             .performTextReplacement("первая\nвторая")
         assertContains(copy("multiline"), "первая\\nвторая")
 
         runOnUiThread { id = "password-text-field" }
         onNodeWithTag("edit-value").performTextReplacement("not-a-real-secret")
-        onNodeWithText("Код").performClick()
+        onNode(hasText("Код") and hasAnyAncestor(hasTestTag("property-editor")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         assertFalse(copy("password").contains("not-a-real-secret"))
     }
 }

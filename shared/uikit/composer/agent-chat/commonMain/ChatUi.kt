@@ -1,0 +1,181 @@
+package ru.aequicor.uikit.chat
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.IntRect
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import ru.aequicor.uikit.tokens.AuroraStrings as S
+
+/** An embedded part keeps its own transient UI state without owning a conversation feed. */
+@Composable
+internal fun rememberStandaloneChatUi(
+    state: AgentChatState,
+    onAction: (ChatAction) -> Unit,
+    services: ChatServices,
+): ChatUi = key(state) {
+    val scope = rememberCoroutineScope()
+    val actions = rememberUpdatedState(onAction)
+    val dependencies = rememberUpdatedState(services)
+    remember(state, scope, actions, dependencies) {
+        ChatUi(state, scope, actions, dependencies, hasFeed = false)
+    }
+}
+
+/** Presentation-only state scoped to the visible instance, not serialized with the conversation. */
+@Stable
+internal class ChatUi(
+    val state: AgentChatState,
+    val scope: CoroutineScope,
+    private val host: State<(ChatAction) -> Unit>,
+    private val dependencies: State<ChatServices>,
+    private val hasFeed: Boolean = true,
+) {
+    val services get() = dependencies.value
+    var visibleBounds by mutableStateOf(IntRect.Zero)
+    var barBounds by mutableStateOf(IntRect.Zero)
+    val input = FocusRequester()
+    val reading = ReadingPosition()
+    val feed get() = reading.list
+    private var childId by mutableStateOf<String?>(null)
+    var child: String?
+        get() = childId
+        set(value) {
+            if (value != childId) navigation.cancel()
+            childId = value
+        }
+    var notice by mutableStateOf<S?>(null)
+    var importing by mutableStateOf(false)
+    var review by mutableStateOf<List<ChatFile>>(emptyList())
+    var preview by mutableStateOf<ChatFile?>(null)
+    var editFile by mutableStateOf<ChatFile?>(null)
+    private val disclosures = mutableMapOf<Pair<String?, String>, WorkDisclosure>()
+    val selection = TranscriptSelection()
+    val navigation = ReferenceNavigation()
+
+    fun disclosure(id: String, running: Boolean) =
+        disclosures.getOrPut(child to id) { WorkDisclosure(running) }
+
+    val shown = state.snapshot.messages.mapTo(mutableSetOf()) { it.id }
+
+    fun emit(effect: ChatAction?) { if (effect != null) host.value(effect) }
+    fun focusInput() { if (child == null) input.requestFocus() }
+
+    fun send() {
+        if (importing || review.isNotEmpty()) return
+        val effect = state.send(services.clock()) ?: return
+        navigation.cancel()
+        selection.clear()
+        emit(effect)
+        if (!hasFeed) return
+        reading.following = true
+        scope.launch { feed.scrollToItem(0) }
+    }
+
+    fun jump(reference: MessageReference) {
+        navigation.cancel()
+        val id = reference.sourceId
+        val messages = state.snapshot.messages
+        val at = messages.indexOfFirst { it.id == id }
+        when {
+            id == null -> notice = S.ChatUnavailable
+            !hasFeed -> emit(ChatAction.OpenSource(state.chatId, id))
+            at < 0 -> {
+                notice = S.ChatUnavailable
+                emit(ChatAction.OpenSource(state.chatId, id))
+            }
+            else -> {
+                child = null
+                selection.clear()
+                reading.following = at == messages.lastIndex
+                val agent = messages[at] as? AgentMessage
+                if (agent != null) {
+                    val work = disclosure(id, agent.status == ReplyStatus.Running)
+                    // The reply may have finished while its row was offscreen.
+                    // Apply the automatic fold before the user's explicit reveal.
+                    work.update(agent.status == ReplyStatus.Running)
+                    work.reveal(reference.target)
+                    if (reference.target.part == MessagePart.Interim) {
+                        if (agent.steps.isNotEmpty()) work.open = true
+                        work.interimOpen = true
+                    }
+                }
+                navigation.pending = ReferenceJump(id, reference.target)
+            }
+        }
+    }
+
+    fun importFiles(operation: suspend () -> List<ChatFile>) {
+        if (importing || !state.snapshot.capabilities.attachments) return
+        importing = true
+        scope.launch {
+            try {
+                val files = operation()
+                if (files.isNotEmpty() && state.snapshot.capabilities.attachments) review = review + files
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                notice = S.ChatInputFailed
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    fun perform(operation: suspend () -> Unit) {
+        scope.launch {
+            try { operation() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { notice = S.ChatInputFailed }
+        }
+    }
+}
+
+@Stable
+internal class WorkDisclosure(initiallyRunning: Boolean) {
+    var open by mutableStateOf(initiallyRunning)
+    var running by mutableStateOf(initiallyRunning)
+    var interimOpen by mutableStateOf<Boolean?>(null)
+    val steps = mutableStateMapOf<String, Boolean>()
+    val events = mutableStateMapOf<Pair<String, String>, Boolean>()
+
+    fun fullyExpanded(history: List<WorkStep>, touch: Boolean): Boolean = open && history.all { step ->
+        val visible = step.standalone(touch) || !step.expandable || steps[step.id] == true ||
+            (step.status == WorkStatus.Running && steps[step.id] == null)
+        visible && step.events.all { !it.disclosable || events[step.id to it.id] == true }
+    }
+
+    fun setAll(history: List<WorkStep>, value: Boolean) {
+        if (running) return
+        open = value
+        for (step in history) {
+            if (step.expandable) steps[step.id] = value
+            for (event in step.events) {
+                if (event.disclosable) events[step.id to event.id] = value
+            }
+        }
+    }
+
+    fun reveal(target: MessageTarget) {
+        if (target.part == MessagePart.History || target.stepId != null) open = true
+        val step = target.stepId ?: return
+        steps[step] = true
+        if (target.eventId != null && target.part != MessagePart.Tool) events[step to target.eventId] = true
+    }
+
+    /** Keep manual choices, not the transient "currently active" expansion. */
+    fun update(active: Boolean) {
+        if (active != running) {
+            running = active
+            open = active
+            interimOpen = null
+        }
+    }
+}
+
+internal val WorkStep.expandable get() = events.isNotEmpty()
+internal fun WorkStep.standalone(touch: Boolean) =
+    !touch && events.size == 1 && summary.isNullOrBlank() && events.first().subagentId == null
+internal val ToolEvent.hasOutput get() = details.isNotEmpty() || command != null || files.isNotEmpty()
+internal val ToolEvent.disclosable get() = hasOutput || (tool != ToolKind.Reasoning && subagentId == null)

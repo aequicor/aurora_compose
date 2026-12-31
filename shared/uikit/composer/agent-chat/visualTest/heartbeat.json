@@ -1,0 +1,65 @@
+{
+  "short": {
+    "file": "aurora-message-short-time.png",
+    "sha256": "006e0d76be4c4d4b6259424729944afd59870364c220e35315620ea06c4a5f6a",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 8920
+  },
+  "wrapped": {
+    "file": "aurora-wrapped-reply-insets.png",
+    "sha256": "b024a56536bcbda3487bf6bca6eceab1d4e25cc242ca25be31092c03ea54359f",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 25368
+  },
+  "user": {
+    "file": "aurora-user-message-trigger.png",
+    "sha256": "ed8a9569c2b891317bd70cb2353979e85305bd8e7707ea8a3ea950d7149e4b13",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 10737
+  },
+  "spacing": {
+    "file": "aurora-message-spacing.png",
+    "sha256": "153b3b0a7be1471040731cbb8e8b5f9db8fd6bd0e9a919e40cf8ca6425a9a3cb",
+    "size": [
+      600,
+      528
+    ],
+    "bytes": 19022
+  },
+  "history": {
+    "file": "aurora-work-access-rest.png",
+    "sha256": "f6e9c19c01427c988d28fbe154581dde1ca864dc1f5005c10ab2da9efc3d95f6",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 34833
+  },
+  "expanded": {
+    "file": "aurora-expanded-work-columns.png",
+    "sha256": "a2253e5246d7f76a13335036bb1cb13d79306d2fa50cf55877ac841b05dd02bf",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 49120
+  },
+  "agenttrigger": {
+    "file": "aurora-agent-message-trigger.png",
+    "sha256": "6a2e03de2ae56e8eb73c658c003bff35c1b129f71d56238a04564f1cbcf31613",
+    "size": [
+      976,
+      528
+    ],
+    "bytes": 26141
+  }
+}

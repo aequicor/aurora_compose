@@ -34,6 +34,7 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 private fun propertyTitle(name: String) = when (name) {
     "reveal" -> AuroraStrings.Reveal
     "scale" -> AuroraStrings.Scale
+    "arrow" -> AuroraStrings.ChatArrow
     "alpha" -> AuroraStrings.Opacity
     "height" -> AuroraStrings.Height
     "width" -> AuroraStrings.Width

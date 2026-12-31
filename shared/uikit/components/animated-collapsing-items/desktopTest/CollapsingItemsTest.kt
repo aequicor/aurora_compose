@@ -135,7 +135,10 @@ class CollapsingItemsTest {
         save("hint")
         motion.performClick()
         onNodeWithTag("catalog-Motion").assertIsDisplayed()
-        onAllNodesWithText("Motion principles").onFirst().assertIsDisplayed()
+        onNode(hasText("Motion principles") and hasAnyAncestor(hasTestTag("section-Motion")))
+            .assertIsDisplayed()
+        onNode(hasText("Motion principles") and hasAnyAncestor(hasTestTag("catalog-Motion")))
+            .assertIsDisplayed()
         onNodeWithText("Dropdown Menu").assertExists()
         onNodeWithContentDescription("Collapse group Components").assertExists()
         onNodeWithContentDescription("Collapse group Motion").assertExists()
@@ -171,7 +174,7 @@ class CollapsingItemsTest {
         grid.performScrollToNode(hasTestTag("catalog-card-plain-text-field"))
         onNodeWithTag("catalog-card-plain-text-field").performScrollTo().performClick()
         onNode(hasText("Plain Text Field") and isSelected()).assertExists()
-        onNodeWithText("Home").performClick()
+        onNodeWithText("Home").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithTag("catalog-all").assertIsDisplayed()
     }
 

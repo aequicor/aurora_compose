@@ -1,0 +1,67 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+package io.github.aequicor.heartbeat.features.aistudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.*
+import io.github.aequicor.heartbeat.designsystem.components.HbAuroraFont
+import io.github.aequicor.heartbeat.designsystem.components.HbDesktopFocusIndication
+import io.github.aequicor.heartbeat.designsystem.foundation.HbAppearance
+import io.github.aequicor.heartbeat.designsystem.theme.HbTheme
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.inlineFixture
+import org.jetbrains.skia.Image
+import java.io.File
+import kotlin.test.Test
+
+class InlineQuoteReferenceTest {
+    @Test fun keyboard() {
+        val dir = File("build/inline-quote").apply { mkdirs() }
+        for (width in listOf(320, 720)) runDesktopComposeUiTest(width, 224) {
+            val refs = inlineFixture()
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                    HbTheme(appearance = HbAppearance.Light, fontFamily = HbAuroraFont()) {
+                        HbDesktopFocusIndication(Modifier.fillMaxSize().background(Color.White)) {
+                            Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp)) {
+                                AuroraReferenceEditor(refs, "test", null, false, 160.dp, false, {}, {}, null,
+                                    selectionStart = 2, selectionEnd = 2)
+                            }
+                        }
+                    }
+                }
+            }
+    
+            val field = onNode(hasSetTextAction())
+            field.requestFocus()
+            waitForIdle()
+            mainClock.autoAdvance = false
+            val trace = StringBuilder("name\tstart\tend\tleft\ttop\twidth\theight\n")
+            fun capture(label: String, arrow: Key? = null) {
+                if (arrow != null) field.performKeyInput { pressKey(arrow) }
+                mainClock.advanceTimeBy(48)
+                waitForIdle()
+                val node = field.fetchSemanticsNode()
+                val range = node.config[SemanticsProperties.TextSelectionRange]
+                val box = node.boundsInRoot
+                trace.appendLine(listOf(label, range.start, range.end, box.left, box.top, box.width, box.height).joinToString("\t"))
+                val png = Image.makeFromBitmap(captureToImage().asSkiaBitmap()).encodeToData()!!
+                dir.resolve("$width-$label.png").writeBytes(png.bytes)
+            }
+            capture("initial")
+            repeat(4) { capture("right-$it", Key.DirectionRight) }
+            repeat(4) { capture("left-$it", Key.DirectionLeft) }
+            repeat(2) { capture("down-$it", Key.DirectionDown) }
+            repeat(2) { capture("up-$it", Key.DirectionUp) }
+            dir.resolve("$width.tsv").writeText(trace.toString())
+        }
+    }
+}

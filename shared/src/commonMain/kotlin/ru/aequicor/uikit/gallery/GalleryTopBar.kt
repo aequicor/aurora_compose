@@ -34,6 +34,7 @@ import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.components.dropdown.*
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.theme.ThemeMode
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.GalleryLanguage
@@ -50,6 +51,7 @@ fun GalleryTopBar(
     rail: Boolean = false,
     title: String? = null,
     localizedTitle: Label? = null,
+    onPaletteChange: ((AuroraPalette) -> Unit)? = null,
 ) {
     val colors = Aurora.colors
     val spacing = Aurora.spacing
@@ -77,7 +79,14 @@ fun GalleryTopBar(
             )
             Spacer(Modifier.width(spacing.small))
             BoxWithConstraints(Modifier.weight(1f)) {
-                BrandRow(showName = maxWidth >= 144.dp)
+                val available = maxWidth
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onPaletteChange == null || available >= 78.dp) {
+                        BrandRow(showName = available >= if (onPaletteChange == null) 144.dp else 198.dp)
+                        if (onPaletteChange != null) Spacer(Modifier.width(spacing.small))
+                    }
+                    if (onPaletteChange != null) PalettePicker(available < 282.dp, onPaletteChange)
+                }
             }
             LanguageRow(onLanguageChange, compact = this@BoxWithConstraints.maxWidth < 400.dp)
             Spacer(Modifier.width(spacing.small))

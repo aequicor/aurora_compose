@@ -24,7 +24,8 @@ enum class GalleryLanguage(val code: String) {
     }
 }
 
-internal val LocalGalleryLanguage = staticCompositionLocalOf { GalleryLanguage.Default }
+/** Applications can localize embedded widgets independently from the system language. */
+val LocalGalleryLanguage = staticCompositionLocalOf { GalleryLanguage.Default }
 
 /** Resolve lazily so popups, composed titles and the search index share the same keys. */
 fun interface LocalizedString {

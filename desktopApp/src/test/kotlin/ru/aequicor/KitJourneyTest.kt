@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.jetbrains.skia.EncodedImageFormat
@@ -322,15 +323,14 @@ class KitJourneyTest {
                 for (scenario in profile.scenarios) {
                     onNodeWithTag("scenario-$scenario").performScrollTo().performClick()
                     onNodeWithTag("motion-player").assertExists()
-                    onNodeWithText("Запись недоступна").assertDoesNotExist()
+                    assertTrue(onAllNodesWithText("Запись недоступна").fetchSemanticsNodes().isEmpty(),
+                        "Unavailable recording: ${article.id}/$scenario ($theme)")
                     onNodeWithContentDescription("Время анимации").performSemanticsAction(
                         androidx.compose.ui.semantics.SemanticsActions.SetProgress
                     ) { it(96f) }
                     // Pointer injection can advance the clock by two frames. Choose the earlier
                     // recorded sample on a tie instead of inventing a frame at the requested time.
-                    val folder = File("../shared/uikit").listFiles()!!
-                        .map { it.resolve("${article.motionSource!!.id}/assets/motion") }
-                        .single { it.isDirectory }
+                    val folder = kitFolder(article.motionSource!!.id).resolve("assets/motion")
                     val palette = if (theme.isDark) "dark" else "light"
                     val times = folder.resolve("$scenario-$palette.tsv").readLines().drop(1)
                         .map { it.substringBefore('\t').toInt() }
@@ -368,7 +368,9 @@ class KitJourneyTest {
             runOnUiThread { entry.value = page }
             onNodeWithTag("toolbar-title").assertTextEquals(page.toolbarTitle.ru).assertIsDisplayed()
             val guide = page.page.stage == Stage.Guide
-            onNodeWithText(if (guide) "Команды" else "Код").performClick()
+            // Code can also be an option inside the playground and a related-page link.
+            val tab = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+            onNode(hasText(if (guide) "Команды" else "Код") and tab).performClick()
             if (page.section == GallerySection.Components) {
                 onNode(hasContentDescription("Копировать") and hasAnyAncestor(hasTestTag("property-editor"))).assertExists()
             } else onNodeWithContentDescription("Копировать").assertExists()
@@ -377,7 +379,7 @@ class KitJourneyTest {
                 page.section == GallerySection.Components -> "Свойства"
                 else -> "Пример"
             }
-            onNodeWithText(example).performClick()
+            onNode(hasText(example) and tab).performClick()
             if (page.id in setOf("reader-screen", "icons", "button", "banner", "motion", "colors", "material-text-field")) {
                 save("phone-${page.id}")
             }

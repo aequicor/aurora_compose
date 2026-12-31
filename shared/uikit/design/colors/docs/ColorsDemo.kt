@@ -11,23 +11,12 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.gallery.hexValue
 import ru.aequicor.uikit.gallery.tokenTarget
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.tokens.roles
 
 @Composable
 fun ColorsDemo(modifier: Modifier = Modifier) {
     val c = Aurora.colors
-    val swatches = with(c) {
-        listOf(
-            "primary" to primary, "onPrimary" to onPrimary, "primaryContainer" to primaryContainer,
-            "onPrimaryContainer" to onPrimaryContainer, "background" to background, "surface" to surface,
-            "surfaceContainer" to surfaceContainer, "surfaceInset" to surfaceInset, "border" to border,
-            "borderStrong" to borderStrong, "textPrimary" to textPrimary, "textSecondary" to textSecondary,
-            "textTertiary" to textTertiary, "success" to success, "onSuccess" to onSuccess,
-            "warning" to warning, "danger" to danger, "info" to info,
-            "navigationSelected" to navigationSelected, "navigationHover" to navigationHover,
-            "navigationSelectedHover" to navigationSelectedHover, "chatBackdrop" to chatBackdrop,
-            "menuSurface" to menuSurface,
-        )
-    }
+    val swatches = c.roles()
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         for ((key, color) in swatches) {

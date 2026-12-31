@@ -38,7 +38,7 @@ internal fun recordMotion(
     action: DesktopComposeUiTest.(Int) -> Unit,
 ) {
     if (System.getenv("AURORA_RECORD") != "1") return
-    val folder = File("../shared/uikit").listFiles()!!.map { it.resolve(id) }.single { it.isDirectory }
+    val folder = kitFolder(id)
     require(keyframes == keyframes.distinct().sorted() && keyframes.all { it in 0..steps })
     val pixelWidth = width * PIXELS_PER_DP
     val pixelHeight = height * PIXELS_PER_DP

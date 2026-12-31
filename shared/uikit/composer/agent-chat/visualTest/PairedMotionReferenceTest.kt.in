@@ -1,0 +1,187 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+package io.github.aequicor.heartbeat.features.aistudio.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioAction
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.*
+import io.github.aequicor.heartbeat.designsystem.components.HbAuroraFont
+import io.github.aequicor.heartbeat.designsystem.components.HbDesktopFocusIndication
+import io.github.aequicor.heartbeat.designsystem.foundation.HbAppearance
+import io.github.aequicor.heartbeat.designsystem.theme.HbTheme
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState
+import io.github.aequicor.heartbeat.features.aistudio.presentation.chat.AiStudioScreenState.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.jetbrains.skia.Image
+import java.io.File
+import kotlin.test.Test
+
+class PairedMotionReferenceTest {
+    private val work = listOf(Step("verify", "Проверка повторной отправки", "", StepStatus.Done, events = listOf(
+        WorkEvent("read", "Читаю контракт сессии", "", "Отмена: running → stopping → stopped\nПовторная отправка доступна до running", WorkEventKind.File, StepStatus.Done, detailLabel = "Файл: session-contract.md", operation = ToolOperation.READ),
+        WorkEvent("search", "Ищу обработчик остановки", "", "", WorkEventKind.Search, StepStatus.Done, operation = ToolOperation.SEARCH),
+        WorkEvent("think", "Размышления", "Сопоставляю состояние отмены с повторной отправкой…", "Сопоставляю состояние отмены с повторной отправкой…", WorkEventKind.Thinking, StepStatus.Done),
+    ), result = "Повторная отправка доступна до подтверждения остановки."))
+    private fun reply(text: String, time: String, steps: List<Step> = emptyList(), id: String = "one", prompt: String = "ask") =
+        Reply(id, time, text = text, steps = steps, status = ReplyStatus.Completed, promptId = prompt)
+
+
+    @Test fun pairs() {
+        val dir = File("build/paired-motion").apply { mkdirs() }
+        for (kind in listOf("short", "wide", "tail", "markdown")) runDesktopComposeUiTest(976, 720) {
+            val trace = StringBuilder()
+            val narrow = kind == "short" || kind == "tail"
+            val question = if (narrow) "Готово?" else "Проверь план релиза. Что осталось сделать?"
+            val answer = if (narrow) "Итог." else "Проверки прошли. Осталось сверить интерфейс на узком экране и приложить снимки."
+            val fixtureSteps = if (kind != "markdown") work else work.map { step ->
+                step.copy(events = step.events.map {
+                    if (it.id == "think") it.copy(detailsFormat = DetailFormat.Markdown) else it
+                })
+            }
+            val rows = listOf(reply(answer, "14:06", fixtureSteps), User("ask", "14:02", question)) +
+                List(if (kind == "tail") 20 else 0) { reply("Строка $it", "", id = "older$it", prompt = "q$it") }
+            val live = MutableStateFlow(LiveText())
+            val references = AuroraReferenceInteraction("fixture") {}
+            var expanded by mutableStateOf(false)
+            var stepOpen by mutableStateOf(false)
+            var events by mutableStateOf(emptySet<String>())
+            setContent {
+                val state = AiStudioScreenState(loading = false, messages = rows,
+                    expandedWork = if (expanded) setOf("one") else emptySet(),
+                    expandedSteps = if (stepOpen) setOf("one/verify") else emptySet(), expandedEvents = events)
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1f), LocalAuroraReferenceInteraction provides references) {
+                    HbTheme(appearance = HbAppearance.Light, fontFamily = HbAuroraFont()) {
+                        HbDesktopFocusIndication(Modifier.fillMaxSize().background(Color(0xffe6f3d9)).testTag("scene")) {
+                            AuroraHistory(state, live, rememberLazyListState(), false, { action ->
+                                when (action) {
+                                    is AiStudioAction.ToggleWork -> expanded = !expanded
+                                    is AiStudioAction.ToggleStep -> stepOpen = !stepOpen
+                                    is AiStudioAction.ToggleWorkEvent -> {
+                                        val key = "one/verify/" + action.eventId
+                                        events = if (key in events) events - key else events + key
+                                    }
+                                    else -> Unit
+                                }
+                            }, padding = PaddingValues(top = 56.dp, bottom = 82.dp), readingWidth = 760.dp, viewportHeight = 720.dp)
+                        }
+                    }
+                }
+            }
+
+            fun node(text: String) = onAllNodes(hasText(text, substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes().firstOrNull { it.boundsInWindow.width > 0f }?.boundsInWindow
+            fun root() = onNodeWithTag("scene")
+            fun move(at: Offset) { root().performMouseInput { moveTo(at, delayMillis = 0) } }
+            fun frame(n: Int) {
+                repeat(n) { mainClock.advanceTimeByFrame() }
+                waitForIdle()
+            }
+            fun trigger() = onAllNodes(hasContentDescription("Действия сообщения"), useUnmergedTree = true)
+                .fetchSemanticsNodes().maxByOrNull { it.boundsInWindow.bottom }?.boundsInWindow
+            fun sample(name: String) {
+                if (kind == "markdown" && !name.startsWith("thought-") && !name.startsWith("unthink-")) return
+                waitForIdle()
+                val tag = "$kind-$name"
+                val line = listOf(node("14:02"), node("14:06"), node("Ход работы"),
+                    node("Проверка повторной"), node("Читаю контракт"), node("Размышления"), trigger())
+                trace.appendLine(tag + "\t" + mainClock.currentTime + "\t" + line.joinToString("\t") {
+                    if (it == null) "-" else "${it.left},${it.top},${it.width},${it.height}"
+                })
+                Image.makeFromBitmap(captureToImage().asSkiaBitmap()).use { pic ->
+                    checkNotNull(pic.encodeToData()).use { data -> dir.resolve("$tag.png").writeBytes(data.bytes) }
+                }
+            }
+            fun series(name: String, n: Int) {
+                repeat(n) { i ->
+                    frame(1)
+                    sample(name + "-" + i.toString().padStart(2, '0'))
+                }
+            }
+            fun click(at: Offset) {
+                root().performMouseInput { moveTo(at); press(); release() }
+            }
+            fun act(text: String, name: String, n: Int = 19) {
+                val p = checkNotNull(node(text)) { "$kind, $name, missing $text\n" + root().printToString() }
+                click(p.center)
+                series(name, n)
+            }
+            mainClock.advanceTimeBy(1200)
+            waitForIdle()
+            mainClock.autoAdvance = false
+            try {
+                move(Offset(4f, 530f))
+                frame(4)
+                sample("rest")
+                val at = checkNotNull(node(if (narrow) "Итог." else "Проверки прошли")) { root().printToString() }
+                val center = Offset(at.left + 16f, at.top + 9f)
+                move(center)
+                if (kind == "short") {
+                    frame(28)
+                    series("enter", 24)
+                } else frame(52)
+                sample("hover")
+                val header = checkNotNull(node("Ход работы")) { root().printToString() }
+                val point = Offset(header.left + 12f, header.center.y)
+                move(point)
+                frame(17)
+                sample("title")
+                click(point)
+                series("open", 20)
+                if (!narrow) {
+                    act("Проверка повторной", "step")
+                    act("Читаю контракт", "tool")
+                    act("Размышления", "thought")
+                    act("Размышления", "unthink")
+                    act("Читаю контракт", "fold")
+                    act("Проверка повторной", "hide")
+                }
+                click(point)
+                series("close", 20)
+                if (kind == "short") {
+                    click(point)
+                    series("forward", 6)
+                    click(point)
+                    series("reverse", 5)
+                    click(point)
+                    series("resume", 19)
+                    click(point)
+                    series("back", 20)
+                }
+                move(Offset(6f, 520f))
+                frame(56)
+                sample("restored")
+                if (kind == "short") {
+                    move(center)
+                    frame(56)
+                    val icon = checkNotNull(trigger())
+                    move(icon.center - Offset(23f, 0f))
+                    frame(3)
+                    sample("badge")
+                    move(icon.center)
+                    series("menu", 16)
+                    val item = checkNotNull(node("Копировать"))
+                    move(item.center)
+                    frame(6)
+                    sample("visited")
+                    move(Offset(30f, 494f))
+                    series("exit", 24)
+                    frame(35)
+                    sample("done")
+                }
+            } finally {
+                dir.resolve("$kind.tsv").writeText(trace.toString())
+                mainClock.autoAdvance = true
+            }
+        }
+    }
+}

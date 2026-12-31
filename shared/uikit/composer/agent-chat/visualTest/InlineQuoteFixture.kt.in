@@ -1,0 +1,19 @@
+package io.github.aequicor.heartbeat.features.aistudio.presentation.chat
+
+import io.github.aequicor.heartbeat.features.aistudio.domain.model.ChatMessageBody
+import io.github.aequicor.heartbeat.features.aistudio.domain.model.ChatSourceReference
+import io.github.aequicor.heartbeat.features.aistudio.domain.model.ChatSourceSnapshot
+
+/** Test-only factory in the disposable JVM source tree. */
+public fun inlineFixture(): AuroraDraftReferences {
+    val reference = ChatSourceSnapshot(
+        ChatSourceReference(12L, 3L, ChatSourceReference.Kind.Message),
+        ChatSourceSnapshot.Role.Agent, null,
+        listOf(ChatSourceSnapshot.Fragment("Релиз готов", ChatSourceSnapshot.Fragment.Format.Plain)),
+    )
+    return AuroraDraftReferences(ChatMessageBody(content = listOf(
+        ChatMessageBody.Node.Text("До"),
+        ChatMessageBody.Node.Quote(reference),
+        ChatMessageBody.Node.Text("После"),
+    )))
+}

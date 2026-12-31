@@ -36,6 +36,7 @@ import ru.aequicor.uikit.gallery.templates.DetailTemplate
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.motion.smoothContentSize
+import ru.aequicor.uikit.primitives.chatBackdrop
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraStrings
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
@@ -59,6 +60,7 @@ fun WorkbenchScreen(
     var expanded by remember(component.id) { mutableStateOf(false) }
     val page = component.page
     val isComponent = component.section == GallerySection.Components
+    val isWidget = component.section == GallerySection.Composer
     var demoVersion by remember(component.id) { mutableIntStateOf(0) }
     val playback = remember(component.id) { if (page.spec?.motion != null) PreviewPlayback() else null }
     val screen = remember(component.id) { androidx.compose.runtime.movableContentOf { component.content() } }
@@ -90,7 +92,13 @@ fun WorkbenchScreen(
                 val motion = requireNotNull(page.spec?.motion)
                 MotionPlayer(component.id, motion.scenarios, playback = playback) {
                     Column(Modifier.fillMaxWidth()) {
-                        preview()
+                        // The workspace scrolls vertically. Give weighted content a viewport.
+                        // On a phone leave room for both the editor and the frame strip.
+                        if (page.stage == Stage.Screen) {
+                            Box(if (compact) Modifier.heightIn(max = 404.dp) else Modifier) {
+                                PreviewPanel(page.stage, preview)
+                            }
+                        } else preview()
                         MotionNotes(motion) {
                             playback?.playing = false
                             window.layer = null
@@ -164,6 +172,7 @@ fun WorkbenchScreen(
                     Heading(AuroraStrings.Description)
                     Text(page.description.text, Modifier.fillMaxWidth().testTag("component-description").smoothContentSize(),
                         style = Aurora.typography.bodyLarge, color = Aurora.colors.textSecondary)
+                    ComponentParts(page, onOpenComponent)
                     UsageGuide(spec.usage)
                     Documentation(spec, onOpenToken, overview = true, setup = page.setup)
                 }
@@ -182,9 +191,18 @@ fun WorkbenchScreen(
                                 modifier = Modifier.fillMaxWidth().hoverAction(Aurora.shapes.small) { onOpenComponent(entry.id) }.padding(10.dp))
                         }
                     }
+                    if (isWidget) {
+                        Heading(AuroraStrings.Description)
+                        Text(page.description.text, Modifier.fillMaxWidth().testTag("widget-description").smoothContentSize(),
+                            style = Aurora.typography.bodyLarge, color = Aurora.colors.textSecondary)
+                    }
+                    ComponentParts(page, onOpenComponent)
                     Heading(AuroraStrings.Usage)
                     CodeBlock(component.snippet(), language = AuroraStrings.KotlinUsage.text, maxLines = 8)
-                    page.spec?.let { Documentation(it, onOpenToken) }
+                    page.spec?.let { spec ->
+                        if (spec.usage.isNotEmpty()) UsageGuide(spec.usage)
+                        Documentation(spec, onOpenToken, widgetName = page.codeName.takeIf { isWidget })
+                    }
                 }
             }
             if (page.setup && !isComponent) SetupInstructions()
@@ -201,9 +219,25 @@ fun WorkbenchScreen(
                     }
                 }
             }
-            if (isComponent) SearchKeywords(page, onSearch)
+            if (isComponent || isWidget) SearchKeywords(page, onSearch)
         } else {
             CodeBlock(code = component.snippet(), language = if (page.stage == Stage.Guide) AuroraStrings.Shell.text else AuroraStrings.Kotlin.text)
+        }
+    }
+}
+
+@Composable
+private fun ComponentParts(page: Page, onOpen: (ComponentId) -> Unit) {
+    if (page.includes.isEmpty()) return
+    Heading(AuroraStrings.MadeOf)
+    FlowRow(
+        Modifier.fillMaxWidth().testTag("component-parts"),
+        horizontalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
+        verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small),
+    ) {
+        for (id in page.includes) {
+            val part = GalleryCatalog.requireById(id)
+            AuroraButton(part.title, { onOpen(id) }, Modifier.testTag("part-$id"), style = AuroraButtonStyle.Secondary)
         }
     }
 }
@@ -296,24 +330,38 @@ private fun DocumentationRows(rows: List<Pair<Label, Label>>) {
 }
 
 @Composable
-private fun Documentation(spec: Specification, onOpenToken: (Token) -> Unit, overview: Boolean = false, setup: Boolean = false) {
+private fun Documentation(
+    spec: Specification, onOpenToken: (Token) -> Unit, overview: Boolean = false,
+    setup: Boolean = false, widgetName: String? = null,
+) {
     Heading(AuroraStrings.Specification)
     val rows = listOfNotNull(
         AuroraStrings.Anatomy to spec.anatomy,
         AuroraStrings.Variants to spec.variants,
         AuroraStrings.States to spec.states,
-        if (!overview) AuroraStrings.Behavior to spec.behavior else null,
+        if (!overview || spec.requirements.isNotEmpty()) AuroraStrings.Behavior to spec.behavior else null,
         spec.input?.let { AuroraStrings.Input to it },
         spec.keyboard?.let { AuroraStrings.Keyboard to it },
         spec.placement?.let { AuroraStrings.Placement to it },
         AuroraStrings.Accessibility to spec.accessibility,
     )
     DocumentationRows(rows)
-    if (overview) {
+    if (spec.requirements.isNotEmpty()) {
+        Heading(AuroraStrings.WidgetRequirements)
+        Column(Modifier.fillMaxWidth().testTag("widget-requirements").smoothContentSize()) {
+            for (rule in spec.requirements) key(rule.id) {
+                Column(Modifier.fillMaxWidth().testTag("requirement-${rule.id}")) {
+                    DocumentationRows(listOf(rule.caption to rule.expectation))
+                }
+            }
+        }
+    }
+    val showProperties = overview || widgetName != null
+    if (showProperties) {
         Spacer(Modifier.height(Aurora.spacing.large))
         KeyProperties(spec)
     }
-    if (overview) spec.sizing?.let { sizing ->
+    if (showProperties) spec.sizing?.let { sizing ->
         Heading(AuroraStrings.SizeAndSpacing)
         DocumentationRows(listOf(
             AuroraStrings.Width to sizing.width,
@@ -330,18 +378,19 @@ private fun Documentation(spec: Specification, onOpenToken: (Token) -> Unit, ove
         }
     }
     Heading(AuroraStrings.Api)
-    ApiDocumentation(spec)
+    ApiDocumentation(spec, widgetName)
 }
 
 @Composable
-private fun ApiDocumentation(spec: Specification) {
+private fun ApiDocumentation(spec: Specification, widgetName: String?) {
+    val functions = if (widgetName == null) spec.overloads else spec.overloads + spec.parts
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val code = Aurora.typography.code
         val stacked = maxWidth < 720.dp
         val signatureWidth = if (stacked) 0.dp else {
             val measurer = rememberTextMeasurer()
             val longest = remember(spec, code, measurer) {
-                val parameters = spec.api + spec.overloads.flatMap { it.parameters }
+                val parameters = spec.api + functions.flatMap { it.parameters }
                 parameters.maxOf { measurer.measure(it.signature, code, softWrap = false).size.width }
             }
             with(LocalDensity.current) { longest.toDp() }.coerceIn(maxWidth * .35f, maxWidth * .5f)
@@ -369,8 +418,13 @@ private fun ApiDocumentation(spec: Specification) {
         }
 
         Column(Modifier.fillMaxWidth()) {
-            parameters(spec.api)
-            for (overload in spec.overloads) {
+            if (widgetName == null) parameters(spec.api)
+            else {
+                Text("$widgetName(", style = code, color = colors.textPrimary)
+                Column(Modifier.padding(start = spacing.large)) { parameters(spec.api) }
+                Text(")", style = code, color = colors.textPrimary)
+            }
+            for (overload in functions) {
                 Text("${overload.name}(", Modifier.padding(top = spacing.large), style = code, color = colors.textPrimary)
                 Column(Modifier.padding(start = spacing.large)) { parameters(overload.parameters) }
                 Text(")", style = code, color = colors.textPrimary)

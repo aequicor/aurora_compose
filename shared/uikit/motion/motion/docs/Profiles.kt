@@ -5,6 +5,20 @@ import ru.aequicor.uikit.tokens.AuroraStrings
 
 // Component pages reference these profiles. Parameters and transitions live in Motion.
 
+internal val streamingTextMotion = MotionProfile(
+    title = AuroraStrings.StreamingTextMotion,
+    description = AuroraStrings.StreamingTextMotionInfo,
+    scenarios = listOf("streaming-text"),
+    usage = "val motion = streamDisclosure(open)\nStreamReveal(motion.amount) { content() }",
+)
+
+internal val chatHistory = MotionProfile(
+    title = AuroraStrings.ChatMotion,
+    description = AuroraStrings.ChatMotionDetails,
+    scenarios = listOf("chat-history", "chat-badge", "chat-menu", "chat-tool"),
+    usage = "val motion = chatDisclosure(expanded, interactions)\nChatHistoryReveal(motion) { history() }",
+)
+
 internal val buttonPress = MotionProfile(
     title = AuroraStrings.Press,
     description = AuroraStrings.ButtonPressMotion,

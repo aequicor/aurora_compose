@@ -1,0 +1,56 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
+package ru.aequicor.uikit.chat
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import ru.aequicor.uikit.primitives.markdown.MarkdownInk
+import ru.aequicor.uikit.primitives.markdown.markdownInk
+
+@Composable
+internal fun rememberDraftClipboard(ui: ChatUi, draft: ChatDraft): DraftClipboard {
+    val system = LocalClipboard.current
+    val ink = markdownInk()
+    // Foundation collapses the selection before writing a native menu copy/cut.
+    val selected = draft.takeIf { it.includesQuote() }
+    return remember(ui, system, ink, selected) { DraftClipboard(ui, system, ink, selected) }
+}
+
+private fun ChatDraft.includesQuote(): Boolean = quotes.isNotEmpty() && !selection.collapsed &&
+    text.indexOf(QuoteMarker, selection.min) in selection.min until selection.max
+
+/** Never export object markers. Plain-text destinations receive the same Markdown fallback
+ * as a host receiving the draft. Native paste and ordinary text selections stay in Foundation. */
+internal class DraftClipboard(
+    private val ui: ChatUi,
+    private val system: Clipboard,
+    private val ink: MarkdownInk,
+    private val selected: ChatDraft?,
+) : Clipboard by system {
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        if (clipEntry == null || selected == null) system.setClipEntry(clipEntry)
+        else copy(selected)
+    }
+
+    private suspend fun copy(draft: ChatDraft): Boolean {
+        val markdown = draft.selectedMarkdown(draft.selection)
+        return ui.copyFormatted(system, ink, markdown, markdown)
+    }
+
+    // Browser shortcuts may bypass the system menu. Never apply a delayed cut to a new draft.
+    fun copySelection(cut: Boolean): Boolean {
+        val draft = ui.state.draft
+        if (!draft.includesQuote()) return false
+        ui.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (copy(draft) && cut && ui.state.draft == draft) {
+                ui.state.editDraft(draft.replace(draft.selection, ""))
+            }
+        }
+        return true
+    }
+}

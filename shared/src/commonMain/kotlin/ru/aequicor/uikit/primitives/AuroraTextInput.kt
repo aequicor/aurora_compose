@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import ru.aequicor.uikit.motion.smoothContentSize
@@ -89,7 +90,7 @@ internal fun AuroraTextInput(
             editor.value = it
             if (changed) onValueChange(it.text)
         }, modifier, label, errorText, enabled, singleLine, minLines, textStyle, border,
-        focusIndicator, filled, shape, fieldStyle, transformation, keyboardOptions, keyboardActions, decoration,
+        focusIndicator, filled, shape, fieldStyle, transformation, keyboardOptions, keyboardActions, decoration = decoration,
     )
 }
 
@@ -120,6 +121,9 @@ internal fun AuroraTextInput(
     transformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    maxLines: Int = if (singleLine) 1 else 6,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+    showCursor: Boolean = true,
     decoration: @Composable (FocusVisibility, @Composable () -> Unit) -> Unit = { _, editor -> editor() },
 ) {
     val colors = Aurora.colors
@@ -134,7 +138,7 @@ internal fun AuroraTextInput(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().then(focus.observer).fieldNavigation()
             .fieldSurface(border, focus, focusIndicator, enabled, errorText != null, filled, shape, fieldStyle)
-            .then(if (singleLine) Modifier else Modifier.smoothContentSize())
+            .then(if (singleLine || maxLines == Int.MAX_VALUE) Modifier else Modifier.smoothContentSize())
             .semantics {
                 if (label != null) contentDescription = label
                 if (errorText != null) error(errorText)
@@ -142,7 +146,8 @@ internal fun AuroraTextInput(
         enabled = enabled,
         singleLine = singleLine,
         minLines = minLines,
-        maxLines = if (singleLine) 1 else 6,
+        maxLines = maxLines,
+        onTextLayout = onTextLayout,
         visualTransformation = transformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -151,7 +156,7 @@ internal fun AuroraTextInput(
             fieldStyle -> colors.fieldText
             else -> colors.textPrimary
         }),
-        cursorBrush = SolidColor(colors.textPrimary),
+        cursorBrush = SolidColor(if (showCursor) colors.textPrimary else Color.Unspecified),
         decorationBox = { editor -> decoration(focus, editor) },
     )
 }

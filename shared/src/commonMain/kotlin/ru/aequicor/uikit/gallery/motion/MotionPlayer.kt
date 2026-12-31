@@ -33,10 +33,12 @@ import ru.aequicor.uikit.components.AuroraButton
 import ru.aequicor.uikit.components.AuroraIconButton
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.Label
+import ru.aequicor.uikit.gallery.galleryArtworkFilter
 import ru.aequicor.uikit.gallery.widestLabel
 import ru.aequicor.uikit.effects.hoverAction
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.tokens.AuroraStrings
 
 internal data class Sample(val ms: Int, val properties: Map<String, Float>)
@@ -79,6 +81,11 @@ internal class Recording private constructor(
 }
 
 private fun scenarioTitle(name: String) = when (name) {
+    "streaming-text" -> AuroraStrings.StreamingTextMotion
+    "chat-history" -> AuroraStrings.ChatMotion
+    "chat-badge" -> AuroraStrings.ChatBadgeMotion
+    "chat-menu" -> AuroraStrings.ChatMenuMotion
+    "chat-tool" -> AuroraStrings.ChatToolMotion
     "cascade" -> AuroraStrings.ExpandCollapse
     "press-expand" -> AuroraStrings.PressExpandCollapse
     "press" -> AuroraStrings.PressRelease
@@ -104,7 +111,9 @@ internal fun MotionPlayer(
     val transport = playback ?: remember(id) { PreviewPlayback() }
     val selected = transport.scenario ?: scenarios.first()
     val theme = if (Aurora.colors.isDark) "dark" else "light"
-    val path = "files/kit/$id/motion/$selected-$theme"
+    val hasMono = selected == "streaming-text" || selected in setOf("chat-history", "chat-badge", "chat-menu", "chat-tool")
+    val variant = if (hasMono && Aurora.palette == AuroraPalette.Monochrome) "$selected-mono" else selected
+    val path = "files/kit/$id/motion/$variant-$theme"
     @Composable
     fun Scenarios() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -241,7 +250,8 @@ private fun Playback(
                 Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
                     val frame = if (actualPixels) Modifier.horizontalScroll(rememberScrollState()).width(nativeWidth)
                         else Modifier.widthIn(max = minOf(info.width.dp, nativeWidth)).fillMaxWidth()
-                    Image(painters[index], null, frame.aspectRatio(frameRatio).testTag("motion-frame"))
+                    Image(painters[index], null, frame.aspectRatio(frameRatio).testTag("motion-frame"),
+                        colorFilter = galleryArtworkFilter())
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +340,7 @@ private fun Keyframes(
                                 .heightIn(min = 44.dp, max = if (enlarged) 212.dp else 120.dp)
                                 .aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
                                 .clip(Aurora.shapes.extraSmall).background(colors.background),
-                                contentScale = ContentScale.Fit)
+                                contentScale = ContentScale.Fit, colorFilter = galleryArtworkFilter())
                             Text("${info.frames[i].ms} $unit",
                                 style = Aurora.typography.caption.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
                                 color = if (active) colors.onPrimary else colors.textSecondary,
