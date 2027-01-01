@@ -175,6 +175,7 @@ internal fun agentMessageWidth(touch: Boolean) =
 @Composable
 internal fun MessageRow(
     outgoing: Boolean, touch: Boolean, modifier: Modifier, body: @Composable () -> Unit, badge: @Composable () -> Unit,
+    badgeAtTop: Boolean = false,
 ) {
     val space = Aurora.spacing
     val row = LocalMessageInteraction.current
@@ -204,7 +205,7 @@ internal fun MessageRow(
                     val radius = 12.dp.roundToPx()
                     center.coerceIn(radius, (width - radius).coerceAtLeast(radius)) - target / 2
                 }
-                val y = item.height - if (touch) target + offset else target / 2 + 12.dp.roundToPx()
+                val y = if (badgeAtTop) 0 else item.height - if (touch) target + offset else target / 2 + 12.dp.roundToPx()
                 button.placeRelative(x, y.coerceAtLeast(0), 2f)
             }
         }

@@ -44,9 +44,9 @@ class AgentChatFlowsTest {
         val answer = onNodeWithTag("message-text-result", useUnmergedTree = true)
         fun settle(ms: Long) { mainClock.advanceTimeBy(ms); waitForIdle() }
         settle(1200)
-        onNodeWithText(S.StreamingRequestTitle.ru, useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText(S.ChatThinkingLayout.ru, useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag("request-dots", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText(S.ChatThinkingLayout.ru, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText(S.StreamingRequestTitle.ru, useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("1 " + S.ChatCallOne.ru, useUnmergedTree = true).assertDoesNotExist()
         chatCapture("double-first")
         layout.assertIsDisplayed()
@@ -62,16 +62,24 @@ class AgentChatFlowsTest {
         settle(900)
         answer.assertDoesNotExist()
         chatCapture("double-live")
-        fun checkOrder() {
+        fun checkOrder(active: Boolean) {
             onNodeWithTag("step-layout").assertDoesNotExist()
-            onNodeWithTag("step-themes").assertDoesNotExist()
-            onNodeWithTag("request-dots", useUnmergedTree = true).assertDoesNotExist()
+            val stage = onNodeWithTag("step-themes")
+            val dots = onNodeWithTag("request-dots", useUnmergedTree = true)
+            if (active) {
+                stage.assertIsDisplayed()
+                onNodeWithText(S.ChatThinkingThemes.ru, useUnmergedTree = true).assertIsDisplayed()
+                dots.assertIsDisplayed()
+            } else {
+                stage.assertDoesNotExist()
+                dots.assertDoesNotExist()
+            }
             assertTrue(layout.fetchSemanticsNode().boundsInRoot.bottom <= summary.fetchSemanticsNode().boundsInRoot.top)
             assertTrue(summary.fetchSemanticsNode().boundsInRoot.bottom <= themes.fetchSemanticsNode().boundsInRoot.top)
         }
-        checkOrder()
+        checkOrder(active = true)
         awaitNode(hasTestTag("message-text-result"))
-        checkOrder()
+        checkOrder(active = true)
         onNodeWithTag("toggle-work-result").assertDoesNotExist()
         awaitNode(hasTestTag("chat-send"))
         settle(700)
@@ -86,7 +94,7 @@ class AgentChatFlowsTest {
         val history = onNodeWithTag("toggle-work-result")
         history.performClick()
         settle(500)
-        checkOrder()
+        checkOrder(active = false)
         chatCapture("double-history")
         onNodeWithTag("tool-layout").performClick()
         onNodeWithTag("tool-output-layout").assertIsDisplayed()

@@ -66,7 +66,7 @@ internal fun Modifier.fadeOverflow(region: MessageRegion): Modifier = clipToBoun
 @Composable
 internal fun ToolLabels(
     event: ToolEvent, label: String, type: String?, expanded: Boolean, show: Boolean, enabled: Boolean,
-    selection: SelectionState, region: MessageRegion, style: TextStyle, operation: TextStyle,
+    selection: SelectionState?, region: MessageRegion, style: TextStyle, operation: TextStyle,
     modifier: Modifier = Modifier,
 ) {
     val color = Aurora.colors
@@ -92,7 +92,7 @@ internal fun ToolLabels(
             BasicText(label, Modifier.fillMaxWidth().fadeOverflow(region).onPlaced { region.textCoordinates = it },
                 onTextLayout = { region.textLayout = it }, style = style, maxLines = 1, softWrap = false)
         }
-        if (event.kind == ToolKind.Execute) DisableSelection(content = title)
+        if (selection == null) DisableSelection(content = title)
         else SelectionContainer(state = selection, content = title)
         Row(Modifier.graphicsLayer { alpha = hover.ink }
             .then(if (show) Modifier.testTag("tool-status-${event.id}") else Modifier.clearAndSetSemantics { }),

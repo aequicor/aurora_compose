@@ -121,10 +121,9 @@ private fun MessageFrame(
     val expanded = history != null && (running || disclosure.open && !disclosure.running)
     val access = history != null && !running
     val headerInteraction = remember { MutableInteractionSource() }
-    val headerSelection = rememberSelectionState()
     val overlay = if (access) workAccess(
         hovered, menu.open || (pointer.connected && !pointer.overBubble), touch || expanded || accessFocus.visible,
-        selecting || headerSelection.selectedTexts.isNotEmpty() || targets.selecting,
+        selecting || targets.selecting,
     ) else MessageReveal.Hidden
     val handoff = remember(message.id) { ReplyHandoff() }
     var lastLive by remember(message.id) { mutableStateOf<AgentMessage?>(null) }
@@ -227,9 +226,9 @@ private fun MessageFrame(
             if (history != null && (access || headerSpace != null)) {
                 val area = if (overlay.interactive) Modifier.hoverable(interaction)
                     .then(if (inlineHeader || separate) Modifier else targets.pointerArea(headerRegion))
-                    .messageRegion(headerRegion, title, headerSelection, collapse, format = OutputKind.Text) else Modifier
+                    .messageRegion(headerRegion, title, fold = collapse, format = OutputKind.Text) else Modifier
                 WorkHeader(history, expanded, title, toggle, headerInteraction, overlay, animation,
-                    headerSelection, headerRegion, anchor.modifier.then(area).onSizeChanged { headerHeight = it.height })
+                    headerRegion, anchor.modifier.then(area).onSizeChanged { headerHeight = it.height })
             }
         }, {
             SubcomposeLayout(face.then(pointer.body).hoverable(interaction)

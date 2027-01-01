@@ -63,12 +63,10 @@ class WorkHistoryTest {
             assertTrue(onNodeWithTag("work-history-view").fetchSemanticsNode().boundsInRoot.bottom <=
                 answer.fetchSemanticsNode().boundsInRoot.top)
             chatCapture("ordered-work-$mode")
-            // Tab enters the selectable text before advancing to the next disclosure.
-            group.performKeyInput { pressKey(Key.Tab); pressKey(Key.Tab) }
+            group.performKeyInput { pressKey(Key.Tab) }
             thinking.assertIsFocused()
             thinking.performKeyInput {
                 keyDown(Key.ShiftLeft)
-                pressKey(Key.Tab)
                 pressKey(Key.Tab)
                 keyUp(Key.ShiftLeft)
             }
@@ -114,11 +112,16 @@ class WorkHistoryTest {
             runOnIdle { entries = listOf(first, WorkEntry.Text("result", "Summary"), next) }
             val tops = List(27) { tick(16); tool.fetchSemanticsNode().boundsInRoot.top }
             if (!reduced) assertTrue(tops.distinct().size > 3, tops.toString())
-            dots.assertDoesNotExist()
+            dots.assertIsDisplayed()
             onNodeWithText("Passed").assertIsDisplayed()
             val summary = onNodeWithText("Summary").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            val following = onNodeWithTag("tool-next").fetchSemanticsNode().boundsInRoot
+            val following = onNodeWithTag("step-next").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             assertEquals(12f, following.top - summary.bottom, "The stage entrance must retain its leading gap")
+            onNodeWithTag("tool-next").assertIsDisplayed()
+            onNodeWithTag("step-check").assertDoesNotExist()
+            runOnIdle { entries = entries + WorkEntry.Text("next-summary", "Finished") }
+            tick(500)
+            dots.assertDoesNotExist()
             val image = captureToImage().toPixelMap()
             for (id in listOf("check", "next")) {
                 onNodeWithTag("step-$id").assertDoesNotExist()

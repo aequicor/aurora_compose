@@ -251,6 +251,61 @@ def hook(db, event):
         claim(db, owner, [], ROOT)
 
 
+def desktop_sources():
+    """Watch source inputs only. Gradle outputs must never trigger another build."""
+    def scan(folder):
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.name.startswith(".") or entry.is_symlink():
+                        continue
+                    if entry.is_dir():
+                        if entry.name not in {"build", "test", "androidMain", "iosMain", "webMain",
+                                              "jsMain", "wasmJsMain", "docsTest"} and not entry.name.endswith("Test"):
+                            yield from scan(entry.path)
+                    elif entry.name.endswith((".kt", ".java", ".properties", ".xml", ".svg", ".png", ".json")):
+                        stat = entry.stat()
+                        yield entry.path, (stat.st_mtime_ns, stat.st_size)
+        except FileNotFoundError:
+            pass  # A source root is optional, and editors replace files atomically.
+
+    return dict(item for folder in ("desktopApp/src", "shared/src", "shared/uikit", "uikit")
+                for item in scan(ROOT / folder))
+
+
+def watch_desktop(db, owner, child, previous, options):
+    """Coalesce saves and keep the reload in the same FIFO as builds and MCP."""
+    pid = ROOT / "desktopApp/build/run/main/main.pid"
+    pending = None
+    while child.poll() is None:
+        time.sleep(1)
+        if child.poll() is not None or not pid.is_file():
+            continue
+        current = desktop_sources()
+        if current == previous or current != pending:
+            pending = current
+            continue
+        try:
+            with slot(db, owner, "auto reload") as ticket:
+                if child.poll() is not None or not pid.is_file() or desktop_sources() != current:
+                    continue
+                previous = current
+                print("Aurora: reloading UIKit", flush=True)
+                result = run_wrapper(db, ticket, [*options, ":desktopApp:hotReloadMain"]).wait()
+                if result:
+                    print("Aurora: reload failed, waiting for the next edit", file=sys.stderr)
+        except Busy as exc:
+            print(f"Aurora: {exc}, retrying reload", file=sys.stderr)
+    return child.wait()
+
+
+def run_wrapper(db, ticket, args, env=None, window_id=None):
+    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    child = subprocess.Popen([str(wrapper), *args], cwd=ROOT, env=env)
+    db.execute("UPDATE jobs SET pid=? WHERE id IN (?,?)", (child.pid, ticket, window_id))
+    return child
+
+
 def gradle(db, owner, args):
     if not args:
         raise ValueError("Specify Gradle tasks")
@@ -260,22 +315,24 @@ def gradle(db, owner, args):
         if arg in ("runAurora", ":runAurora") and not (index and args[index - 1] == "--task"):
             if any(not item.startswith("-") for i, item in enumerate(args) if i != index):
                 raise ValueError("Run runAurora separately from other tasks")
-            args = [*args[:index], ":desktopApp:hotRun", "--no-auto", *args[index + 1:]]
+            args = [*args[:index], ":desktopApp:hotRun", *args[index + 1:]]
             break
     tasks = {arg.split(":")[-1] for arg in args if not arg.startswith("-")}
     hot = "hotRun" in tasks
-    if hot and "--no-auto" not in args:
-        raise ValueError("Use :desktopApp:hotRun --no-auto to avoid unqueued rebuilds")
+    watch = hot and "--no-auto" not in args
+    if watch:
+        # Compose's own --auto starts a continuous Gradle daemon outside the queue.
+        args = [arg for arg in args if arg != "--auto"] + ["--no-auto"]
     if "--continuous" in args or "-t" in args:
         raise ValueError("Continuous builds cannot share this queue")
-    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
     # Keep a single interactive run, including the non-Hot Reload fallback.
     # Release the build lane once Gradle reaches the long-running task.
     run = any(arg.lstrip(":") in ("desktopApp:run", "run") for arg in args)
     if sum(arg.split(":")[-1] in ("hotRun", "run") for arg in args) > 1:
         raise ValueError("Start only one interactive Desktop task at a time")
     persistent = hot or run
-    window = slot(db, owner, "hotRun" if hot else "run", 0, "window") if persistent else contextlib.nullcontext()
+    operation = "hotRun-auto" if watch else "hotRun" if hot else "run"
+    window = slot(db, owner, operation, 0, "window") if persistent else contextlib.nullcontext()
     with window as window_id:
         with slot(db, owner, "gradle " + next((a for a in args if a.startswith(":")), "")) as ticket:
             env = os.environ.copy()
@@ -283,8 +340,9 @@ def gradle(db, owner, args):
             if persistent:
                 env["AURORA_COORD_READY"] = str(marker)
                 args = ["-I", str(ROOT / "scripts" / "coord-window.gradle"), *args]
-            child = subprocess.Popen([str(wrapper), *args], cwd=ROOT, env=env)
-            db.execute("UPDATE jobs SET pid=? WHERE id IN (?,?)", (child.pid, ticket, window_id))
+            if watch:
+                previous = desktop_sources()
+            child = run_wrapper(db, ticket, args, env, window_id)
             try:
                 if persistent:
                     while child.poll() is None and not marker.exists():
@@ -296,6 +354,9 @@ def gradle(db, owner, args):
             finally:
                 if persistent:
                     marker.unlink(missing_ok=True)
+        if watch:
+            options = ["--offline"] if "--offline" in args else []
+            return watch_desktop(db, owner, child, previous, options)
         return child.wait()
 
 

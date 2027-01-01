@@ -1,4 +1,4 @@
-390	250	2	5	0	4	10	15	20	25	31	39
+408	256	2	5	0	4	10	15	20	25	31	39
 0	handoff=0.0	titleAlpha=1.0	markerFill=0.0	nextStage=0.0	pulse=0.9925926
 16	handoff=0.0	titleAlpha=1.0	markerFill=0.0	nextStage=0.0	pulse=0.007407407
 32	handoff=0.0	titleAlpha=1.0	markerFill=0.0	nextStage=0.0	pulse=0.022222223
@@ -21,12 +21,12 @@
 304	handoff=0.70296836	titleAlpha=0.0	markerFill=0.8270216	nextStage=0.0	pulse=0.27407408
 320	handoff=0.7682251	titleAlpha=0.0	markerFill=0.90379417	nextStage=0.0	pulse=0.2888889
 336	handoff=0.82643706	titleAlpha=0.0	markerFill=0.97227883	nextStage=0.0	pulse=0.3037037
-352	handoff=0.87665623	titleAlpha=0.0	markerFill=1.0	nextStage=0.0	pulse=0.31851852
-368	handoff=0.9183404	titleAlpha=0.0	markerFill=1.0	nextStage=0.0	pulse=0.33333334
-384	handoff=0.9512857	titleAlpha=0.0	markerFill=1.0	nextStage=0.012837067	pulse=0.34814814
-400	handoff=0.9755456	titleAlpha=0.0	markerFill=1.0	nextStage=0.061304048	pulse=0.36296296
-416	handoff=0.9913529	titleAlpha=0.0	markerFill=1.0	nextStage=0.16713871	pulse=0.37777779
-432	handoff=0.99905765	titleAlpha=0.0	markerFill=1.0	nextStage=0.34249297	pulse=0.39259258
+352	handoff=0.87665623	titleAlpha=0.0	markerFill=1.0	nextStage=0.0	pulse=0.0
+368	handoff=0.9183404	titleAlpha=0.0	markerFill=1.0	nextStage=0.0	pulse=0.0
+384	handoff=0.9512857	titleAlpha=0.0	markerFill=1.0	nextStage=0.012837067	pulse=0.014814814
+400	handoff=0.9755456	titleAlpha=0.0	markerFill=1.0	nextStage=0.061304048	pulse=0.029629627
+416	handoff=0.9913529	titleAlpha=0.0	markerFill=1.0	nextStage=0.16713871	pulse=0.044444446
+432	handoff=0.99905765	titleAlpha=0.0	markerFill=1.0	nextStage=0.34249297	pulse=0.059259254
 448	handoff=1.0	titleAlpha=0.0	markerFill=1.0	nextStage=0.53328544	pulse=0.0
 464	handoff=1.0	titleAlpha=0.0	markerFill=1.0	nextStage=0.68165153	pulse=0.0
 480	handoff=1.0	titleAlpha=0.0	markerFill=1.0	nextStage=0.78678226	pulse=0.0

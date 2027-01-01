@@ -319,7 +319,7 @@ class ToolCallTest {
         }
     }
 
-    @Test fun selectionCopiesTheOriginalSpaces() = runDesktopComposeUiTest(540, 240) {
+    @Test fun draggingTheButtonDoesNotCopyItsLabel() = runDesktopComposeUiTest(540, 240) {
         val event = ToolEvent("copy", "Проверить макет на 320 dp", WorkStatus.Failed)
         var copied: String? = null
         setContent {
@@ -334,7 +334,7 @@ class ToolCallTest {
             }
             CompositionLocalProvider(LocalClipboard provides clipboard) {
                 AuroraTheme(ThemeMode.AuroraLight) {
-                    AuroraToolCall(event, false, { fail("A drag should select the title") })
+                    AuroraToolCall(event, false, { fail("A drag must not toggle the call") })
                 }
             }
         }
@@ -347,7 +347,7 @@ class ToolCallTest {
         }
         waitForIdle()
         title.performKeyInput { pressKey(Key.Copy) }
-        runOnIdle { assertEquals(event.title, copied) }
+        runOnIdle { assertEquals(null, copied) }
     }
 
     private fun SemanticsNodeInteraction.assertWiderThanViewport(source: String) {

@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import coord
 import coord_hot
@@ -229,7 +229,7 @@ for line in sys.stdin:
             launch.assert_not_called()
 
     def test_run_aurora_shortcut_delegates_once(self):
-        with patch("coord.subprocess.Popen") as launch:
+        with patch("coord.subprocess.Popen") as launch, patch("coord.watch_desktop", return_value=0) as watch:
             child = launch.return_value
             child.pid = coord.os.getpid()
             child.poll.return_value = 0
@@ -237,6 +237,60 @@ for line in sys.stdin:
             self.assertEqual(0, coord.gradle(self.db, "one", ["--offline", "runAurora"]))
             launch.assert_called_once()
             self.assertEqual(["--offline", ":desktopApp:hotRun", "--no-auto"], launch.call_args.args[0][-3:])
+            watch.assert_called_once()
+            self.assertEqual(child, watch.call_args.args[2])
+            self.assertEqual(0, coord.gradle(self.db, "one", [":desktopApp:hotRun", "--no-auto"]))
+            watch.assert_called_once()
+
+    def test_auto_reload_coalesces_edits_and_recovers_in_the_same_window(self):
+        pid = self.root / "desktopApp/build/run/main/main.pid"
+        pid.parent.mkdir(parents=True)
+        pid.write_text("123")
+        source = self.root / "shared/uikit/components/button/commonMain/Button.kt"
+        source.parent.mkdir(parents=True)
+        demo = self.root / "shared/uikit/components/button/docs/Page.kt"
+        demo.parent.mkdir()
+        source.write_text("first")
+        before = coord.desktop_sources()
+        changes = iter(["edit", "edit again", None, None, None, None, None, None, "end"])
+        window = Mock()
+        window.poll.return_value = None
+
+        def save(_):
+            change = next(changes)
+            if change == "end":
+                window.poll.return_value = 0
+            elif change:
+                source.write_text(change)
+
+        def compile_change():
+            self.assertEqual(("auto reload",), self.db.execute(
+                "SELECT operation FROM jobs WHERE resource='build'").fetchone())
+            if not demo.exists():
+                demo.write_text("changed during compilation")
+                return 1
+            return 0
+
+        with patch("coord.time.sleep", save), patch("coord.run_wrapper") as wrapper:
+            wrapper.return_value.wait.side_effect = compile_change
+            coord.watch_desktop(self.db, "one", window, before, [])
+            self.assertEqual([[":desktopApp:hotReloadMain"]] * 2,
+                             [call.args[2] for call in wrapper.call_args_list])
+        self.assertIsNone(self.db.execute("SELECT * FROM jobs").fetchone())
+
+    def test_desktop_inputs_ignore_outputs_and_tests(self):
+        for path in ("uikit/core/build/Generated.kt", "desktopApp/src/test/Test.kt",
+                     "shared/uikit/button/desktopTest/Widget.kt", "shared/src/androidMain/Android.kt"):
+            target = self.root / path
+            target.parent.mkdir(parents=True)
+            target.touch()
+        self.assertEqual({}, coord.desktop_sources())
+        target = self.root / "uikit/core/src/commonMain/Theme.kt"
+        target.parent.mkdir(parents=True)
+        target.touch()
+        self.assertIn(str(target), coord.desktop_sources())
+        target.unlink()
+        self.assertEqual({}, coord.desktop_sources())
 
     def test_project_setup_preserves_config(self):
         original = '# local\n[mcp_servers.compose_hot_reload]\ncommand = "cmd.exe"\nargs = ["/c","gradlew.bat",":desktopApp:hotMcpServer"]\n[mcp_servers.compose_hot_reload.env]\nANDROID_HOME="sdk"\n'

@@ -14,7 +14,7 @@ const pages = [
   ['ToolCall', 'Вызов инструмента', 'tool-call'],
   ['Thinking', 'Размышления', 'tool-thinking'],
   ['WorkStep', 'Этап работы', 'step-preview'],
-  ['WorkHistory', 'Ход работы', 'toggle-work-history'],
+  ['WorkHistory', 'Ответ ИИ-агента', 'toggle-work-history'],
 ];
 for (const name of selected) assert.ok(pages.some(row=>row[0]===name), 'Unknown component: '+name);
 const prefix = '/aurora_compose/';
@@ -44,7 +44,7 @@ async function open(name, title, tag) {
   await click(page.locator('#catalog-search'));
   await page.keyboard.press('ControlOrMeta+a');
   await paint(page);
-  await page.keyboard.insertText('Aurora'+name);
+  await page.keyboard.insertText(name === 'WorkHistory' ? 'AuroraAgentResponse' : 'Aurora'+name);
   await wait(550);
   await click(page.locator('#section-Components').getByRole('button',{name:title,exact:true}));
   await page.locator('#toolbar-title').filter({hasText:title}).waitFor();

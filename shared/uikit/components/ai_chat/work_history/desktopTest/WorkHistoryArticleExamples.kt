@@ -52,7 +52,7 @@ fun NestedHistoryExample() {
         WorkEntry.Text("summary", "Успешно"),
         WorkEntry.Text("answer", "Отчёт готов."),
     ))
-    AuroraWorkHistoryWithAnswer(message, expanded = true)
+    AuroraAgentResponse(message, expanded = true)
 }
 
 @Composable
@@ -66,5 +66,5 @@ fun OrderedHistoryExample() {
         WorkEntry.Item(ToolEvent("save", "Сохранить отчёт", done, content = listOf(ToolContent.Text("report.txt")))),
         WorkEntry.Text("answer", "Отчёт готов."),
     )
-    AuroraWorkHistoryWithAnswer(message = workMessage("reply", entries), expanded = true)
+    AuroraAgentResponse(message = workMessage("reply", entries), expanded = true)
 }

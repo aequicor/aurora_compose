@@ -5,8 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.text.selection.rememberSelectionState
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import ru.aequicor.uikit.motion.*
 import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.LocalWorkTextStyle
+import ru.aequicor.uikit.tokens.LocalGalleryLanguage
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** A single stage always retains its title, even for one tool call without a summary. */
@@ -82,13 +82,12 @@ internal fun WorkStepContent(
     step: WorkStep, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, manual: Boolean,
     eventExpanded: (ToolEvent) -> Boolean, onEventChange: (String, Boolean) -> Unit,
     ui: ChatUi, before: Boolean, after: Boolean, standalone: Boolean, running: Boolean,
-    headingOnly: Boolean = false, firstInHistory: Boolean = false,
+    headingOnly: Boolean = false, firstInHistory: Boolean = false, messageId: String = "",
 ) {
     val touch = getPlatform().usesTouchLayout
     val space = Aurora.spacing
     val colors = Aurora.colors
     val stepArea = rememberMessageRegion(MessageTarget(MessagePart.Step, step.id))
-    val stepSelection = rememberSelectionState()
     val anchor = rememberDisclosureTarget()
     val canToggle = step.expandable && (step.status != WorkStatus.Running || ui.slots.expandedWork == null)
     val fold = if (expanded && !standalone && canToggle) ChatOption(S.ChatCollapseStep.text, ChatIcons.Minus) {
@@ -116,17 +115,13 @@ internal fun WorkStepContent(
     val current = step.status == WorkStatus.Running
     // Keep the outgoing request and its gap together until the only call takes over the rail.
     val header = stageHeader(standalone, current, summary != null, firstInHistory)
-    val request = firstInHistory && !touch && (current || standalone && header.present)
-    val title = if (request) S.StreamingRequestTitle.text else step.title
-    Column(Modifier.fillMaxWidth().messageRegion(stepArea, title, stepSelection, fold,
+    val showProgress = !touch && (current || standalone && header.present)
+    val title = step.displayTitle(messageId, LocalGalleryLanguage.current)
+    Column(Modifier.fillMaxWidth().messageRegion(stepArea, title, fold = fold,
         format = OutputKind.Text)) {
         WorkDetails(header, fade = standalone, outgoingTitle = standalone) {
             Column {
-                val target = when {
-                    touch -> 48.dp
-                    request -> 20.dp
-                    else -> 24.dp
-                }
+                val target = if (touch) 48.dp else 24.dp
                 val alignment = remember(stepArea) { StepAlignment(stepArea) }
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
@@ -134,12 +129,12 @@ internal fun WorkStepContent(
                 val state = if (expanded) S.Expanded.text else S.Collapsed.text
                 val status = step.status.label.text
                 val click = if (!canToggle) Modifier else Modifier
-                    .selectableDisclosure(Aurora.shapes.small, interaction, stepSelection) {
+                    .selectableDisclosure(Aurora.shapes.small, interaction) {
                         anchor.hold()
                         onExpandedChange(!expanded)
                     }
                 Row(anchor.modifier.fillMaxWidth().testTag("step-${step.id}")
-                    .workMarker(step.status, if (request) WorkMarker.Request else WorkMarker.Stage,
+                    .workMarker(if (showProgress) WorkStatus.Running else step.status, WorkMarker.Stage,
                         before, after || summary != null || (section.present && hasEvents),
                         next = arrivals.firstOrNull().takeIf { summary == null }, titleCenter = alignment::center)
                     .then(focus.observer).then(click).heightIn(min = target)
@@ -147,18 +142,19 @@ internal fun WorkStepContent(
                     .padding(start = offset, end = if (hasEvents) space.medium else 0.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        SelectionContainer(modifier = Modifier.weight(1f, fill = false), state = stepSelection) {
-                            BasicText(title, Modifier.onPlaced { stepArea.textCoordinates = it },
+                        DisableSelection {
+                            BasicText(title, Modifier.weight(1f, fill = false).onPlaced { stepArea.textCoordinates = it },
                                 onTextLayout = { stepArea.textLayout = it },
-                                style = (if (request) Aurora.typography.detail else Aurora.typography.titleMedium).copy(
-                                    color = if (current && !request) colors.chatInk else colors.chatTool,
+                                style = Aurora.typography.titleMedium.copy(
+                                    color = if (showProgress || current) colors.chatInk else colors.chatTool,
                                     fontWeight = FontWeight.Normal, platformStyle = LocalWorkTextStyle.current))
                         }
-                        if (request) {
+                        if (showProgress) {
+                            val accent = activeStageColor()
                             val opacity = requestDotOpacity()
                             Canvas(Modifier.align(alignment).padding(start = 2.dp).size(18.dp, 20.dp).testTag("request-dots")) {
                                 repeat(3) { index ->
-                                    drawCircle(colors.chatQuoteReplyAccent, 1.5.dp.toPx(),
+                                    drawCircle(accent, 1.5.dp.toPx(),
                                         Offset((2.5f + index * 6f).dp.toPx(), 12.5.dp.toPx()), alpha = opacity(index))
                                 }
                             }
@@ -173,7 +169,7 @@ internal fun WorkStepContent(
                                 tint = colors.chatTool)
                         }
                     }
-                    if (hasEvents && !request) {
+                    if (hasEvents && (!showProgress || step.events.size > 1)) {
                         val count = countLabel(step.events.size, S.ChatCallOne, S.ChatCallFew, S.ChatCallMany)
                         BasicText(count, Modifier.align(alignment), style = Aurora.typography.caption.copy(color = colors.chatTool, platformStyle = LocalWorkTextStyle.current))
                     }
@@ -210,9 +206,8 @@ internal fun WorkStepContent(
         // A stage result remains readable when the event list is folded.
         if (!headingOnly && summary != null) {
             StageResult(if (standalone) header else section, modifier = Modifier.workLine()) {
-                BasicText(summary, Modifier.fillMaxWidth().workLine()
-                    .padding(start = offset, top = if (hasEvents) space.small else space.extraSmall),
-                    style = messageStyle())
+                WorkMarkdown(summary, ui, Modifier.fillMaxWidth().workLine()
+                    .padding(start = offset, top = if (hasEvents) space.small else space.extraSmall))
             }
         }
     }

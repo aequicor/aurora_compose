@@ -1,11 +1,11 @@
 package ru.aequicor.uikit.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.positionInWindow
@@ -16,6 +16,7 @@ import ru.aequicor.getPlatform
 import ru.aequicor.uikit.components.ai_chat.*
 import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
 import ru.aequicor.uikit.motion.*
+import ru.aequicor.uikit.primitives.rememberFocusVisibility
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
@@ -83,7 +84,7 @@ internal class TranscriptRows(
             val running = agent?.status == ReplyStatus.Running
             val work = if (showTools && agent != null && agent.hasWorkHistory)
                 ui.disclosure(agent.id, running) else null
-            fun visible(step: WorkStep) = step.standalone(touch, first = step === agent?.workSteps?.firstOrNull()) ||
+            fun visible(step: WorkStep) = step.standalone(touch) ||
                 (work?.steps?.get(step.id) ?: (step.status == WorkStatus.Running))
             // Keep a single animated surface for a bounded summary. The choice is
             // independent of disclosure, so opening a step never replaces its anchor.
@@ -92,7 +93,7 @@ internal class TranscriptRows(
                 // A controlled, growing transcript can cross the summary budget while the
                 // pointer is pressing an older call. Give those steps stable lazy keys from
                 // the first live frame instead of replacing the entire bubble mid-gesture.
-                (agent.workSteps.isCompactSummary() && !(running && work.controlled))) {
+                (agent.workSteps.isCompactSummary() && !(running && (work.controlled || ui.slots.liveWorkActions)))) {
                 add("bubble")
                 return@forEachIndexed
             }
@@ -101,7 +102,7 @@ internal class TranscriptRows(
             if (!running) add("history")
             if (!agent.interim.isNullOrBlank()) add("interim")
             agent.workSteps.forEachIndexed stage@{ i, step ->
-                val standalone = step.standalone(touch, first = i == 0)
+                val standalone = step.standalone(touch)
                 val following = i < agent.workSteps.lastIndex
                 // An isolated stage can keep two short slices together under
                 // the same 2 KiB budget. Its calls then fold as the summary grows.
@@ -229,7 +230,6 @@ internal fun TranscriptRows.RowAt(
             "history" -> {
                 val region = rememberMessageRegion(MessageTarget(MessagePart.History))
                 val title = workTitle(agent.workSteps.size)
-                val selection = rememberSelectionState()
                 val anchor = rememberDisclosureTarget()
                 val toggle = {
                     anchor.hold()
@@ -239,8 +239,8 @@ internal fun TranscriptRows.RowAt(
                 val interaction = remember { MutableInteractionSource() }
                 Column(Modifier.testTag("work-${agent.id}")) {
                     WorkHeader(agent, true, title, toggle, interaction, MessageReveal.Visible,
-                        chatDisclosure(true, interaction), selection, region,
-                        anchor.modifier.messageRegion(region, title, selection, format = OutputKind.Text))
+                        chatDisclosure(true, interaction), region,
+                        anchor.modifier.messageRegion(region, title, format = OutputKind.Text))
                     Spacer(Modifier.height(space.small))
                 }
             }
@@ -262,12 +262,11 @@ internal fun TranscriptRows.RowAt(
                         work.events[step.id to id] = open
                         ui.disclosureChanged(agent.id, open, step.id, id)
                     },
-                    ui, span.before, span.after, step.standalone(touch, first = !span.before), running,
-                    headingOnly = span.type == "step", firstInHistory = !span.before)
+                    ui, span.before, span.after, step.standalone(touch), running,
+                    headingOnly = span.type == "step", firstInHistory = !span.before, messageId = agent.id)
             }
-            "summary" -> BasicText(requireNotNull(step?.summary),
-                Modifier.fillMaxWidth().workLine().padding(start = if (touch) 40.dp else 18.dp, top = space.small),
-                style = messageStyle())
+            "summary" -> WorkMarkdown(requireNotNull(step?.summary), ui,
+                Modifier.fillMaxWidth().workLine().padding(start = if (touch) 40.dp else 18.dp, top = space.small))
             else -> {
                 requireNotNull(event)
                 requireNotNull(step)
@@ -287,7 +286,7 @@ internal fun TranscriptRows.RowAt(
                         // prevents a zero-height panel from owning the last corner.
                         val open = work.expanded(step.id, event, live)
                         ToolHeader(event, step.id, open, change, ui = ui, before = span.before, after = span.after,
-                            standalone = step.standalone(touch, first = step === agent.workSteps.first()))
+                            standalone = step.standalone(touch))
                         if (event.disclosable) ToolPanel(event, step.id, open, change, ui)
                     }
                     else -> OutputSlice(event, step.id, requireNotNull(span.block), span.blockIndex,
@@ -316,13 +315,18 @@ private fun WorkRowFrame(
     val copy = rememberMessageCopy(ui)
     val menu = owner.menu
     val space = Aurora.spacing
+    val live = !touch && ui.slots.liveWorkActions && message.status == ReplyStatus.Running
+    val disclosure = if (live) ui.disclosure(message.id, true) else null
+    val pointer = if (first && live) remember(menu) { MessageHoverArea(menu) } else null
+    val hover = if (disclosure == null) Modifier else Modifier.hoverable(disclosure.liveHover)
     val hold = if (touch) Modifier.messageHold(S.ChatMore.text) { at ->
         val origin = owner.origin?.takeIf { it.isAttached }?.positionInWindow()
         owner.openContext(if (origin != null && at != null) origin + at else null, touch = true)
     } else Modifier
     CompositionLocalProvider(LocalMessageInteraction provides owner) {
-        MessageRow(false, touch, Modifier.padding(top = gap), body = {
+        MessageRow(false, touch, Modifier.padding(top = gap).then(pointer?.observer ?: Modifier), body = {
             Column(Modifier.widthIn(max = agentMessageWidth(touch)).fillMaxWidth()
+                .then(hover).then(pointer?.body ?: Modifier)
                 .messageSurface(Aurora.shapes.large, Aurora.colors.surfaceContainer, Aurora.colors.border,
                     if (first) MessageReveal.Hidden else MessageReveal.Visible, joinBottom = !last)
                 .then(owner.modifier()).then(hold).messageShortcuts(owner, copy)
@@ -333,11 +337,42 @@ private fun WorkRowFrame(
                 .workArrivalHeight(arrival)
                 .padding(horizontal = space.medium), content = body)
         }, badge = {
-            if (menu.context != null) {
+            if (pointer != null && disclosure != null) {
+                val hovered by disclosure.liveHover.collectIsHoveredAsState()
+                val focus = rememberFocusVisibility()
+                val badge = messageBadge(pointer.connected || hovered, pointer.overBubble || hovered,
+                    focus.visible, menu.open, true)
+                val work = liveDetailsAction(message, disclosure, ui)
+                val actions = messageOptions(message, source, ui, false, menu.context, work, copy)
+                SideEffect { pointer.interactive = actions.isNotEmpty() && badge.interactive }
+                ChatMenu(TranscriptIcons.Expand, S.ChatMore.text, actions,
+                    Modifier.testTag("message-menu-${message.id}").then(focus.observer).then(pointer.trigger),
+                    badge = badge, controller = menu, message = true, canHover = badge.interactive)
+            } else if (menu.context != null) {
                 val actions = messageOptions(message, source, ui, touch, menu.context, null, copy)
                 ChatMenu(ChatIcons.More, S.ChatMore.text, actions, controller = menu,
                     message = true, badge = MessageReveal.Hidden)
             }
-        })
+        }, badgeAtTop = pointer != null)
+    }
+}
+
+@Composable
+private fun liveDetailsAction(message: AgentMessage, work: WorkDisclosure, ui: ChatUi): ChatOption? {
+    val steps = message.workSteps
+    if (steps.none { step -> step.events.any { it.disclosable } }) return null
+    val all = work.fullyExpanded(steps, false)
+    return ChatOption(if (all) S.ChatCollapseAll.text else S.ChatExpandAll.text,
+        if (all) ChatIcons.Minus else TranscriptIcons.Expand) {
+        for (step in steps) {
+            if (step.expandable && step.status != WorkStatus.Running) {
+                work.steps[step.id] = !all
+                ui.disclosureChanged(message.id, !all, step.id)
+            }
+            for (event in step.events) if (event.disclosable) {
+                work.events[step.id to event.id] = !all
+                ui.disclosureChanged(message.id, !all, step.id, event.id)
+            }
+        }
     }
 }

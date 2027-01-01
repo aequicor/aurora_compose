@@ -20,13 +20,13 @@ import ru.aequicor.getPlatform
 import ru.aequicor.uikit.primitives.auroraClickable
 
 /**
- * On desktop SelectionContainer needs the original, unconsumed mouse down. Observe
+ * For selectable content, SelectionContainer needs the original, unconsumed mouse down. Observe
  * the gesture before selection, claiming only the up of a stationary primary click.
  * Right clicks and Ctrl/Cmd object selection have already been handled by the row.
  */
 @Composable
 internal fun Modifier.selectableDisclosure(
-    shape: Shape, controls: MutableInteractionSource, selection: SelectionState, toggle: () -> Unit,
+    shape: Shape, controls: MutableInteractionSource, selection: SelectionState? = null, toggle: () -> Unit,
 ): Modifier {
     if (getPlatform().usesTouchLayout) return auroraClickable(shape, controls, onClick = toggle)
     val activate by rememberUpdatedState(toggle)
@@ -69,7 +69,7 @@ internal fun Modifier.selectableDisclosure(
                             // SelectionContainer can select a word on the second
                             // down before it knows this is another stationary tap.
                             // Only the gesture that actually toggles may clear it.
-                            if (mouse.type == PointerType.Mouse) selection.clear()
+                            if (mouse.type == PointerType.Mouse) selection?.clear()
                             activate()
                             break
                         }

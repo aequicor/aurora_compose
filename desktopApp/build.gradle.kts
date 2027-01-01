@@ -45,8 +45,8 @@ tasks.withType<Test>().configureEach {
     outputs.doNotCacheIf("motion recordings write development assets") { record }
 }
 
-// Hot Reload 1.3 snapshots only projects in the current build. Track the
-// included UI kit's JVM jars too, without changing the packaged classpath.
+// Compose Hot Reload 1.3 treats included builds as external libraries.
+// Track the original jars, but never let the running JVM lock them on Windows.
 @OptIn(org.jetbrains.compose.reload.InternalHotReloadApi::class)
 fun Project.trackAuroraHotReload() {
     val kitJars = configurations.runtimeClasspath.get().incoming.artifactView {
@@ -57,6 +57,20 @@ fun Project.trackAuroraHotReload() {
     }.files
     tasks.withType<org.jetbrains.compose.reload.gradle.ComposeHotSnapshotTask>().configureEach {
         if (name == "hotSnapshotMain") classpath.from(kitJars)
+    }
+    val startupKit = tasks.register<Sync>("syncAuroraStartupKit") {
+        from(kitJars)
+        into(layout.buildDirectory.dir("run/main/aurora-kit"))
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+    }
+    // The plugin installs its JavaExec classpath during project evaluation.
+    afterEvaluate {
+        tasks.withType<org.jetbrains.compose.reload.gradle.ComposeHotRun>().configureEach {
+            if (name == "hotRun") {
+                val copies = files(startupKit).asFileTree.matching { include("*.jar") }
+                setClasspath((classpath - kitJars) + copies)
+            }
+        }
     }
 }
 trackAuroraHotReload()

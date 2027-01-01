@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material3.Icon
@@ -112,7 +113,7 @@ internal fun ToolCallItem(
     val style = Aurora.typography.label.copy(color = colors.chatInk, fontWeight = FontWeight.Normal, platformStyle = LocalWorkTextStyle.current)
     val operation = Aurora.typography.bodySmall.copy(color = colors.chatMetadata, platformStyle = LocalWorkTextStyle.current)
     val callRegion = rememberMessageRegion(callTarget)
-    val titleSelection = key(event.id) { rememberSelectionState() }
+    val titleSelection = if (enabled || event.kind == ToolKind.Execute) null else key(event.id) { rememberSelectionState() }
     val touch = getPlatform().usesTouchLayout
     val command = if (event.kind == ToolKind.Execute) {
         event.content.firstNotNullOfOrNull { (it as? ToolContent.Console)?.command?.takeIf(String::isNotBlank) }
@@ -126,7 +127,7 @@ internal fun ToolCallItem(
     val hovered by interaction.collectIsHoveredAsState()
     val show = touch || hovered || focus.visible
     val hit = if (enabled) {
-        focus.observer.selectableDisclosure(Aurora.shapes.small, interaction, titleSelection, toggle)
+        focus.observer.selectableDisclosure(Aurora.shapes.small, interaction, toggle = toggle)
     } else {
         Modifier.hoverable(interaction).semantics { disabled() }
     }
@@ -165,12 +166,13 @@ internal fun ToolCallItem(
             val shimmer = if (streaming) Modifier.testTag("stream-status")
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .streamShimmer(colors.chatMetadata, colors.chatInk) else Modifier
-            SelectionContainer(
-                state = titleSelection,
-                modifier = Modifier.weight(1f).wrapContentWidth(Alignment.Start),
-            ) {
-                BasicText(title, shimmer.fadeOverflow(callRegion).onPlaced { callRegion.textCoordinates = it },
-                    onTextLayout = { callRegion.textLayout = it }, style = style, maxLines = 1, softWrap = false)
+            Box(Modifier.weight(1f).wrapContentWidth(Alignment.Start)) {
+                val label: @Composable () -> Unit = {
+                    BasicText(title, shimmer.fadeOverflow(callRegion).onPlaced { callRegion.textCoordinates = it },
+                        onTextLayout = { callRegion.textLayout = it }, style = style, maxLines = 1, softWrap = false)
+                }
+                if (titleSelection == null) DisableSelection(content = label)
+                else SelectionContainer(state = titleSelection, content = label)
             }
             if (enabled) {
                 val opacity = stageHoverAlpha(show)

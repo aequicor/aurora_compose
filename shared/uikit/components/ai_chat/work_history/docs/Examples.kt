@@ -13,8 +13,8 @@ internal fun WorkHistoryRevealExample() {
         WorkEntry.Item(ToolEvent("review", AuroraStrings.ChatDemoReview.text, WorkStatus.Completed,
             content = listOf(ToolContent.Text(AuroraStrings.ChatDemoDetails.text)))),
     ))
-    AuroraWorkHistory(
-        steps = message.steps,
+    AuroraAgentResponse(
+        message = message,
         expanded = open,
         onExpandedChange = { open = it },
     )
@@ -30,5 +30,5 @@ internal fun WorkHistorySummaryExample() {
         WorkEntry.Text("summary", AuroraStrings.ChatDemoAfter.text),
         WorkEntry.Text("answer", AuroraStrings.ChatDemoReady.text),
     ))
-    AuroraWorkHistoryWithAnswer(message, expanded = true)
+    AuroraAgentResponse(message, expanded = true)
 }

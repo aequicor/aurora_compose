@@ -13,9 +13,20 @@ pluginManagement {
 // A composite has its own catalog. A consumer can align its compiler, Android
 // plugin and SDK levels in vendor/aurora.versions.properties without editing Git's pin.
 rootProject.name = "aurora-uikit"
+val galleryRoot = rootDir.parentFile
+val versions = file("../../aurora.versions.properties")
+val galleryBuild = gradle.parent?.startParameter?.let { parent ->
+    (parent.projectDir ?: parent.currentDir).canonicalFile.toPath().startsWith(galleryRoot.toPath())
+} == true
 val overrides = java.util.Properties().apply {
-    val versions = file("../../aurora.versions.properties")
-    if (versions.isFile) versions.inputStream().use { load(it) }
+    if (!galleryBuild && versions.isFile) versions.inputStream().use { load(it) }
+}
+
+// A host JVM can keep its JARs open while the gallery rebuilds with its own toolchain.
+if (galleryBuild && versions.isFile) {
+    gradle.beforeProject {
+        layout.buildDirectory.set(galleryRoot.resolve("build/gallery-uikit/$name"))
+    }
 }
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }

@@ -13,7 +13,7 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 
 - Android app: `./gradlew :androidApp:assembleDebug`
 - Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
+  - Hot reload: `./gradlew runAurora` ([automatic updates through the shared queue](scripts/coord.md))
   - Standard run: `./gradlew :desktopApp:run`
 - Web app:
   - Wasm target (faster, modern browsers): `./gradlew :webApp:wasmJsBrowserDevelopmentRun`
@@ -152,7 +152,7 @@ Only the flag is required in metadata. The reader falls back to the directory ID
 
 ### Verification
 
-For shared UI changes follow the [Desktop approval workflow](AGENTS.md#согласование-desktop-версии). First build Desktop and run only the affected tests, e.g. `./gradlew :desktopApp:classes :desktopApp:test --tests 'ru.aequicor.AdaptiveButtonTest'` for the button. Check its previews in both themes and all languages at 320 and 1280 dp. Leave the relevant example open in the Desktop gallery, attach screenshots in chat and wait for explicit approval before running the full suites below or working on other targets. Any subsequent change to shared code requires a fresh Desktop review. For a task confined to one platform, check that platform directly.
+For shared UI changes follow the [Desktop approval workflow](AGENTS.md#согласование-desktop-версии). Verify the change in the user's existing UIKit window and ask for confirmation once the updated example is ready to try. Do not launch a separate preview app for approval.
 
 For the complete external application check, start with a clean Git revision and follow the [two-mode integration suite](integration/README.md#повторяемая-проверка-на-отдельном-проекте). It checks the isolated login, graph, policy, browser input and recursive clones. The gallery suite below is independent.
 

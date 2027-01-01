@@ -36,6 +36,8 @@ import ru.aequicor.uikit.gallery.Label
 import ru.aequicor.uikit.gallery.galleryArtworkFilter
 import ru.aequicor.uikit.gallery.widestLabel
 import ru.aequicor.uikit.icons.AuroraIcons
+import ru.aequicor.uikit.motion.AnswerHandoffScenario
+import ru.aequicor.uikit.motion.LongAnswerHandoffScenario
 import ru.aequicor.uikit.motion.ThinkingCompletionScenario
 import ru.aequicor.uikit.motion.StageHandoffScenario
 import ru.aequicor.uikit.motion.smoothContentSize
@@ -91,6 +93,8 @@ private fun scenarioTitle(name: String) = when (name) {
     ru.aequicor.uikit.motion.ReplyJumpScenario -> AuroraStrings.ChatReplyJumpTitle
     "cascade" -> AuroraStrings.ExpandCollapse
     ThinkingCompletionScenario -> AuroraStrings.ThinkingDetailTitle
+    LongAnswerHandoffScenario -> AuroraStrings.WorkLongAnswerHandoff
+    AnswerHandoffScenario -> AuroraStrings.WorkAnswerHandoff
     StageHandoffScenario -> AuroraStrings.ChatDoubleThinking
     "press-expand" -> AuroraStrings.PressExpandCollapse
     "press" -> AuroraStrings.PressRelease
@@ -138,7 +142,11 @@ internal fun MotionPlayer(
             val image = Res.readBytes("$path.png").decodeToImageBitmap()
             require(IntSize(image.width, image.height) == info.sheetSize)
             transport.index = transport.index.coerceIn(info.frames.indices)
-            if (transport.frame != null || (playback != null && (selected == ThinkingCompletionScenario || selected == StageHandoffScenario))) {
+            val recordedPreview = when (selected) {
+                ThinkingCompletionScenario, StageHandoffScenario, AnswerHandoffScenario, LongAnswerHandoffScenario -> true
+                else -> false
+            }
+            if (transport.frame != null || (playback != null && recordedPreview)) {
                 transport.frame = info.previewFrames(selected)[transport.index]
             }
             transport.path = path
@@ -320,8 +328,11 @@ private fun Keyframes(
     val unit = AuroraStrings.Milliseconds.text
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = if (enlarged) 14.dp else 8.dp
-        val small = thumbnails.values.first().intrinsicSize.width <= 232f
+        val intrinsic = thumbnails.values.first().intrinsicSize
+        val small = intrinsic.width <= 232f
+        val tall = intrinsic.height > intrinsic.width * 2
         val columns = when {
+            enlarged && tall -> (maxWidth / 184.dp).toInt().coerceIn(1, 3)
             enlarged && small -> (maxWidth / 154.dp).toInt().coerceIn(2, 3)
             enlarged -> (maxWidth / 232.dp).toInt().coerceIn(1, 3)
             else -> (maxWidth / 150.dp).toInt().coerceIn(2, 5)
@@ -329,9 +340,14 @@ private fun Keyframes(
         val rows = (info.keyframes.size + columns - 1) / columns
         val perRow = (info.keyframes.size + rows - 1) / rows
         val tileWidth = (maxWidth - gap * (perRow - 1)) / perRow - 8.dp
-        val intrinsic = thumbnails.values.first().intrinsicSize
-        val limit = if (!enlarged) 120.dp else if (small) 112.dp else 212.dp
-        val tileHeight = (tileWidth * (intrinsic.height / intrinsic.width)).coerceIn(44.dp, limit)
+        // A forced width plus aspectRatio can overflow the height cap and cover the timestamp.
+        val tileSize = if (tall) {
+            val height = tileWidth * (intrinsic.height / intrinsic.width)
+            Modifier.height(height.coerceIn(44.dp, if (enlarged) 480.dp else 240.dp))
+        } else {
+            Modifier.heightIn(min = 44.dp, max = if (enlarged) 212.dp else 120.dp)
+                .aspectRatio(intrinsic.width / intrinsic.height)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             info.keyframes.chunked(perRow).forEach { keys ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -343,9 +359,7 @@ private fun Keyframes(
                             .semantics { selected = active }
                             .hoverAction(Aurora.shapes.small, colors.surfaceInset) { seek(i) }
                             .padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(painter, null, Modifier.fillMaxWidth()
-                                .heightIn(min = 44.dp, max = if (enlarged) 212.dp else 120.dp)
-                                .aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
+                            Image(painter, null, Modifier.fillMaxWidth().then(tileSize)
                                 .clip(Aurora.shapes.extraSmall).background(colors.background),
                                 contentScale = ContentScale.Fit, colorFilter = galleryArtworkFilter())
                             Text("${info.frames[i].ms} $unit",

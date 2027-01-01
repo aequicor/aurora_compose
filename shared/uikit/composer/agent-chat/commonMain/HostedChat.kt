@@ -66,6 +66,8 @@ data class ChatSlots(
     val tryOpenFile: ((messageId: String?, file: ChatFile) -> Boolean)? = null,
     /** The default compact row keeps actions in the file dialog. */
     val showDraftFileActions: Boolean = false,
+    /** Desktop badge for expanding or closing tool details without hiding the current stage. */
+    val liveWorkActions: Boolean = false,
 )
 
 /**

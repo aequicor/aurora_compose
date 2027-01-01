@@ -211,7 +211,7 @@ class MessageActionsTest {
         assertEquals(original,state.draft)
     }
 
-    @Test fun draggingAHeadingSelectsButClickingItToggles() = runDesktopComposeUiTest(800,750) {
+    @Test fun draggingAHeadingCancelsButClickingItToggles() = runDesktopComposeUiTest(800,750) {
         val model = AgentChatState(ChatSnapshot("headings", listOf(user,answer)))
         install(model)
         val bubble = onNodeWithTag("message-bot")
@@ -235,15 +235,31 @@ class MessageActionsTest {
         header.performMouseInput { rightClick(Offset(49f, center.y)) }
         settle()
         chatCapture("dragged-title-actions")
-        onNodeWithText(S.ChatQuote.ru).assertIsDisplayed().performClick()
+        onNodeWithText(S.ChatQuote.ru).assertDoesNotExist()
+        onNodeWithText(S.ChatReply.ru).performClick()
         settle()
-        assertEquals(MessagePart.History, model.draft.quotes.single().target.part)
-        assertTrue(model.draft.quotes.first().text.startsWith("Ход работ"), model.draft.quotes.first().text)
+        assertEquals(answer.text, assertNotNull(model.draft.replyTo).text)
+        assertNull(model.draft.replyTo?.target?.range)
         bubble.performMouseInput { moveTo(center) }
         settle()
         header.performMouseInput { click(Offset(58f,center.y)) }
         settle()
         val step = onNodeWithTag("step-tests")
+        step.performMouseInput {
+            moveTo(Offset(21f, center.y))
+            press()
+            moveTo(Offset(69f, center.y))
+            release()
+        }
+        settle()
+        onNodeWithTag("tool-unit").assertDoesNotExist()
+        chatCapture("dragged-step")
+        step.performMouseInput { rightClick(Offset(43f, center.y)) }
+        settle()
+        onNodeWithText(S.ChatCopySelection.ru).assertDoesNotExist()
+        onNodeWithText(S.ChatCopyText.ru).assertIsDisplayed()
+        onNodeWithText(S.ChatReply.ru).performClick()
+        settle()
         step.performMouseInput { click(Offset(43f,center.y)) }
         settle()
         val tool = onNodeWithTag("tool-unit")
@@ -252,7 +268,7 @@ class MessageActionsTest {
         onNodeWithTag("tool-output-unit").assertIsDisplayed()
     }
 
-    @Test fun aSingleReverseMoveSelectsTheSamePartAndLeavesTheHistoryClosed() =
+    @Test fun aReverseDragLeavesTheWholeHeadingAndHistoryClosed() =
         runDesktopComposeUiTest(800,750) {
             val model = AgentChatState(ChatSnapshot("reverse", listOf(user,answer)))
             install(model)
@@ -268,11 +284,9 @@ class MessageActionsTest {
             waitForIdle()
             onNodeWithTag("step-tests").assertDoesNotExist()
             header.performMouseInput { rightClick(Offset(45f,center.y)) }
-            onNodeWithText(S.ChatQuote.ru).performClick()
-            settle()
-            val quote = model.draft.quotes.single()
-            assertEquals("Ход работы · 1", quote.text)
-            assertEquals(TextRange(0, quote.text.length), quote.target.range)
+            onNodeWithText(S.ChatQuote.ru).assertDoesNotExist()
+            onNodeWithText(S.ChatCopySelection.ru).assertDoesNotExist()
+            onNodeWithText(S.ChatCopyText.ru).assertIsDisplayed()
         }
 
     @Test fun controlClickPicksToolsAsObjectsAndDoesNotToggleThem() = runDesktopComposeUiTest(760,720) {

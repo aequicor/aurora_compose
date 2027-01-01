@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.chat
 
 import ru.aequicor.uikit.tokens.AuroraInternalApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.IntRect
@@ -253,6 +254,8 @@ val LocalLiveToolOutput = staticCompositionLocalOf { false }
 @Stable
 @AuroraInternalApi
 class WorkDisclosure(initiallyRunning: Boolean) {
+    internal val liveHover by lazy { MutableInteractionSource() }
+
     var open by mutableStateOf(initiallyRunning)
     var running by mutableStateOf(initiallyRunning)
     var interimOpen by mutableStateOf<Boolean?>(null)
@@ -283,7 +286,7 @@ class WorkDisclosure(initiallyRunning: Boolean) {
             event.kind != ToolKind.Think && event.hasOutput)
 
     fun fullyExpanded(history: List<WorkStep>, touch: Boolean): Boolean = open && history.all { step ->
-        val visible = step.standalone(touch, first = step === history.first()) || !step.expandable || steps[step.id] == true ||
+        val visible = step.standalone(touch) || !step.expandable || steps[step.id] == true ||
             (step.status == WorkStatus.Running && steps[step.id] == null)
         visible && step.events.all { !it.disclosable || events[step.id to it.id] == true }
     }
@@ -317,7 +320,7 @@ class WorkDisclosure(initiallyRunning: Boolean) {
 }
 
 internal val WorkStep.expandable get() = events.isNotEmpty()
-internal fun WorkStep.standalone(touch: Boolean, first: Boolean) =
-    !touch && events.size == 1 && !(first && status == WorkStatus.Running)
+internal fun WorkStep.standalone(touch: Boolean) =
+    !touch && events.size == 1 && status != WorkStatus.Running
 internal val ToolEvent.hasOutput get() = content.any { it is ToolContent.File || it is ToolContent.Image || it is ToolContent.Console || it.body.isNotEmpty() }
 internal val ToolEvent.disclosable get() = hasOutput || (kind != ToolKind.Think && subagentId == null)

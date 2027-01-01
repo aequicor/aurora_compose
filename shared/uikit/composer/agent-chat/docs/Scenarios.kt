@@ -114,15 +114,16 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
         ThinkingPart.Answer -> t(S.StreamingTextDemoG)
     }
 
+    private fun thought(id: String, stage: S, text: String, complete: Boolean) = WorkEntry.Item(
+        ToolEvent(id, t(S.ChatToolReason), if (complete) WorkStatus.Completed else WorkStatus.Running,
+            ToolKind.Think, content = listOf(ToolContent.Markdown(text))), t(stage),
+    )
+
     fun doubleThinking(frame: ThinkingFrame? = null): AgentMessage {
         fun visible(part: ThinkingPart) = thinkingText(part).let { frame?.visible(part, it) ?: it }
         val summary = visible(ThinkingPart.Summary)
         val second = visible(ThinkingPart.Second)
         val answer = visible(ThinkingPart.Answer)
-        fun thought(id: String, stage: S, text: String, complete: Boolean) = WorkEntry.Item(
-            ToolEvent(id, t(S.ChatToolReason), if (complete) WorkStatus.Completed else WorkStatus.Running,
-                ToolKind.Think, content = listOf(ToolContent.Markdown(text))), t(stage),
-        )
         val entries = buildList {
             add(thought("layout", S.ChatThinkingLayout, visible(ThinkingPart.First), summary.isNotEmpty()))
             if (summary.isNotEmpty()) add(WorkEntry.Text("summary", summary))
@@ -167,8 +168,10 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
             capabilities = ChatCapabilities(allowDeferredReading = true, inlineImageBytes = 1_048_576),
         )
         fun working() = snapshot.copy(
-            messages = listOf(user, workMessage(answer.id,
-                listOf(WorkEntry.Text("intro", t(S.ChatDemoWorkBody))) + items(true), ReplyStatus.Running, answer.time)),
+            messages = listOf(user, workMessage(answer.id, listOf(
+                thought("intro", S.ChatDemoTitle, t(S.ChatDemoWorkBody), complete = true),
+                WorkEntry.Text("plan-summary", t(S.ChatDemoWorkSummary)),
+            ) + items(true), ReplyStatus.Running, answer.time)),
             turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, answer.id),
         )
         return when (scenario) {

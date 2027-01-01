@@ -24,16 +24,16 @@ class StageHandoffRecordingTest {
         var revision by mutableIntStateOf(0)
         var take by mutableIntStateOf(0)
         var probe: MotionProbe? = null
-        recordMotion(id, "stage-handoff", 390, 250, 39,
+        recordMotion(id, "stage-handoff", 408, 256, 39,
             keyframes = listOf(0, 4, 10, 15, 20, 25, 31, 39),
             content = {
                 val current = LocalMotionProbe.current
                 SideEffect { probe = current }
                 key(take) {
                     val first = WorkEntry.Item(ToolEvent("layout", S.ChatToolReason.text, WorkStatus.Completed,
-                        ToolKind.Think, listOf(ToolContent.Markdown(S.StreamingTextDemoB.text))))
+                        ToolKind.Think, listOf(ToolContent.Markdown(S.StreamingTextDemoB.text))), S.ChatThinkingLayout.text)
                     val second = WorkEntry.Item(ToolEvent("themes", S.ChatToolReason.text, WorkStatus.Completed,
-                        ToolKind.Think, listOf(ToolContent.Markdown(S.StreamingTextDemoD.text))))
+                        ToolKind.Think, listOf(ToolContent.Markdown(S.StreamingTextDemoD.text))), S.ChatThinkingThemes.text)
                     val entries = buildList {
                         add(first)
                         if (revision >= 1) add(WorkEntry.Text("summary", S.ChatThinkingSummary.text))
@@ -41,7 +41,7 @@ class StageHandoffRecordingTest {
                     }
                     val message = workMessage("story", entries, ReplyStatus.Running)
                     if (id == "work-history") {
-                        Box(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Box(Modifier.fillMaxSize().padding(4.dp)) {
                             AuroraWorkHistoryWithAnswer(message, expanded = true)
                         }
                     } else {

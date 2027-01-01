@@ -88,16 +88,16 @@ fun DisabledCallRow() {
 
 ## TCL-03. Выделение и клавиатура
 
-В первом примере протяните мышью по названию. [selectableDisclosure](../../../../../composer/agent-chat/commonMain/messages/SelectableDisclosure.kt) оставляет жест выделению. Одиночное нажатие основной кнопкой без перемещения более 2 dp активирует строку при отпускании. Выход за пределы цели отменяет активацию. Сенсорная раскладка использует системное действие Aurora. Клик не добавляет обводку.
+В первом примере протяните мышью по названию. [selectableDisclosure](../../../../../composer/agent-chat/commonMain/messages/SelectableDisclosure.kt) отменяет нажатие без выделения текста кнопки. Одиночное нажатие основной кнопкой без перемещения более 2 dp активирует строку при отпускании. Выход за пределы цели отменяет активацию. Сенсорная раскладка использует системное действие Aurora. Клик не добавляет обводку.
 
 Tab и Shift+Tab перемещают фокус между доступными действиями. На компьютере Enter, цифровой Enter и пробел активируют строку один раз при отпускании. Фокус нажатой кнопки компонент самостоятельно не перемещает. Esc и стрелки не переключают состояние. Сенсорная раскладка описана по обработчику. В [Examples.kt](Examples.kt) можно переключить доступность и положение стрелки.
 
 Проверки Desktop охватывают следующие сценарии.
 
-- [narrowFailureKeepsStatusInSemanticsAndDragDoesNotToggle](../desktopTest/ToolCallTest.kt) проверяет состояние ошибки, наведение, выделение и нажатие.
+- [narrowFailureKeepsStatusInSemanticsAndDragDoesNotToggle](../desktopTest/ToolCallTest.kt) проверяет состояние ошибки, наведение, отмену и нажатие.
 - [scaledTitlesKeepSourceAndOneLineOnHover](../desktopTest/ToolCallTest.kt) сверяет исходный текст, одну строку и её положение при ширине от 320 до 1280 dp и масштабе шрифта от 1 до 1,6.
 - [allKindsKeepTheFullSourceAndOnlyThinkingHidesTheHoverStatus](../desktopTest/ToolCallTest.kt) проверяет затухание длинных заголовков без многоточия, единый заголовок размышлений и статус для каждого типа действия.
-- [selectionCopiesTheOriginalSpaces](../desktopTest/ToolCallTest.kt) выделяет заголовок мышью и сравнивает содержимое буфера обмена с исходной строкой.
+- [draggingTheButtonDoesNotCopyItsLabel](../desktopTest/ToolCallTest.kt) проверяет, что после перетаскивания по кнопке её название не попадает в буфер обмена.
 
 ## TCL-04. Свободная ширина подписи
 

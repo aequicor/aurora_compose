@@ -3,25 +3,21 @@ package ru.aequicor.uikit.components.ai_chat
 import ru.aequicor.uikit.tokens.AuroraInternalApi
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
+import ru.aequicor.uikit.components.ai_chat.items.displayTitle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.text.selection.SelectionState
-import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +34,9 @@ import ru.aequicor.uikit.motion.WorkArrival
 import ru.aequicor.uikit.motion.LocalStageHeader
 import ru.aequicor.uikit.motion.StageEntrance
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
+import ru.aequicor.uikit.tokens.auroraDarkColors
+import ru.aequicor.uikit.tokens.auroraLightColors
 import ru.aequicor.uikit.tokens.GalleryLanguage
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
@@ -76,20 +75,20 @@ internal fun AgentMessage.historyTitle() = if (workSteps.isEmpty()) S.ChatHistor
 internal fun WorkHeader(
     message: AgentMessage, expanded: Boolean, title: String, toggle: () -> Unit,
     controls: MutableInteractionSource, reveal: MessageReveal, animation: ChatDisclosureMotion,
-    selection: SelectionState, region: MessageRegion, modifier: Modifier,
+    region: MessageRegion?, modifier: Modifier,
     // Floating transcript headings use the same glyph advances as preferredWorkWidth.
     titleStyle: TextStyle = Aurora.typography.bodySmall.copy(platformStyle = null),
 ) {
     val colors = Aurora.colors
     val label = if (expanded) S.Expanded.text else S.Collapsed.text
     val hovered by controls.collectIsHoveredAsState()
-    val tint = if (hovered || selection.selectedTexts.isNotEmpty()) colors.chatWorkHover else colors.chatWorkSurface
+    val tint = if (hovered) colors.chatWorkHover else colors.chatWorkSurface
     val shape = Aurora.shapes.large.let {
         if (it is CornerBasedShape) it.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) else it
     }
     val action = if (reveal.interactive) Modifier.testTag("toggle-work-${message.id}")
         .semantics { stateDescription = label }
-        .selectableDisclosure(shape, controls, selection, toggle)
+        .selectableDisclosure(shape, controls, toggle = toggle)
     else Modifier.clearAndSetSemantics { }
     Row(modifier.fillMaxWidth().heightIn(min = if (getPlatform().usesTouchLayout) 44.dp else 32.dp)
         .graphicsLayer { alpha = reveal.opacity }
@@ -105,19 +104,10 @@ internal fun WorkHeader(
                 rotationZ = animation.arrowAngle
             }, tint = colors.chatTool)
         val style = titleStyle.copy(color = colors.chatTool)
-        if (reveal.interactive && !getPlatform().usesTouchLayout) {
-            // A second mouse down selects a word before the gesture becomes a click or drag.
-            // selectableDisclosure cancels the press on drag, restoring the normal highlight.
-            val pressed by controls.collectIsPressedAsState()
-            val normal = LocalTextSelectionColors.current
-            val highlight = if (pressed) TextSelectionColors(normal.handleColor, Color.Transparent) else normal
-            CompositionLocalProvider(LocalTextSelectionColors provides highlight) {
-                SelectionContainer(state = selection) {
-                    BasicText(title, Modifier.onGloballyPositioned { region.textCoordinates = it },
-                        onTextLayout = { region.textLayout = it }, style = style)
-                }
-            }
-        } else BasicText(title, style = style)
+        DisableSelection {
+            BasicText(title, Modifier.onGloballyPositioned { region?.textCoordinates = it },
+                onTextLayout = { region?.textLayout = it }, style = style)
+        }
     }
 }
 
@@ -128,12 +118,14 @@ internal fun preferredWorkWidth(message: AgentMessage, title: String, expanded: 
     val density = LocalDensity.current
     val typography = Aurora.typography
     val type = messageStyle()
+    val language = LocalGalleryLanguage.current
     val min = measurer.measure(title, typography.bodySmall).size.width
     return with(density) {
         var preferred = min.toDp() + 40.dp
         if (expanded) {
             for (step in message.workSteps) {
-                preferred = maxOf(preferred, measurer.measure(step.title, type).size.width.toDp() + 132.dp)
+                val heading = step.displayTitle(message.id, language)
+                preferred = maxOf(preferred, measurer.measure(heading, type).size.width.toDp() + 132.dp)
                 step.summary?.let {
                     preferred = maxOf(preferred, measurer.measure(it, type).size.width.toDp() + 42.dp)
                 }
@@ -180,8 +172,8 @@ internal fun WorkHistory(
                             ui.disclosureChanged(message.id, open, step.id, id)
                         },
                         ui = ui, before = index > 0, after = index < message.workSteps.lastIndex,
-                        standalone = step.standalone(touch, first = index == 0), running = message.status == ReplyStatus.Running,
-                        firstInHistory = index == 0,
+                        standalone = step.standalone(touch), running = message.status == ReplyStatus.Running,
+                        firstInHistory = index == 0, messageId = message.id,
                     )
                 }
                 if (index == 0) body()
@@ -201,7 +193,15 @@ internal fun Modifier.workLine(entrance: WorkArrival? = null): Modifier {
     }
 }
 
-internal enum class WorkMarker { Request, Stage, Standalone, Call }
+internal enum class WorkMarker { Stage, Standalone, Call }
+
+// The active stage is a status accent even when the rest of the palette is monochrome.
+@Composable
+internal fun activeStageColor() = if (Aurora.palette == AuroraPalette.Classic) Aurora.colors.chatQuoteReplyAccent
+    else if (Aurora.colors.isDark) DarkStageAccent else LightStageAccent
+
+private val LightStageAccent = auroraLightColors().chatQuoteReplyAccent
+private val DarkStageAccent = auroraDarkColors().chatQuoteReplyAccent
 
 @Composable
 internal fun Modifier.workMarker(
@@ -213,8 +213,9 @@ internal fun Modifier.workMarker(
     val touch = getPlatform().usesTouchLayout
     val standalone = marker == WorkMarker.Standalone
     val call = marker == WorkMarker.Call
+    val active = marker == WorkMarker.Stage && status == WorkStatus.Running
     val ink = when {
-        marker == WorkMarker.Request -> colors.chatQuoteReplyAccent
+        active -> activeStageColor()
         status == WorkStatus.Failed -> colors.danger
         status == WorkStatus.Running -> if (standalone) colors.chatStep else colors.primary
         status != WorkStatus.Completed -> colors.chatMetadata
@@ -225,7 +226,6 @@ internal fun Modifier.workMarker(
     val header = LocalStageHeader.current
     val nestedInk = lerp(colors.chatToolMarker, colors.chatStep, .1f)
     val filled = standalone || marker == WorkMarker.Stage && status == WorkStatus.Completed
-    val active = marker == WorkMarker.Request || marker == WorkMarker.Stage && status == WorkStatus.Running
     return drawBehind {
         // The reasoning preview sits below the title. Its extra line must not
         // move the marker off the title baseline when the details open.

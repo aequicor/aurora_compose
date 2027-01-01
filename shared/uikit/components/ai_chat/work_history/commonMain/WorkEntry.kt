@@ -1,6 +1,7 @@
 package ru.aequicor.uikit.components.ai_chat
 
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.items.isStageTitle
 
 /** Each entry is a complete revision. Reusing its ID replaces it in place. */
 sealed interface WorkEntry {
@@ -66,7 +67,9 @@ private fun groupWork(
             events.any { it.status == WorkStatus.Stopped } -> WorkStatus.Stopped
             else -> WorkStatus.Completed
         }
-        val heading = items.firstOrNull { it.event.kind != ToolKind.Think } ?: items.first()
+        val heading = items.firstOrNull { it.stageTitle != it.event.title && it.stageTitle.isStageTitle() }
+            ?: items.firstOrNull { it.event.kind != ToolKind.Think && it.stageTitle.isStageTitle() }
+            ?: items.first()
         steps += WorkStep(items.first().id, heading.stageTitle, state, events, summaries.paragraphs())
         items.clear()
         summaries.clear()

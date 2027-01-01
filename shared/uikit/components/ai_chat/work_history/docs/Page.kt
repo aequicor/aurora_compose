@@ -3,6 +3,8 @@ package ru.aequicor.uikit.pages.ai_chat.work_history
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ru.aequicor.uikit.motion.AnswerHandoffScenario
+import ru.aequicor.uikit.motion.LongAnswerHandoffScenario
 import ru.aequicor.uikit.motion.ThinkingCompletionScenario
 import ru.aequicor.uikit.motion.StageHandoffScenario
 import ru.aequicor.uikit.motion.MotionFrame
@@ -36,8 +38,8 @@ internal val page = Page(
     addedAt = kotlin.time.Instant.parse("2026-12-31T06:32:38Z"),
     section = aiChat.section,
     group = aiChat,
-    title = S.ChatHistory,
-    codeName = "AuroraWorkHistory",
+    title = S.AgentResponseTitle,
+    codeName = "AuroraAgentResponse",
     description = S.WorkHistoryDescription,
     searchAliases = S.WorkHistoryKeywords,
     content = { Example() },
@@ -68,9 +70,12 @@ internal val page = Page(
             WidgetRequirement("WORK-05", S.ChatTimelineSpacingTitle, S.ChatTimelineSpacingRule),
         ),
         api = listOf(
-            ApiParameter("steps: List<WorkStep>", S.WorkHistoryStepsApi),
+            ApiParameter("message: AgentMessage", S.ChatMessageApiMessage),
         ) + historyOptions,
         parts = listOf(
+            ApiOverload("AuroraWorkHistory", listOf(
+                ApiParameter("steps: List<WorkStep>", S.WorkHistoryStepsApi),
+            ) + historyOptions),
             ApiOverload("AuroraWorkHistoryWithAnswer", listOf(
                 ApiParameter("message: AgentMessage", S.ChatMessageApiMessage),
             ) + historyOptions),
@@ -97,10 +102,11 @@ internal val page = Page(
 private fun Compact() {
     val review = ToolEvent("review", S.ChatDemoReview.text, WorkStatus.Completed,
         content = listOf(ToolContent.Text(S.ChatDemoDetails.text)))
-    val message = workMessage("history", listOf(WorkEntry.Item(review, S.ChatDemoStepOne.text)))
+    val message = workMessage("history", listOf(WorkEntry.Item(review, S.ChatDemoStepOne.text),
+        WorkEntry.Text("answer", S.ChatDemoReady.text)))
     Box(Modifier.widthIn(max = 310.dp).fillMaxWidth().heightIn(min = 154.dp).workPreviewSize()) {
         var open by remember { mutableStateOf(true) }
-        AuroraWorkHistory(message.steps, expanded = open, onExpandedChange = { open = it })
+        AuroraAgentResponse(message, expanded = open, onExpandedChange = { open = it })
     }
 }
 
@@ -111,19 +117,61 @@ internal fun stageHandoffEntries(frame: MotionFrame): List<WorkEntry> {
     val first = S.StreamingTextDemoB.text
     val second = S.StreamingTextDemoD.text
     val summary = S.ChatThinkingSummary.text
-    fun thought(id: String, text: String) = WorkEntry.Item(ToolEvent(id, title, WorkStatus.Completed,
-        ToolKind.Think, listOf(ToolContent.Markdown(text))))
+    fun thought(id: String, text: String, stageTitle: String) = WorkEntry.Item(
+        ToolEvent(id, title, WorkStatus.Completed, ToolKind.Think, listOf(ToolContent.Markdown(text))), stageTitle)
     return buildList {
-        add(thought("layout", first))
+        add(thought("layout", first, S.ChatThinkingLayout.text))
         if (frame.progress > 0f) add(WorkEntry.Text("summary", summary))
-        if (frame.properties.getValue("nextStage") > 0f) add(thought("themes", second))
+        if (frame.properties.getValue("nextStage") > 0f) add(thought("themes", second, S.ChatThinkingThemes.text))
     }
+}
+
+@Composable
+fun answerEntries() = listOf(
+    WorkEntry.Item(ToolEvent("layout", S.ChatDemoEvent.text, WorkStatus.Completed)),
+    WorkEntry.Text("layout-result", S.ChatDemoDetails.text),
+    WorkEntry.Item(ToolEvent("review", S.ChatDemoReview.text, WorkStatus.Completed)),
+    WorkEntry.Text("review-result", S.ChatDemoAfter.text),
+    WorkEntry.Item(ToolEvent("report", S.ChatDemoReportName.text, WorkStatus.Completed)),
+    WorkEntry.Text("answer", S.ChatDemoReady.text),
+)
+
+@Composable
+fun longAnswerEntries(): List<WorkEntry> {
+    val report = listOf(
+        "**${S.NotesFinal1.text}**",
+        "## ${S.WorkAnswerChanges.text}",
+        listOf(S.NotesFinal2.text, S.NotesFinal3.text, S.NotesFinal4.text, S.NotesFinal5.text,
+            S.NotesFinal6.text).joinToString("\n"),
+        "## ${S.NotesReproduce.text}",
+        S.NotesFinal7.text,
+        "## ${S.NotesRetest.text}",
+        "```sh\nnpm test -- searchNotes\n```",
+        S.NotesFinal8.text,
+    ).joinToString("\n\n")
+    return listOf(
+        WorkEntry.Item(ToolEvent("mobile", S.NotesMobile.text, WorkStatus.Completed)),
+        WorkEntry.Text("mobile-result", S.ChatDemoDetails.text),
+        WorkEntry.Item(ToolEvent("tests", S.NotesTests.text, WorkStatus.Completed)),
+        WorkEntry.Text("tests-result", S.ChatDemoAfter.text),
+        WorkEntry.Item(ToolEvent("build", S.NotesDelivery.text, WorkStatus.Completed)),
+        WorkEntry.Text("answer", report),
+    )
 }
 
 @Composable
 private fun Example() {
     var expanded by rememberExampleValue("state", true)
-    val inspected = LocalPlayback.current?.frame
+    val transport = LocalPlayback.current
+    val inspected = transport?.frame
+    val answer = inspected?.takeIf {
+        it.scenario == LongAnswerHandoffScenario || it.scenario == AnswerHandoffScenario
+    }
+    // Touching the preview releases the player before the scroll gesture is recognised.
+    // Keep the selected document and its completion state under manual control.
+    var retainedReport by rememberExampleValue("retainedReport", false)
+    val longAnswer = answer?.scenario == LongAnswerHandoffScenario ||
+        (inspected == null && transport?.scenario == LongAnswerHandoffScenario && retainedReport)
     val handoff = inspected?.takeIf { it.scenario == StageHandoffScenario }
     val completion = inspected?.takeIf { it.scenario == ThinkingCompletionScenario }
     inspected?.takeIf { it.scenario == "cascade" }?.let { frame ->
@@ -132,20 +180,30 @@ private fun Example() {
     var showRun by rememberExampleValue("run", false)
     val language = LocalGalleryLanguage.current
     val run = remember(language) { NotesRun(language) }
-    val showNotes = showRun && completion == null && handoff == null
+    val showNotes = showRun && answer == null && completion == null && handoff == null
     val player = if (showRun) rememberNotesPlayback(run) else null
     LaunchedEffect(player, showNotes) {
         if (!showNotes) player?.pause()
     }
     val playback = player?.takeIf { showNotes }
-    val open = completion != null || handoff != null || expanded
+    val answerRunning = answer?.properties?.get("handoff") == 0f
+    val open = if (answer != null) answerRunning else completion != null || handoff != null || expanded
     var custom by rememberExampleValue<String?>("title", null)
     var running by rememberExampleValue("running", false)
     var summary by rememberExampleValue("summary", true)
+    if (answer?.scenario == LongAnswerHandoffScenario) SideEffect {
+        retainedReport = true
+        showRun = false
+        expanded = answerRunning
+        running = answerRunning
+    }
     val frame = playback?.frame(run, streamReduced())
-    val working = completion != null || handoff != null || running
+    val working = if (answer != null) answerRunning else completion != null || handoff != null || running
     val status = if (working) WorkStatus.Running else WorkStatus.Completed
-    val entries = if (handoff != null) stageHandoffEntries(handoff) else if (completion != null) {
+    val entries = if (longAnswer) longAnswerEntries()
+    else if (answer != null) answerEntries()
+    else if (handoff != null) stageHandoffEntries(handoff)
+    else if (completion != null) {
         val thought = if (completion.thinkingTail == 1f) WorkStatus.Running else WorkStatus.Completed
         listOf(
             WorkEntry.Item(ToolEvent("read", "NotesList.tsx", WorkStatus.Completed, ToolKind.Read), S.NotesFilters.text),
@@ -160,7 +218,7 @@ private fun Example() {
             content = listOf(ToolContent.Text("build.gradle.kts"))), S.ChatDemoStepOne.text))
         add(WorkEntry.Item(ToolEvent("verify", S.ChatDemoEvent.text, status, content = listOf(ToolContent.Text(S.ChatDemoDetails.text)))))
         add(WorkEntry.Item(ToolEvent("task", S.ChatDemoReview.text, status, content = listOf(ToolContent.Code("check()")))))
-        if (!running) add(WorkEntry.Text("answer", S.ChatDemoReady.text))
+        if (!running || summary) add(WorkEntry.Text("answer", S.ChatDemoReady.text))
     }
     val message = frame?.history ?: workMessage("history", entries,
         if (working) ReplyStatus.Running else ReplyStatus.Completed)
@@ -168,11 +226,18 @@ private fun Example() {
     StatePreview(
         if (showNotes) "notes" else if (open) "open" else "closed",
         listOf("open" to S.Expanded, "closed" to S.Collapsed, "notes" to S.NotesMock),
-        { mode -> showRun = mode == "notes"; expanded = mode != "closed" },
+        { mode ->
+            retainedReport = false
+            showRun = mode == "notes"
+            expanded = mode != "closed"
+        },
         properties = {
             PropertyText("title", title) { custom = it }
             PropertyToggle("expanded", open) { expanded = it }
-            PropertyToggle("running", working, enabled = !showNotes) { running = it }
+            PropertyToggle("running", working, enabled = !showNotes) {
+                running = it
+                if (summary) expanded = it
+            }
             PropertyToggle("summary", completion == null && summary, enabled = !showNotes) { summary = it }
         },
         code = { historyCode(entries, message, title, open) },
@@ -180,10 +245,10 @@ private fun Example() {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().workPreviewSize().heightIn(min = 236.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (playback != null) NotesControls(playback, run)
-            key(showNotes, playback?.epoch, completion != null, handoff != null) {
+            key(showNotes, playback?.epoch, completion != null, handoff != null, longAnswer, answer?.scenario == AnswerHandoffScenario) {
                 val viewport = if (showNotes) Modifier.heightIn(max = 446.dp).verticalScroll(rememberScrollState()) else Modifier
                 Box(viewport) {
-                    AuroraWorkHistoryWithAnswer(message, Modifier.testTag("work-history-demo"), title, open, { expanded = it })
+                    AuroraAgentResponse(message, Modifier.testTag("work-history-demo"), title, if (answer != null || showNotes) null else open, { expanded = it })
                 }
             }
         }
@@ -224,22 +289,8 @@ private fun historyCode(entries: List<WorkEntry>, message: AgentMessage, title: 
     }
     appendLine(")")
     appendLine("val message = workMessage(${message.id.kotlinLiteral()}, entries, ReplyStatus.${message.status}, ${message.time.kotlinLiteral()})")
-    if (message.interim != null) {
-        appendLine("AuroraWorkHistoryWithAnswer(")
-        appendLine("    message, title = ${title.kotlinLiteral()},")
-        appendLine("    expanded = open, onExpandedChange = { open = it },")
-        append(")")
-    } else {
-        // Show how to use the original steps API when the host owns the final answer.
-        appendLine("Column(verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {")
-        appendLine("    AuroraWorkHistory(")
-        appendLine("        steps = message.steps, title = ${title.kotlinLiteral()},")
-        appendLine("        expanded = open, onExpandedChange = { open = it },")
-        appendLine("    )")
-        if (message.text.isNotBlank()) {
-            appendLine("    AuroraStreamingText(message.text, streaming = false,")
-            appendLine("        presentation = StreamingTextPresentation.Response)")
-        }
-        append("}")
-    }
+    appendLine("AuroraAgentResponse(")
+    appendLine("    message, title = ${title.kotlinLiteral()},")
+    appendLine("    expanded = open, onExpandedChange = { open = it },")
+    append(")")
 }

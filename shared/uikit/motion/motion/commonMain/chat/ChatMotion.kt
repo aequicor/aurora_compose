@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -54,13 +55,35 @@ internal class ChatDisclosureMotion(
 @Composable
 internal fun workDuration() = Aurora.motion.normal.toMillisInt() * 11 / 12
 
+@ru.aequicor.uikit.tokens.AuroraInternalApi
+const val AnswerHandoffScenario = "answer-handoff"
+
+@ru.aequicor.uikit.tokens.AuroraInternalApi
+const val LongAnswerHandoffScenario = "long-answer-handoff"
+
+// Keep the text aligned with the last result as the timeline folds above it.
+internal fun Modifier.answerHandoff(motion: ChatDisclosureMotion, inset: Dp, gap: Dp) =
+    layout { measurable, constraints ->
+        val remaining = motion.progress
+        val start = (inset.toPx() * remaining).roundToInt()
+        val width = start.coerceAtMost(constraints.maxWidth)
+        val answer = measurable.measure(constraints.copy(
+            minWidth = (constraints.minWidth - width).coerceAtLeast(0),
+            maxWidth = constraints.maxWidth - width,
+        ))
+        // The history already included its bottom padding before the transfer.
+        val overlap = (gap.toPx() * remaining).roundToInt().coerceAtMost(answer.height - constraints.minHeight)
+        layout(answer.width + width, answer.height - overlap) { answer.placeRelative(start, -overlap) }
+    }
+
 @Composable
 internal fun chatDisclosure(
     expanded: Boolean, interactions: MutableInteractionSource, finishing: Boolean = false,
 ): ChatDisclosureMotion {
     if (LocalMotionFrame.current?.scenario == "chat-tool") return ChatDisclosureMotion.Open
     LocalMotionFrame.current?.takeIf {
-        it.scenario == "chat-history" || (it.scenario == "cascade" && "arrow" in it.properties)
+        it.scenario == AnswerHandoffScenario || it.scenario == LongAnswerHandoffScenario ||
+            it.scenario == "chat-history" || (it.scenario == "cascade" && "arrow" in it.properties)
     }?.let {
         val progress = it.properties["reveal"] ?: it.progress
         val arrow = it.properties["arrow"] ?: progress
