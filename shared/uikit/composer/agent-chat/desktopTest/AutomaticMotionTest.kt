@@ -124,6 +124,10 @@ class AutomaticMotionTest {
             val curve = samples.map { it / peak }
             log("badge-$mode-$palette", "frame,coverage\n" + curve.mapIndexed { i, v -> "$i,$v" }.joinToString("\n"))
             assertTrue(curve.take(29).all { it < .02f }, curve.toString())
+            // Return at frame 63, with about a fifth of the badge still visible.
+            // A shortened tween reaches 80% by frame 68. Studio's full 220 ms
+            // reversal is only two thirds of the way there, without a new dwell.
+            assertTrue(curve[63] in .12f.. .30f && curve[68] in .54f.. .71f, curve.toString())
             assertTrue(curve[53] > .98f && curve[61] in .05f.. .90f && curve[80] > .98f && curve.last() < .02f,
                 curve.toString())
             assertTrue(curve.zipWithNext().all { (a,b) -> abs(a-b) <= .28f }, "Opacity snap $curve")

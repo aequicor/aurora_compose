@@ -152,7 +152,7 @@ private fun MessageFrame(
     val safety = with(density) { Aurora.spacing.small.roundToPx() }
     val placement = if (inlineHeader || !access) null else targets.headingPlacement(older, safety)
     val separate = placement == MessageInteraction.HeadingPlacement.InFlow
-    val room = if (placement == MessageInteraction.HeadingPlacement.LimitedLift && ui.barBounds.isEmpty) {
+    val room = if (placement == MessageInteraction.HeadingPlacement.LimitedLift) {
         minOf(headerHeight, with(density) { Aurora.spacing.medium.roundToPx() })
     } else headerHeight
     val showSpace = expanded || separate && overlay.interactive
@@ -255,7 +255,7 @@ private fun MessageFrame(
                 val work = if (timeline != null && (expanded || progress > 0f)) subcompose("work") {
                     ChatHistoryReveal(animation) {
                         Box(Modifier.onFocusChanged { inside = it.hasFocus }.focusGroup()) {
-                            WorkHistory(timeline, ui, disclosure, collapse, Aurora.spacing.large)
+                            WorkHistory(timeline, ui, disclosure, collapse)
                         }
                     }
                 }.single().measure(Constraints.fixedWidth(if (finishing) handoff.timelineWidth

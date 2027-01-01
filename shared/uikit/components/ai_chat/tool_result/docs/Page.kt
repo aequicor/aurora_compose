@@ -43,6 +43,7 @@ internal val page = Page(
         requirements = listOf(
             WidgetRequirement("TOOL-01", S.ToolResultShowTitle, S.ToolResultShowCheck),
             WidgetRequirement("TOOL-02", S.ToolResultFormatTitle, S.ToolResultFormatCheck),
+            WidgetRequirement("TOOL-03", S.ChatToolSlicesTitle, S.ChatToolSlicesRule),
         ),
         api = listOf(
             ApiParameter("event: ToolEvent", S.ToolResultEventApi),

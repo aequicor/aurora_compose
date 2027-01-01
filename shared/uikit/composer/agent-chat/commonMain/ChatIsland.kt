@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.tokens.AuroraDepth
 import ru.aequicor.uikit.components.ai_chat.promptBackdropBlur
 
@@ -28,6 +29,7 @@ internal fun Modifier.chatIsland(
     raised: Boolean = false,
     glass: Boolean = false,
 ): Modifier {
+    val translucent = glass && Aurora.palette != AuroraPalette.Monochrome
     val dark = Aurora.colors.isDark
     val ambient = Shadow(
         radius = if (raised) 14.dp else 7.dp,
@@ -42,8 +44,8 @@ internal fun Modifier.chatIsland(
     )
     val surface = dropShadow(shape, ambient).dropShadow(shape, contact)
         .clip(shape)
-        .then(if (glass) Modifier.promptBackdropBlur() else Modifier)
-        .background(face.copy(alpha = if (glass) .72f else 1f))
+        .then(if (translucent) Modifier.promptBackdropBlur() else Modifier)
+        .background(face.copy(alpha = if (translucent) .72f else 1f))
         // Hit-test the full face, including the gutters between buttons. Never activate a
         // partially hidden message underneath a floating control.
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }

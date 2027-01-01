@@ -51,7 +51,22 @@ fun LazyListScope.auroraToolResult(
 }
 
 private val emptyOutput = listOf(ToolContent.Text(""))
-internal val ToolEvent.outputBlocks get() = content.ifEmpty { emptyOutput }
+// Older read integrations used a filename followed by the file's text.
+// Only consume a single, unambiguous name. Independent results stay separate.
+internal val ToolEvent.readCaption: String?
+    get() {
+        if (detailLabel != null || kind != ToolKind.Read || content.size != 2) return null
+        val name = content[0] as? ToolContent.Text ?: return null
+        val body = content[1] as? ToolContent.Text ?: return null
+        if (name.path != null || body.path != null || body.text.isBlank()) return null
+        return name.text.takeIf { value ->
+            value.length in 3..255 && value.lastIndexOf('.') in 1 until value.lastIndex &&
+                value.all { it.isLetterOrDigit() || it in "._-" }
+        }
+    }
+
+internal val ToolEvent.outputBlocks: List<ToolContent> get() =
+    if (readCaption != null) listOf(content[1]) else content.ifEmpty { emptyOutput }
 
 internal val ToolContent.typeKey get() = when (this) {
     is ToolContent.Console -> "console"

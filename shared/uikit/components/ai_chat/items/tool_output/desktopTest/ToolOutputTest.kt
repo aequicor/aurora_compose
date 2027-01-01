@@ -60,6 +60,49 @@ class ToolOutputTest {
     }
 
     @Test
+    fun readCaptionSharesOnePanelAndCopiesOnlyTheBody() = runDesktopComposeUiTest(420, 540) {
+        val body = "First line\nSecond line"
+        val event = mutableStateOf(ToolEvent("read", "Read release report", WorkStatus.Completed,
+            ToolKind.Read, listOf(ToolContent.Text("report.md"), ToolContent.Text(body))))
+        var copied: String? = null
+        setContent {
+            val system = LocalClipboard.current
+            val clipboard = remember(system) {
+                object : Clipboard by system {
+                    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+                        val value = clipEntry?.nativeClipEntry as? Transferable
+                        copied = value?.getTransferData(DataFlavor.stringFlavor) as? String
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                AuroraTheme(ThemeMode.AuroraLight) { AuroraToolOutput(event.value) }
+            }
+        }
+        val panel = onNodeWithTag("tool-output-read")
+        val initial = panel.fetchSemanticsNode().boundsInRoot
+        val caption = onNodeWithText("Файл: report.md").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val result = onNodeWithText(body).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(caption.bottom <= result.top && result.bottom <= initial.bottom)
+        assertEquals(caption.left, result.left)
+        onNodeWithTag("copy-output-read-1").assertDoesNotExist()
+        onNodeWithTag("copy-output-read").performClick()
+        runOnIdle {
+            assertEquals(body, copied)
+            event.value = event.value.copy(detailLabel = "Файл: report.md", content = listOf(ToolContent.Text(body)))
+        }
+        onNodeWithText("Файл: report.md").assertIsDisplayed()
+        assertEquals(initial, panel.fetchSemanticsNode().boundsInRoot)
+        runOnIdle {
+            event.value = event.value.copy(detailLabel = null,
+                content = listOf(ToolContent.Text("A line of text."), ToolContent.Text(body)))
+        }
+        onNodeWithText("A line of text.").assertExists()
+        onNodeWithTag("copy-output-read-1").performClick()
+        runOnIdle { assertEquals(body, copied) }
+    }
+
+    @Test
     fun emptyOutputShowsStatusAndDisablesCopy() = runDesktopComposeUiTest(320, 380) {
         setContent {
             AuroraTheme(ThemeMode.AuroraDark) {

@@ -67,6 +67,7 @@ internal val page = Page(
             WidgetRequirement("PRM-11", S.PromptComposerRule11, S.PromptComposerCheck11),
             WidgetRequirement("PRM-12", S.PromptComposerRule12, S.PromptComposerCheck12),
             WidgetRequirement("PRM-13", S.ChatReplyPinTitle, S.ChatReplyPlacement),
+            WidgetRequirement("PRM-14", S.ChatPromptTrackTitle, S.ChatPromptTrackRule),
         ),
         api = listOf(
             ApiParameter("state: AgentChatState", S.PromptComposerApiState),

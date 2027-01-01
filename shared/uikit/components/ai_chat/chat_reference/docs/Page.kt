@@ -56,6 +56,7 @@ internal val page = Page(
             WidgetRequirement("REF-04", S.ChatReferenceSelectionTitle, S.ChatReferenceSelectionRule),
             WidgetRequirement("REF-05", S.ChatReferenceSymmetry, S.ChatReferenceSymmetryRule),
             WidgetRequirement("REF-06", S.ChatReferencePair, S.ChatReferencePairRule),
+            WidgetRequirement("REF-07", S.ChatReferenceEdgesTitle, S.ChatReferenceEdgesRule),
         ),
         api = listOf(
             ApiParameter("reference: MessageReference", S.ChatReferenceApiReference),

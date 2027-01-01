@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntSize
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.dp
 
@@ -73,7 +74,10 @@ internal fun Modifier.historyEdges(top: Int, bottom: Int): Modifier {
     val history = rememberGraphicsLayer()
     val above = rememberGraphicsLayer()
     val below = rememberGraphicsLayer()
+    // In monochrome the fade should only soften ink already behind the
+    // controls. Empty space must stay the exact background color.
     val mist = Aurora.colors.chatComposer.copy(alpha = .48f)
+    val fogBlend = if (Aurora.palette == AuroraPalette.Monochrome) BlendMode.SrcAtop else BlendMode.SrcOver
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val upper = top.toFloat().coerceIn(0f, size.height)
         val lower = (size.height - bottom).coerceIn(upper, size.height)
@@ -110,7 +114,7 @@ internal fun Modifier.historyEdges(top: Int, bottom: Int): Modifier {
                             drawRect(blend, blendMode = BlendMode.DstIn)
                         } finally { canvas.restore() }
                     }
-                    drawRect(fog)
+                    drawRect(fog, blendMode = fogBlend)
                 }
             }
         }

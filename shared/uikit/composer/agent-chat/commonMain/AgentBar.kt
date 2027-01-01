@@ -85,9 +85,11 @@ internal fun AgentBar(ui: ChatUi, header: ChatHeader?, modifier: Modifier) {
     val touch = getPlatform().usesTouchLayout
     var panel by remember(ui, engine) { mutableStateOf<Panel?>(null) }
     val close: () -> Unit = { panel = null }
-    BoxWithConstraints(modifier.testTag("chat-header").onGloballyPositioned {
-        ui.barBounds = it.boundsInWindow().roundToIntRect()
-    }) {
+    // Only the occupied area can obstruct the first question as the work header opens.
+    val pickerOnly = picker && !identity && context == null && !hasOptions
+    val occupied = Modifier.onGloballyPositioned { ui.barBounds = it.boundsInWindow().roundToIntRect() }
+    DisposableEffect(ui) { onDispose { ui.barBounds = IntRect.Zero } }
+    BoxWithConstraints(modifier.testTag("chat-header").then(if (pickerOnly) Modifier else occupied)) {
         val compact = maxWidth < 640.dp
         val narrow = maxWidth < 480.dp
         val iconOnly = maxWidth < 380.dp
@@ -181,7 +183,8 @@ internal fun AgentBar(ui: ChatUi, header: ChatHeader?, modifier: Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(if (compact) spacing else space.medium)) {
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(spacing),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (picker) ChatSettingsPanel(ui, Modifier.weight(1f, fill = false))
+                        if (picker) ChatSettingsPanel(ui, Modifier.weight(1f, fill = false)
+                            .then(if (pickerOnly) occupied else Modifier))
                         if (!narrow || !identity) Options()
                     }
                     if (context != null) ContextMeter(context, compact, target)

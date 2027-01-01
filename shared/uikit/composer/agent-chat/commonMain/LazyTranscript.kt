@@ -95,7 +95,9 @@ internal class TranscriptRows(
                 add("bubble")
                 return@forEachIndexed
             }
-            add("history")
+            // A live history has no separate header. Keep its padding on the first
+            // real row so the rounded corner can be taller than the padding.
+            if (!running) add("history")
             if (!agent.interim.isNullOrBlank()) add("interim")
             agent.steps.forEachIndexed stage@{ i, step ->
                 val standalone = step.standalone(touch)
@@ -111,7 +113,6 @@ internal class TranscriptRows(
                     val opened = work.expanded(step.id, event, live) && event.disclosable
                     add("tool", step, event, before = i > 0 || !standalone || j > 0,
                         after = following || j < step.events.lastIndex || !step.summary.isNullOrBlank())
-                    if (event.disclosable) add("panel", step, event)
                     if (opened) {
                         event.outputBlocks.forEachIndexed { k, block ->
                             if (k > 0 || block.slices.size > 1) add("output-" + block.typeKey, step, event, k, block)
@@ -123,7 +124,7 @@ internal class TranscriptRows(
             if (!running || agent.text.isNotEmpty() || agent.files.isNotEmpty() || agent.error != null) {
                 add("divider")
                 add("answer")
-            } else add("end")
+            }
         }
         newestFirstRow = messages.lastOrNull()?.let { size - 1 - spans[first.getValue(it.id)].start } ?: 0
     }
@@ -151,15 +152,16 @@ internal class TranscriptRows(
             if (target.stepId != null && target.stepId != span.step?.id) continue
             if (span.type == "stage" && target.stepId != null) return size - 1 - span.start
             if (target.eventId != null && target.eventId != span.event?.id) continue
+            val block = if (span.event?.readCaption != null && target.blockIndex == 1) 0 else target.blockIndex
             val matches = when (target.part) {
-                MessagePart.History -> span.type == "history"
+                MessagePart.History -> i == begin
                 MessagePart.Step -> span.type == "step"
                 MessagePart.Interim -> span.type == "interim"
                 MessagePart.Tool -> span.type == "tool"
                 MessagePart.Body -> span.type == "answer"
                 else -> if (target.eventId == null) span.type == "answer"
-                    else if (target.blockIndex == 0 && target.offset == 0) span.type == "panel"
-                    else span.block != null && target.blockIndex == span.blockIndex
+                    else if (block == 0 && target.offset == 0) span.type == "tool"
+                    else span.block != null && block == span.blockIndex
             }
             if (matches) {
                 val skip = if (span.block != null && span.blockIndex == 0) 1 else 0
@@ -180,8 +182,10 @@ internal fun TranscriptRows.RowAt(
     val previous = span.older
     val touch = getPlatform().usesTouchLayout
     val space = Aurora.spacing
+    val first = index == size - 1 || interval(index + 1).message.id != message.id
+    val last = index == 0 || interval(index - 1).message.id != message.id
     val gap = when {
-        previous == null || (span.type != "bubble" && span.type != "history") -> 0.dp
+        previous == null || !first -> 0.dp
         touch -> 14.dp
         message is AgentMessage && previous is AgentMessage &&
             (message.promptId ?: message.id) == (previous.promptId ?: previous.id) -> space.small
@@ -202,7 +206,11 @@ internal fun TranscriptRows.RowAt(
     val event = span.event
     val slice = size - 1 - index - span.start
     val rowKey = span.key(slice)
-    WorkRowFrame(agent, ui, rowKey, gap, touch, span.type, arrival) {
+    WorkRowFrame(agent, ui, rowKey, gap, touch, span.type, arrival, first, last) {
+        if (first && running) {
+            val tag = if (agent.text.isEmpty()) Modifier.testTag("message-${agent.id}") else Modifier
+            Column(Modifier.testTag("work-${agent.id}")) { Spacer(tag.height(space.small)) }
+        }
         when (span.type) {
             "history" -> {
                 val region = rememberMessageRegion(MessageTarget(MessagePart.History))
@@ -215,16 +223,15 @@ internal fun TranscriptRows.RowAt(
                     ui.disclosureChanged(agent.id, false)
                 }
                 val interaction = remember { MutableInteractionSource() }
-                Column(Modifier.testTag("work-${agent.id}").then(if (running && agent.text.isEmpty()) Modifier.testTag("message-${agent.id}") else Modifier)) {
-                    if (!running) WorkHeader(agent, true, title, toggle, interaction, MessageReveal.Visible,
+                Column(Modifier.testTag("work-${agent.id}")) {
+                    WorkHeader(agent, true, title, toggle, interaction, MessageReveal.Visible,
                         chatDisclosure(true, interaction), selection, region,
                         anchor.modifier.messageRegion(region, title, selection, format = OutputKind.Text))
-                    Spacer(Modifier.height(space.large))
+                    Spacer(Modifier.height(space.small))
                 }
             }
-            "end" -> Spacer(Modifier.height(space.large))
             "divider" -> {
-                Spacer(Modifier.height(space.large))
+                Spacer(Modifier.height(space.small))
                 Spacer(Modifier.fillMaxWidth().height(1.dp).background(Aurora.colors.borderStrong))
             }
             "interim" -> ActivityStream(agent, ui, Modifier.padding(bottom = space.small))
@@ -253,18 +260,20 @@ internal fun TranscriptRows.RowAt(
                 val target = MessageTarget(MessagePart.Tool, step.id, event.id)
                 val change: (Boolean) -> Unit = { open ->
                     val heading = position(agent.id, target)
-                    val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == heading }?.offset
-                    ui.navigation.holdHeading(agent.id, target, offset)
+                    val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == heading }
+                    ui.navigation.holdHeading(agent.id, target, item?.let { it.offset + it.size })
                     work.events[id] = open
                     ui.disclosureChanged(agent.id, open, step.id, event.id)
                 }
                 when (span.type) {
                     "tool" -> {
                         if (span.before) Spacer(Modifier.height(space.small).workLine())
-                        ToolHeader(event, step.id, work.expanded(step.id, event, live), change,
-                            ui = ui, before = span.before, after = span.after)
+                        // The first slice is bounded. Keeping it with the tool
+                        // prevents a zero-height panel from owning the last corner.
+                        val open = work.expanded(step.id, event, live)
+                        ToolHeader(event, step.id, open, change, ui = ui, before = span.before, after = span.after)
+                        if (event.disclosable) ToolPanel(event, step.id, open, change, ui)
                     }
-                    "panel" -> ToolPanel(event, step.id, work.expanded(step.id, event, live), change, ui)
                     else -> OutputSlice(event, step.id, requireNotNull(span.block), span.blockIndex,
                         if (span.blockIndex == 0) slice + 1 else slice, ui) {
                         change(false)
@@ -272,13 +281,14 @@ internal fun TranscriptRows.RowAt(
                 }
             }
         }
+        if (last) Spacer(Modifier.height(space.small))
     }
 }
 
 @Composable
 private fun WorkRowFrame(
     message: AgentMessage, ui: ChatUi, rowKey: String, gap: Dp, touch: Boolean, type: String, arrival: WorkArrival?,
-    body: @Composable ColumnScope.() -> Unit,
+    first: Boolean, last: Boolean, body: @Composable ColumnScope.() -> Unit,
 ) {
     val owner = remember(ui, rowKey) { MessageInteraction(ui, ChatMenuState(), message.id) }
     val source = remember(message.id, message.text) { MessageReference(message.id, message.text) }
@@ -298,12 +308,12 @@ private fun WorkRowFrame(
         MessageRow(false, touch, Modifier.padding(top = gap), body = {
             Column(Modifier.widthIn(max = agentMessageWidth(touch)).fillMaxWidth()
                 .messageSurface(Aurora.shapes.large, Aurora.colors.surfaceContainer, Aurora.colors.border,
-                    if (type == "history") MessageReveal.Hidden else MessageReveal.Visible, joinBottom = type != "end")
+                    if (first) MessageReveal.Hidden else MessageReveal.Visible, joinBottom = !last)
                 .then(owner.modifier()).then(hold).messageShortcuts(owner, copy)
                 // A stage owns the paired output/result clock. A second spring would
                 // reserve stale height below the shrinking panel and break its rail.
                 .replyGrowth(message.status == ReplyStatus.Running &&
-                    type != "history" && type != "end" && type != "stage")
+                    type != "history" && type != "tool" && type != "stage")
                 .workArrivalHeight(arrival)
                 .padding(horizontal = space.medium), content = body)
         }, badge = {

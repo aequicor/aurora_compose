@@ -192,9 +192,10 @@ internal fun messageBadge(connected: Boolean, overBubble: Boolean, pinned: Boole
     val drawn by remember { derivedStateOf { opacity.value > 0f } }
     if (visible || drawn) LaunchedEffect(visible, pinned, fade) {
         val target = if (visible) 1f else 0f
-        val remaining = (fade * kotlin.math.abs(target - opacity.value)).roundToInt()
-        if (pinned || remaining == 0) opacity.snapTo(target)
-        else opacity.animateTo(target, tween(remaining, easing = FastOutSlowInEasing))
+        // An interrupted fade starts at the displayed opacity and uses the same
+        // easing and duration as an uninterrupted hover, including on re-entry.
+        if (pinned || fade == 0) opacity.snapTo(target)
+        else opacity.animateTo(target, tween(fade, easing = FastOutSlowInEasing))
     }
     val frame = LocalMotionFrame.current
     if (incoming) {

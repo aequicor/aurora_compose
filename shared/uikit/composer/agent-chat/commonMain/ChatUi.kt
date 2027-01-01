@@ -51,6 +51,7 @@ internal class ChatUi(
     }
     var visibleBounds by mutableStateOf(IntRect.Zero)
     var barBounds by mutableStateOf(IntRect.Zero)
+    var toolbarAtEnd by mutableStateOf(false)
     val input = FocusRequester()
     var menuFocusRequest by mutableIntStateOf(0)
         private set

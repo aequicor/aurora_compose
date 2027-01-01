@@ -53,6 +53,7 @@ internal val page = Page(
             WidgetRequirement("ACT-01", S.MessageActionsRevokeTitle, S.MessageActionsRevokeRule),
             WidgetRequirement("ACT-02", S.MessageActionsChooseTitle, S.MessageActionsChooseRule),
             WidgetRequirement("ACT-03", S.MessageActionsHoverTitle, S.MessageActionsHoverRule),
+            WidgetRequirement("ACT-04", S.ChatBadgeReverseTitle, S.ChatBadgeReverseRule),
         ),
         api = listOf(
             ApiParameter("actions: List<MessageAction>", S.MessageActionsApiActions),

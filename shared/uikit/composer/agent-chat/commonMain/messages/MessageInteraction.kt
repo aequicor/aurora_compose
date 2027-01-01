@@ -117,7 +117,7 @@ internal class MessageInteraction(val ui: ChatUi, val menu: ChatMenuState, val i
         if (older !is UserMessage || ui.child != null) return HeadingPlacement.InFlow
         val prior = ui.navigation.rows[older.id] ?: return HeadingPlacement.InFlow
         if (prior.trailingInk + closedWidth + gap > railWidth) return HeadingPlacement.InFlow
-        if (ui.state.snapshot.messages.firstOrNull()?.id != older.id) return HeadingPlacement.Overlay
+        if (ui.toolbarAtEnd || ui.state.snapshot.messages.firstOrNull()?.id != older.id) return HeadingPlacement.Overlay
         // The title can fit above the answer even when the top toolbar prevents
         // lifting the first question by the entire height of that title.
         val toolbar = ui.barBounds
@@ -126,9 +126,8 @@ internal class MessageInteraction(val ui: ChatUi, val menu: ChatMenuState, val i
             return HeadingPlacement.LimitedLift
         }
         val margin = (frame.width - prior.railWidth) / 2
-        val width = prior.closedWidth + gap
-        val hitsBar = if (toolbar.center.x < frame.center.x) toolbar.right + width > frame.right - margin
-            else toolbar.left - width < frame.left + margin
+        val promptLeft = frame.right - margin - prior.closedWidth
+        val hitsBar = toolbar.right + gap > promptLeft
         return if (hitsBar) HeadingPlacement.LimitedLift else HeadingPlacement.Overlay
     }
 

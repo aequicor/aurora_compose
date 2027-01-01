@@ -52,7 +52,8 @@ fun AuroraChatReference(
     onFollow: ((MessageReference) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
-    ReferenceSurface(reference, modifier, outgoing, selected, expanded, onExpandedChange, onFollow, onRemove)
+    ReferenceSurface(reference, modifier.testTag("quote-card"), outgoing, selected, expanded,
+        onExpandedChange, onFollow, onRemove)
 }
 
 /** The document owns focus, line offsets and the single selection. Both representations
@@ -104,14 +105,14 @@ internal fun ReferenceSurface(
     Row(
         modifier.fillMaxWidth().clip(shape)
             .background(surface)
-            .smoothContentSize().height(IntrinsicSize.Min).testTag("quote-card")
+            .smoothContentSize().height(IntrinsicSize.Min)
             .semantics {
                 this.selected = selected
                 if (inText) reference.author?.let { stateDescription = it }
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(accent))
+        Box(Modifier.width(2.dp).fillMaxHeight().testTag("quote-accent").background(accent))
         // Replacing a draft quote cancels any pending follow, toggle or removal.
         key(reference) {
             Column(Modifier.weight(1f).then(link)

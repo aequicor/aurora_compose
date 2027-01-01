@@ -41,8 +41,11 @@ internal class ReferenceNavigation : NestedScrollConnection {
         val request = heading ?: return
         heading = null
         val index = projection.position(request.id, request.target) ?: return
-        // Offsets are measured from the bottom in the reversed conversation.
-        list.requestScrollToItem(index, -(headingOffset ?: 0))
+        // In a reversed list the lower edge of the preceding row is the
+        // heading's top. It stays fixed when the first output slice grows.
+        val top = headingOffset
+        if (top != null && index + 1 < projection.size) list.requestScrollToItem(index + 1, -top)
+        else list.requestScrollToItem(index)
     }
 
     private var frame: LayoutCoordinates? = null

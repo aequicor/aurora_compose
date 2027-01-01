@@ -42,7 +42,6 @@ internal fun ReasoningBody(
     val preview = Aurora.typography.bodySmall.copy(color = colors.chatMetadata, platformStyle = LocalWorkTextStyle.current)
     val full = Aurora.typography.label.copy(color = colors.chatInk, platformStyle = LocalWorkTextStyle.current)
     val folded = p == 0f
-    val style = if (folded) preview else full
     val transition = thinkingPreview(source, event.status == WorkStatus.Running, folded && !expanded,
         event.status == WorkStatus.Completed)
     val streaming = transition.followTail
@@ -61,19 +60,30 @@ internal fun ReasoningBody(
         }
     }
     val compact = remember(rendered) { rendered.withoutBlankLines() }
+    // Rich blocks and a live tail need distinct viewports. A settled
+    // paragraph can keep one selectable layout throughout disclosure.
+    val shared = markdown && !streaming && content == null && compact === rendered &&
+        remember(text) { parseDocument(text).blocks.isEmpty() }
+    val style = when {
+        shared -> reasoningStyle(preview, full, p)
+        folded -> preview
+        else -> full
+    }
     val displayed = if (folded) compact else rendered
     val measurer = rememberTextMeasurer()
     val gap = spacing.small
     val compactInset = 14.dp + gap
-    val left = if (folded) compactInset else gap
-    val padding = if (folded) 0.dp else gap
+    val position = if (shared) p else if (folded) 0f else 1f
+    val left = reasoningInset(compactInset, gap, position)
+    val padding = gap * position
     val click = if (expanded) Modifier else Modifier.selectableDisclosure(shape, interaction, selected, toggle)
     val marker = if (expanded) Modifier.testTag("tool-output-${event.id}")
         else Modifier.testTag("tool-preview-${event.id}")
     val density = androidx.compose.ui.platform.LocalDensity.current
     val widthInset = with(density) { compactInset.roundToPx() }
     val top = spacing.extraSmall
-    val viewport = Modifier.reasoningViewport(p, streaming, widthInset, transition.animateSize) { width ->
+    val viewport = if (shared) Modifier.sharedReasoningViewport(p) { region.textLayout }
+    else Modifier.reasoningViewport(p, streaming, widthInset, transition.animateSize) { width ->
         region.textLayout?.takeIf { folded && content == null } ?: measurer.measure(
             compact, preview, constraints = Constraints(maxWidth = (width - widthInset).coerceAtLeast(1)),
         )

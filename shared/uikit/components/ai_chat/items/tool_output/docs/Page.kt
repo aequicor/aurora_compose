@@ -45,6 +45,7 @@ internal val page = Page(
         requirements = listOf(
             WidgetRequirement("OUT-01", S.AiToolOutputFormats, S.AiToolOutputVariants),
             WidgetRequirement("OUT-02", S.Copy, S.AiToolOutputBehavior),
+            WidgetRequirement("OUT-03", S.ChatToolCaptionTitle, S.ChatToolCaptionRule),
         ),
         usage = listOf(
             UsageTopic(S.ChatCodeDiffState, S.AiToolOutputVariants, UsageExamples.ToolOutputDiffExample),

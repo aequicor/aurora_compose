@@ -35,8 +35,10 @@ internal fun InlineChatReference(
     caret: Int?,
 ) {
     Box(Modifier.fillMaxWidth().padding(bottom = gapAfter)) {
-        // The leading hit area overlaps the card so it aligns with the surrounding text.
-        ReferenceCard(reference, ui, Modifier.padding(end = end), selected, onRemove)
+        // The selected object begins at the text origin. The smaller painted
+        // card and its own pointer handlers start after the leading caret stop.
+        val inline = Modifier.padding(end = end).testTag("quote-card").padding(start = start)
+        ReferenceCard(reference, ui, inline, selected, onRemove)
         Box(Modifier.matchParentSize()) {
             Box(Modifier.width(start).fillMaxHeight().pointerHoverIcon(PointerIcon.Text).testTag("quote-before"))
             Box(Modifier.align(Alignment.CenterEnd).width(end).fillMaxHeight()
@@ -45,11 +47,8 @@ internal fun InlineChatReference(
                 val before = caret == quote
                 val x = if (before) 0.dp else start - end + 1.dp
                 val alignment = if (before) Alignment.BottomStart else Alignment.BottomEnd
-                val ink = when {
-                    before -> Aurora.colors.background
-                    ui.isUserReference(reference) -> Aurora.colors.chatQuoteUserAccent
-                    else -> Aurora.colors.chatQuoteReplyAccent
-                }
+                val ink = if (ui.isUserReference(reference)) Aurora.colors.chatQuoteUserAccent
+                    else Aurora.colors.chatQuoteReplyAccent
                 Box(Modifier.align(alignment).offset(x = x).size(1.dp, height).testTag("quote-caret")
                     .quoteCaretBlink(caret).background(ink))
             }

@@ -53,6 +53,9 @@ class InlineQuoteEditingTest {
             val firstBounds = card.fetchSemanticsNode().boundsInRoot
             assertEquals(field.fetchSemanticsNode().boundsInRoot.left, firstBounds.left)
             assertEquals(firstBounds.left, before.left)
+            val accent = onNodeWithTag("quote-accent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals(4f, accent.left - before.left)
+            assertTrue(before.right < accent.left)
             assertTrue(before.height > 0 && before.right <= firstBounds.left + 1f, "$before / $firstBounds")
             assertTrue(before.center.y >= firstBounds.center.y, "$before / $firstBounds")
             field.performTextInput("before")

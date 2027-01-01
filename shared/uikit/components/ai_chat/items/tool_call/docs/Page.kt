@@ -44,6 +44,7 @@ internal val page = Page(
             WidgetRequirement("TCL-01", S.ToolCallActionTitle, S.ToolCallBehavior),
             WidgetRequirement("TCL-02", S.ToolCallDetailTitle, S.ToolCallAccessibility),
             WidgetRequirement("TCL-03", S.ToolCallNavigation, S.ToolCallKeyboard),
+            WidgetRequirement("TCL-04", S.ChatToolTitleWidthTitle, S.ChatToolTitleWidthRule),
         ),
         api = listOf(
             ApiParameter("event: ToolEvent", S.ToolCallApiEvent),

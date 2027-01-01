@@ -116,6 +116,7 @@ internal suspend fun PointerInputScope.draftGestures(
     ui: ChatUi,
     scroll: ScrollState,
     layout: () -> QuoteLayout?,
+    onWordClick: (Int, Long) -> Unit,
     pointer: (Offset?) -> Unit,
 ) {
     val clicks = ClickSeries()
@@ -182,6 +183,9 @@ internal suspend fun PointerInputScope.draftGestures(
                         ) ui.activate(action)
                     } else if (multiple == null) {
                         ui.focusInput()
+                        if (textPress && !shift && initial.hasHiddenMarkup(anchor)) {
+                            onWordClick(anchor, viewConfiguration.doubleTapTimeoutMillis)
+                        }
                         select(TextRange(anchor, initial.hit(down.position)))
                     }
                 }

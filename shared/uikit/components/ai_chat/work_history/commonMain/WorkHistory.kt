@@ -133,7 +133,6 @@ internal fun preferredWorkWidth(message: AgentMessage, title: String, expanded: 
 @Composable
 internal fun WorkHistory(
     message: AgentMessage, ui: ChatUi, disclosure: WorkDisclosure, collapse: ChatOption?,
-    verticalInset: Dp = Aurora.spacing.small,
 ) {
     val live = LocalLiveToolOutput.current
     val touch = getPlatform().usesTouchLayout
@@ -141,7 +140,7 @@ internal fun WorkHistory(
     val area = rememberMessageRegion(MessageTarget(MessagePart.History))
     Column(Modifier.fillMaxWidth().testTag("work-${message.id}")
         .messageRegion(area, workTitle(message.steps.size), fold = collapse)
-        .padding(vertical = verticalInset, horizontal = space.medium)) {
+        .padding(vertical = space.small, horizontal = space.medium)) {
         if (!message.interim.isNullOrBlank()) {
             ActivityStream(message, ui, Modifier.padding(bottom = space.small))
         }

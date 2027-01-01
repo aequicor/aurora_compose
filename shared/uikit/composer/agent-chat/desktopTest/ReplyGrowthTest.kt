@@ -98,11 +98,13 @@ class ReplyGrowthTest {
             val region = onNodeWithTag("message-answer").fetchSemanticsNode().boundsInRoot
             val tool = onNodeWithTag("tool-build")
             val header = tool.fetchSemanticsNode().boundsInRoot
+            chatCapture("growth-$width-before")
             val before = captureToImage().toPixelMap()
             runOnIdle { state.receive(turn.attempt, 1, reply(10000)) }
             mainClock.advanceTimeBy(600)
             onNodeWithTag("tool-output-build").assertDoesNotExist()
             assertEquals(header, tool.fetchSemanticsNode().boundsInRoot)
+            chatCapture("growth-$width-after")
             val after = captureToImage().toPixelMap()
             for (y in region.top.toInt() until region.bottom.toInt()) {
                 for (x in region.left.toInt() until region.right.toInt()) {

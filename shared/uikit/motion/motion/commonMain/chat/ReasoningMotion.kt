@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
@@ -39,9 +41,33 @@ internal fun reasoningProgress(expanded: Boolean, activity: Boolean): State<Floa
     if (duration == 0) return rememberUpdatedState(target)
     val expansion = remember { Animatable(target) }
     LaunchedEffect(target, duration) {
-        if (expansion.value != target) expansion.animateTo(target, tween(duration, easing = stageHandoff))
+        if (expansion.value != target) expansion.animateTo(target, tween(duration))
     }
     return expansion.asState()
+}
+
+/** A completed Markdown paragraph keeps its glyphs while moving from caption to body. */
+internal fun reasoningStyle(compact: TextStyle, full: TextStyle, progress: Float): TextStyle =
+    androidx.compose.ui.text.lerp(compact, full, progress)
+
+internal fun reasoningInset(compact: Dp, full: Dp, progress: Float): Dp =
+    androidx.compose.ui.unit.lerp(compact, full, progress)
+
+/**
+ * While caption and body share their text, animate only the height beyond the first
+ * two lines. Padding and type are already interpolated at the current progress.
+ */
+internal fun Modifier.sharedReasoningViewport(
+    progress: Float,
+    lineLayout: () -> TextLayoutResult?,
+): Modifier = clipToBounds().layout { measurable, constraints ->
+    val body = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val text = lineLayout()
+    val hidden = if (text != null && text.lineCount > 2) {
+        (text.size.height - text.getLineBottom(1).roundToInt()).coerceIn(0, body.height)
+    } else 0
+    val height = constraints.constrainHeight(lerp(body.height - hidden, body.height, progress))
+    layout(body.width, height) { body.placeRelative(0, 0) }
 }
 
 /**

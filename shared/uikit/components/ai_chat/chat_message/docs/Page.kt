@@ -48,6 +48,7 @@ internal val page = Page(
             WidgetRequirement("MSG-01", S.ChatMessageTimeTitle, S.ChatMessageTimeRule),
             WidgetRequirement("MSG-02", S.ChatMessageBadgeTitle, S.ChatMessageBadgeRule),
             WidgetRequirement("MSG-03", S.ChatReplySentTitle, S.ChatReplySentRule),
+            WidgetRequirement("MSG-04", S.ChatPairTitle, S.ChatPairRule),
         ),
         api = listOf(
             ApiParameter("message: ChatMessage", S.ChatMessageApiMessage),

@@ -53,7 +53,7 @@ import ru.aequicor.uikit.tokens.FieldBorder
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 @Composable
-internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
+internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp, gutter: Dp) {
     var lastRequest by remember(ui) { mutableLongStateOf(0L) }
     val focusRequest = ui.slots.focusRequest
     if (focusRequest != 0L && lastRequest != focusRequest && ui.editable) LaunchedEffect(ui, focusRequest) {
@@ -273,9 +273,11 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
     Box(modifier.testTag("chat-editor-viewport").then(EditorViewport).promptTextResize { lines }.heightIn(max = textLimit)
         .onSizeChanged { viewport = it.height }) {
         // Keep a stable gutter so the scrollbar never changes wrapping or covers the caret.
-        Box(Modifier.fillMaxWidth().padding(end = Aurora.spacing.small).verticalScroll(scroll)) {
+        Box(Modifier.fillMaxWidth().padding(end = gutter).verticalScroll(scroll)) {
             DocumentLayout(
-                value, document, draft.quotes, active = value.selection.takeIf { focused }, activeBlock = activeBlock,
+                value, document, draft.quotes,
+                active = value.selection.takeIf { focused && quoteEditor.showMarkup(value.text, it) },
+                activeBlock = activeBlock,
                 ui = ui, onEditBlock = { at ->
                     closedBlock = null
                     state.editDraft(draft.copy(selection = TextRange(at.coerceIn(0, draft.text.length))))
@@ -350,7 +352,7 @@ internal fun ChatEditor(ui: ChatUi, modifier: Modifier, textLimit: Dp) {
                 }
             }
         }
-        PromptScrollbar(scroll)
+        PromptScrollbar(scroll, gutter)
         if (canFormat && !hideFormat && (focused || formatting.open)) {
             val line = selectedLine?.translate(0f, -scroll.value.toFloat())
             if (line != null && line.bottom > 0 && line.top < viewport) {
@@ -461,7 +463,8 @@ private fun DocumentLayout(
         val measurer = rememberTextMeasurer()
         remember(measurer, style, density) {
             val space = measurer.measure("\u00A0", style)
-            space.multiParagraph.maxIntrinsicWidth.coerceAtLeast(1f) to space.getCursorRect(0).height.roundToInt()
+            space.multiParagraph.maxIntrinsicWidth.coerceAtLeast(1f) to
+                measurer.measure("M", style).getCursorRect(0).height.roundToInt()
         }
     }
     val gestures = quoteEditor?.gestures() ?: Modifier

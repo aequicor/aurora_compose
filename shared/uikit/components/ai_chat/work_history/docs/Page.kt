@@ -63,6 +63,7 @@ internal val page = Page(
             WidgetRequirement("WORK-02", S.WorkHistorySummaryTitle, S.WorkHistorySummaryCheck),
             WidgetRequirement("WORK-03", S.NotesCheck, S.NotesCheckRule),
             WidgetRequirement("WORK-04", S.WorkBoundaryTitle, S.WorkBoundaryRule),
+            WidgetRequirement("WORK-05", S.ChatTimelineSpacingTitle, S.ChatTimelineSpacingRule),
         ),
         api = listOf(
             ApiParameter("steps: List<WorkStep>", S.WorkHistoryStepsApi),

@@ -12,12 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import ru.aequicor.uikit.theme.Aurora
 
 @Composable
-internal fun BoxScope.PromptScrollbar(scroll: ScrollState) {
+internal fun BoxScope.PromptScrollbar(scroll: ScrollState, gutter: Dp) {
     val visible by remember(scroll) { derivedStateOf { scroll.viewportSize > 0 && scroll.maxValue > 0 } }
     if (!visible) return
     val minimum = with(LocalDensity.current) { 22.dp.roundToPx() }
@@ -30,7 +31,7 @@ internal fun BoxScope.PromptScrollbar(scroll: ScrollState) {
         if (travel > 0) scroll.dispatchRawDelta(delta * scroll.maxValue / travel)
     }
     Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-        Box(Modifier.width(Aurora.spacing.small).fillMaxHeight().draggable(drag, Orientation.Vertical)) {
+        Box(Modifier.width(gutter).fillMaxHeight().draggable(drag, Orientation.Vertical)) {
             Box(Modifier.align(Alignment.TopCenter).width(4.dp).layout { measurable, constraints ->
                 val height = thumbHeight().coerceAtMost(constraints.maxHeight)
                 val thumb = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))

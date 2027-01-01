@@ -73,6 +73,8 @@ fun AuroraAgentChat(
         val snap = state.snapshot
         SideEffect {
             ui.syncWork(slots.expandedWork)
+            ui.toolbarAtEnd = slots.top == null && (header?.contextPercent != null ||
+                snap.capabilities.showSubagents && snap.subagents.isNotEmpty())
             ui.applyingMode = header?.mode?.let { it.engineId == snap.settings?.applied?.engine && it.pending != null } == true
         }
         val childId = ui.child
@@ -251,11 +253,11 @@ private fun BoxScope.Transcript(
         return
     }
     val showTools = snap.capabilities.showTools
-    // Leave space for the floating work header above the first answer. Without
-    // this reserve lifting the question would put its text under the toolbar.
-    val firstWorkInset = if (!touch && child == null && showTools && header > 0 &&
-        messages.first() is UserMessage && ((messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true ||
-            messages.size == 1 && snap.turn?.userId == messages.first().id)
+    // A trailing meter or agents menu can occupy the same corner as the
+    // first prompt. A left-only picker needs no empty row above the chat.
+    val liftReserve = if (!touch && child == null && ui.toolbarAtEnd && header > 0 && showTools &&
+        messages.first() is UserMessage && (messages.size == 1 && snap.turn?.userId == messages.first().id ||
+            (messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true)
     ) 32.dp else 0.dp
     val live = LocalLiveToolOutput.current
     val rows by remember(messages, ui, child?.id, touch, showTools, live) {
@@ -291,8 +293,8 @@ private fun BoxScope.Transcript(
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,
             contentPadding = PaddingValues(
-                top = top + space.medium + firstWorkInset,
-                bottom = bottom + space.medium,
+                top = top + space.medium + liftReserve,
+                bottom = bottom + if (touch || footer == 0) space.medium else space.large,
             ),
         ) {
             items(rows.size, key = rows::key, contentType = { rows.interval(it).type }) { index ->

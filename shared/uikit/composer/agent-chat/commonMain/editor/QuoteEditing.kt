@@ -1,6 +1,8 @@
 package ru.aequicor.uikit.chat
 
 import androidx.compose.foundation.ScrollState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -154,6 +156,11 @@ internal class QuoteLayout(
 
     fun quoteAt(position: Offset): Int? = quotes[layout.getLineForVerticalPosition(position.y)]
 
+    fun hasHiddenMarkup(offset: Int): Boolean = document.decorations.any { mark ->
+        offset in mark.content.min..mark.content.max &&
+            projection.originalToTransformed(mark.range.min) == projection.originalToTransformed(mark.content.min)
+    }
+
     fun wordAt(position: Offset): TextRange? {
         quoteAt(position)?.let { return TextRange(it, it + 1) }
         return pointerWord(position, layout, projection)
@@ -221,6 +228,25 @@ internal class QuoteEditing(private val ui: ChatUi, private val scroll: ScrollSt
     private val state get() = ui.state
     var layout by mutableStateOf<QuoteLayout?>(null)
     private var column: Float? = null
+    private var pendingWord by mutableStateOf<Pair<String, Int>?>(null, referentialEqualityPolicy())
+
+    // Revealing Markdown delimiters can wrap a word onto the next line.
+    // Place the caret immediately, but keep the glyphs under the pointer
+    // until the platform has decided whether this is a double click.
+    private fun keepWordAtPointer(offset: Int, timeout: Long) {
+        val pending = state.draft.text to offset
+        pendingWord = pending
+        ui.scope.launch {
+            delay(timeout)
+            if (pendingWord === pending) pendingWord = null
+        }
+    }
+
+    fun showMarkup(text: String, selection: TextRange): Boolean {
+        val pending = pendingWord ?: return true
+        return !selection.collapsed || selection.end != pending.second || text != pending.first
+    }
+
     private var wrappedEnd by mutableStateOf<Pair<String, Int>?>(null)
 
     fun edgeCaret(text: String, offset: Int): Rect? {
@@ -250,6 +276,7 @@ internal class QuoteEditing(private val ui: ChatUi, private val scroll: ScrollSt
     }
 
     fun key(event: DraftKey, stops: SelectionStops): Boolean {
+        pendingWord = null
         val draft = state.draft
         val measured = layout?.takeIf { it.source == draft.text }
         val onEnd = edgeCaret(draft.text, draft.selection.end) != null
@@ -327,7 +354,7 @@ internal class QuoteEditing(private val ui: ChatUi, private val scroll: ScrollSt
     }
 
     fun gestures(): Modifier = Modifier.pointerInput(this) {
-        draftGestures(ui, scroll, { layout }) {
+        draftGestures(ui, scroll, { layout }, ::keepWordAtPointer) {
             column = null
             if (it != null) wrappedEnd = null
             pointer = it

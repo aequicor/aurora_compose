@@ -46,6 +46,8 @@ data class ToolEvent(
     val kind: ToolKind = ToolKind.Other,
     val content: List<ToolContent> = emptyList(),
     val subagentId: String? = null,
+    /** Optional caption for the first text result. Never included in copied output. */
+    val detailLabel: String? = null,
 )
 
 data class WorkStep(

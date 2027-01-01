@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpOffset
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import ru.aequicor.getPlatform
 import ru.aequicor.uikit.motion.promptResize
 import ru.aequicor.uikit.theme.Aurora
+import ru.aequicor.uikit.theme.AuroraPalette
 import ru.aequicor.uikit.i18n.ai_chat.AuroraStrings as S
 
 /** The chat editor without a transcript. Keep one [state] per conversation and
@@ -110,15 +110,18 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
     }
     val textStart = if (!touch && !compact && width > 480.dp && !snapshot.capabilities.attachments)
         space.medium else inset
+    val pinnedDesktop = pinned != null && !touch
+    val replyInset = if (touch) 6.dp else (space.medium + 3.dp - textStart).coerceAtLeast(0.dp)
     Column(
         modifier.bringIntoViewRequester(reveal).testTag("chat-composer")
-            .promptGlass(overlay).promptResize()
-            .padding(start = textStart, end = inset, top = if (pinned == null) inset else 5.dp, bottom = inset),
+            .promptGlass(overlay, pinned != null).promptResize()
+            .padding(start = textStart, end = inset, top = if (pinned == null) inset else 5.dp,
+                bottom = if (pinnedDesktop) space.extraSmall else inset),
     ) {
         if (pinned != null) {
             AuroraChatReply(
                 reference = pinned,
-                modifier = Modifier.padding(start = 6.dp, bottom = space.extraSmall)
+                modifier = Modifier.padding(start = replyInset, bottom = if (pinnedDesktop) inset else space.extraSmall)
                     .preserveDraftSelection(ui),
                 editing = draft.replyTo == null,
                 onFollow = ui::jump,
@@ -126,15 +129,19 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
             )
         }
         Row(Modifier.fillMaxWidth().verticalScroll(bodyScroll),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(gap)) {
-            if (canAttach) AttachmentControl(ui, Modifier.testTag("chat-attach"))
+            verticalAlignment = Alignment.Bottom) {
+            if (canAttach) {
+                AttachmentControl(ui, Modifier.testTag("chat-attach"))
+                Spacer(Modifier.width(gap))
+            }
+            // The desktop scroll track doubles as the gap before Send. Never
+            // add/remove it as the document crosses the overflow threshold.
             Column(Modifier.weight(1f).testTag("prompt-field").heightIn(min = size),
                 verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
                 if (editSource != null && draft.replyTo != null) {
                     // A reply being edited has two independent destinations.
                     val cancel = S.ChatReplyCancelEdit.text
-                    Row(Modifier.fillMaxWidth().preserveDraftSelection(ui).testTag("chat-edit-source"),
+                    Row(Modifier.fillMaxWidth().padding(end = gap).preserveDraftSelection(ui).testTag("chat-edit-source"),
                         verticalAlignment = Alignment.CenterVertically) {
                         InlineAction(S.ChatBasedOn.text, Modifier.weight(1f)) { ui.jump(editSource) }
                         InlineAction(S.ChatCancel.text,
@@ -150,15 +157,16 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
                         style = Aurora.typography.caption, color = if (snapshot.stopError != null) colors.danger else colors.textTertiary)
                 }
                 if (files.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
+                    Column(Modifier.fillMaxWidth().padding(end = if (touch) 0.dp else gap).heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
                         for (file in files) key(file.id) { FileTile(file, ui, draft = true) }
                     }
                 }
                 ChatEditor(ui, Modifier.fillMaxWidth().onFocusChanged { editing = it.hasFocus }
                     .heightIn(min = size)
-                    .padding(vertical = if (touch) space.medium else 5.dp), textLimit)
+                    .padding(vertical = if (touch) space.medium else 5.dp), textLimit, if (touch) space.small else gap)
             }
+            if (touch) Spacer(Modifier.width(gap))
             ChatIcon(if (busy) ChatIcons.Stop else TranscriptIcons.Send, if (busy) S.ChatStop.text else S.ChatSend.text,
                 Modifier.testTag(if (busy) "chat-stop" else "chat-send")
                     .semantics {
@@ -181,18 +189,16 @@ expect fun rememberPromptWallpaper(): PromptWallpaper?
 internal expect fun Modifier.promptBackdropBlur(): Modifier
 
 @Composable
-private fun Modifier.promptGlass(overlay: Boolean): Modifier {
-    val shape = Aurora.shapes.large
-    val colors = Aurora.colors
-    val tint = colors.chatComposer
-    val sheen = Brush.horizontalGradient(
-        0f to colors.surfaceContainer.copy(alpha = .18f),
-        .38f to Color.Transparent,
-        1f to colors.primaryContainer.copy(alpha = .26f),
-    )
-    val blur = if (overlay) Modifier.promptBackdropBlur()
-        else LocalPromptWallpaper.current?.blurred ?: Modifier.promptBackdropBlur()
+private fun Modifier.promptGlass(overlay: Boolean, pinned: Boolean): Modifier {
+    val shape = if (pinned) Aurora.shapes.fieldPanel else Aurora.shapes.large
+    val tint = Aurora.colors.chatComposer
+    val solid = pinned || Aurora.palette == AuroraPalette.Monochrome
+    val blur = when {
+        solid -> Modifier
+        overlay -> Modifier.promptBackdropBlur()
+        else -> LocalPromptWallpaper.current?.blurred ?: Modifier.promptBackdropBlur()
+    }
     return dropShadow(shape, Shadow(16.dp, Color.Black.copy(alpha = .07f), (-3).dp, DpOffset(0.dp, 5.dp)))
-        .clip(shape).then(blur).background(tint.copy(alpha = .72f)).background(sheen)
+        .clip(shape).then(blur).background(if (solid) tint else tint.copy(alpha = .72f))
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
 }

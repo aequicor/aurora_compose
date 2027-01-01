@@ -50,6 +50,7 @@ internal val page = Page(
             WidgetRequirement("THK-01", S.ThinkingActionTitle, S.ThinkingBehavior),
             WidgetRequirement("THK-02", S.ThinkingDetailTitle, S.ThinkingAccessibility),
             WidgetRequirement("THK-03", S.ThinkingNavigation, S.ThinkingKeyboard),
+            WidgetRequirement("THK-04", S.ChatThinkingHandoffTitle, S.ChatThinkingHandoffRule),
         ),
         api = listOf(
             ApiParameter("text: String", S.ThinkingApiText),

@@ -54,7 +54,7 @@ internal fun ToolOutputBody(
     standalone: Boolean = false,
 ) {
     Column {
-        event.content.ifEmpty { listOf(ToolContent.Text("")) }.forEachIndexed { index, block ->
+        event.outputBlocks.forEachIndexed { index, block ->
             ToolOutputFragment(event, block, block.body, true, true, ui,
                 resultTarget.copy(blockIndex = index), fold, inset, endInset, standalone = standalone)
         }
@@ -71,8 +71,15 @@ internal fun ToolOutputFragment(
     val showHeader = event.kind != ToolKind.Think
     val colors = Aurora.colors
     val space = Aurora.spacing
-    val selected = key(target, block.format) { rememberSelectionState() }
-    val region = rememberMessageRegion(target)
+    val filename = event.readCaption
+    val caption = when {
+        !showHeader || target.blockIndex != 0 || block !is ToolContent.Text || block.path != null -> null
+        filename != null -> "${S.ChatToolFile.text}: $filename"
+        else -> event.detailLabel?.takeIf(String::isNotBlank)
+    }
+    val source = if (filename == null) target else target.copy(blockIndex = 1)
+    val selected = key(source, block.format) { rememberSelectionState() }
+    val region = rememberMessageRegion(source)
     val meta = Aurora.typography.caption.copy(color = colors.chatMetadata, platformStyle = null)
     val command = (block as? ToolContent.Console)?.command?.takeIf { it.isNotBlank() }
     val shape = Aurora.shapes.small
@@ -97,8 +104,8 @@ internal fun ToolOutputFragment(
         if (first) drawLine(colors.chatDivider, Offset.Zero, Offset(size.width, 0f), stroke * 2)
         if (last) drawLine(colors.chatDivider, Offset(0f, size.height), Offset(size.width, size.height), stroke * 2)
     }
-    CompositionLocalProvider(LocalMessageTarget provides target) {
-        val file = first && showHeader && (block is ToolContent.Diff ||
+    CompositionLocalProvider(LocalMessageTarget provides source) {
+        val file = first && showHeader && caption == null && (block is ToolContent.Diff ||
             event.kind == ToolKind.Read || event.kind == ToolKind.Edit)
         val path = if (file) event.filePath(block, event.kind.callAppearance().second.text, target.blockIndex) else null
         val diff = if (file && event.kind != ToolKind.Read) (block as? ToolContent.Diff)?.changes else null
@@ -111,9 +118,12 @@ internal fun ToolOutputFragment(
         val commandHeader = showHeader && console != null && !file &&
             (!console.workingDirectory.isNullOrBlank() || commandLabel != null)
         val showCommand = first && commandHeader
-        val bodyAction = showHeader && !commandHeader
-        Column(surface.padding(horizontal = space.small)) {
-            if (path != null || diff != null) {
+        val bodyAction = showHeader && !commandHeader && caption == null
+        val captionInset = if (caption == null) 0.dp else space.extraSmall
+        Column(surface.padding(start = space.small, end = space.small - captionInset)) {
+            if (first && caption != null) {
+                OutputCaption(event, caption, block, ui)
+            } else if (path != null || diff != null) {
                 ToolFileHeader(event, path, diff, target, ui)
             } else if (showCommand) {
                 Row(Modifier.fillMaxWidth().padding(top = space.extraSmall), verticalAlignment = Alignment.CenterVertically) {
@@ -129,7 +139,7 @@ internal fun ToolOutputFragment(
             if (path != null || diff != null || showCommand) {
                 Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.chatDivider))
             }
-            Row(Modifier.fillMaxWidth().padding(top = if (first) space.extraSmall else 0.dp,
+            Row(Modifier.fillMaxWidth().padding(end = captionInset, top = if (first && caption == null) space.extraSmall else 0.dp,
                 bottom = if (last) space.small else 0.dp)) {
                 Column(Modifier.weight(1f)) {
                     when {
@@ -181,6 +191,24 @@ internal fun ToolOutputFragment(
                 }
             }
         }
+    }
+}
+
+/** Draw the rule inside the copy row so hiding its action cannot move the first line. */
+@Composable
+private fun OutputCaption(event: ToolEvent, text: String, block: ToolContent, ui: ChatUi) {
+    val space = Aurora.spacing
+    val colors = Aurora.colors
+    val style = Aurora.typography.caption.copy(color = colors.chatMetadata, platformStyle = null)
+    Row(Modifier.fillMaxWidth().padding(top = space.extraSmall).drawBehind {
+        val stroke = 1.dp.toPx()
+        val y = size.height - stroke / 2
+        drawLine(colors.chatDivider, Offset(0f, y), Offset(size.width, y), stroke)
+    }, verticalAlignment = Alignment.CenterVertically) {
+        SelectionContainer(Modifier.weight(1f).padding(end = space.small)) {
+            BasicText(text, style = style)
+        }
+        WorkCopyButton(event, ui, block)
     }
 }
 

@@ -74,6 +74,8 @@ internal val page = Page(
             WidgetRequirement("CHAT-38", S.ChatHostOwnership, S.ChatHostOwnerRule),
             WidgetRequirement("CHAT-39", S.ChatInlineTitle, S.ChatInlineRule),
             WidgetRequirement("CHAT-40", S.ChatOpenTitle, S.ChatOpenRule),
+            WidgetRequirement("CHAT-41", S.ChatTurnGroupingTitle, S.ChatTurnGroupingRule),
+            WidgetRequirement("CHAT-42", S.ChatPaletteScopeTitle, S.ChatPaletteScopeRule),
         ),
         api = listOf(
             ApiParameter("state: AgentChatState", S.AgentChatApiState),

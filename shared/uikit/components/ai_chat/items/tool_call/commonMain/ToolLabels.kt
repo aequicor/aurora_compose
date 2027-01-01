@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -53,7 +54,12 @@ internal fun Modifier.fadeOverflow(region: MessageRegion): Modifier = clipToBoun
             }
         } else drawContent()
     }
-}.wrapContentWidth(Alignment.Start, unbounded = true)
+}.layout { measurable, constraints ->
+    // Short labels own the full available line (including its selection hit
+    // area). A longer label keeps its natural width behind the fading edge.
+    val text = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+    layout(constraints.constrainWidth(text.width), text.height) { text.placeRelative(0, 0) }
+}
 
 /** The label column and the event's hit target keep their origin throughout hover. */
 @Composable
@@ -82,7 +88,7 @@ internal fun ToolLabels(
         if (type != null) BasicText("$type ·", style = operation, maxLines = 1)
         else Spacer(Modifier.size(0.dp))
         SelectionContainer(state = selection) {
-            BasicText(label, Modifier.fadeOverflow(region).onPlaced { region.textCoordinates = it },
+            BasicText(label, Modifier.fillMaxWidth().fadeOverflow(region).onPlaced { region.textCoordinates = it },
                 onTextLayout = { region.textLayout = it }, style = style, maxLines = 1, softWrap = false)
         }
         Row(Modifier.graphicsLayer { alpha = hover.ink }

@@ -57,6 +57,7 @@ internal val page = Page(
             WidgetRequirement("RPL-04", S.ChatReplyRule, S.ChatReplyCheck),
             WidgetRequirement("RPL-05", S.ChatReplySentTitle, S.ChatReplySentRule),
             WidgetRequirement("RPL-06", S.ChatReplyJumpTitle, S.ChatReplyJumpRule),
+            WidgetRequirement("RPL-07", S.ChatReplyGeometryTitle, S.ChatReplyGeometryRule),
         ),
         api = listOf(
             ApiParameter("reference: MessageReference", S.ChatReplyApiReference),
