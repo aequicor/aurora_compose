@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.WorkEntry
+import ru.aequicor.uikit.components.ai_chat.workMessage
 import ru.aequicor.uikit.pages.ai_chat.work_history.NotesRun
 import ru.aequicor.uikit.tokens.AuroraColors
 import ru.aequicor.uikit.tokens.GalleryLanguage
@@ -36,6 +38,7 @@ internal enum class Scenario(val label: S) {
     Stream(S.StreamingTextTitle),
     FullRun(S.NotesMock),
     SentReply(S.ChatReplySentStage),
+    DoubleThinking(S.ChatDoubleThinking),
 }
 
 internal fun reportImage(colors: AuroraColors): ImageBitmap {
@@ -50,6 +53,17 @@ internal fun reportImage(colors: AuroraColors): ImageBitmap {
         }
     }
     return image
+}
+
+internal enum class ThinkingPart { First, Summary, Second, Answer }
+
+// Retain progress rather than the old translation when the locale changes during playback.
+internal class ThinkingFrame(val part: ThinkingPart, val shown: Int, val total: Int) {
+    fun visible(section: ThinkingPart, text: String): String = when {
+        section < part -> text
+        section > part -> ""
+        else -> text.take((shown * text.length / total).coerceAtLeast(1))
+    }
 }
 
 internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
@@ -83,27 +97,69 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
 
     val notes by lazy { NotesRun(language) }
 
-    fun steps(running: Boolean, includeChild: Boolean = true): List<WorkStep> {
+    private val firstThought by lazy {
+        listOf(S.StreamingTextDemoA, S.StreamingTextDemoB, S.StreamingTextDemoC).joinToString("\n", transform = ::t)
+    }
+    private val secondThought by lazy {
+        listOf(S.StreamingTextDemoD, S.StreamingTextDemoE, S.StreamingTextDemoF).joinToString("\n", transform = ::t)
+    }
+    val streamReply by lazy {
+        AgentMessage("result", t(S.StreamingTextDemoG), "10:26", interim = "$firstThought\n$secondThought")
+    }
+
+    fun thinkingText(part: ThinkingPart) = when (part) {
+        ThinkingPart.First -> firstThought
+        ThinkingPart.Summary -> t(S.ChatThinkingSummary)
+        ThinkingPart.Second -> secondThought
+        ThinkingPart.Answer -> t(S.StreamingTextDemoG)
+    }
+
+    fun doubleThinking(frame: ThinkingFrame? = null): AgentMessage {
+        fun visible(part: ThinkingPart) = thinkingText(part).let { frame?.visible(part, it) ?: it }
+        val summary = visible(ThinkingPart.Summary)
+        val second = visible(ThinkingPart.Second)
+        val answer = visible(ThinkingPart.Answer)
+        fun thought(id: String, stage: S, text: String, complete: Boolean) = WorkEntry.Item(
+            ToolEvent(id, t(S.ChatToolReason), if (complete) WorkStatus.Completed else WorkStatus.Running,
+                ToolKind.Think, content = listOf(ToolContent.Markdown(text))), t(stage),
+        )
+        val entries = buildList {
+            add(thought("layout", S.ChatThinkingLayout, visible(ThinkingPart.First), summary.isNotEmpty()))
+            if (summary.isNotEmpty()) add(WorkEntry.Text("summary", summary))
+            if (second.isNotEmpty()) add(thought("themes", S.ChatThinkingThemes, second, answer.isNotEmpty()))
+            if (frame == null) add(WorkEntry.Text("answer", answer))
+        }
+        // The streaming answer belongs below the history, even before the final revision.
+        return if (frame == null) workMessage("result", entries, time = "10:26")
+        else workMessage("result", entries, ReplyStatus.Running, "10:26").copy(text = answer)
+    }
+
+    fun streamMessage(scenario: Scenario, frame: ThinkingFrame?) = when (scenario) {
+        Scenario.Stream -> streamReply
+        Scenario.DoubleThinking -> doubleThinking(frame)
+        else -> null
+    }
+
+    fun items(running: Boolean, includeChild: Boolean = true): List<WorkEntry.Item> {
         val last = if (running) WorkStatus.Running else WorkStatus.Completed
         return listOf(
-            WorkStep("build", t(S.ChatDemoStepOne), WorkStatus.Completed, listOf(
-                ToolEvent("compile", "Gradle", WorkStatus.Completed, ToolKind.Execute,
-                    content = listOf(ToolContent.Console("./gradlew :androidApp:assembleDebug", "BUILD SUCCESSFUL"))),
-            )),
-            WorkStep("tests", t(S.ChatDemoStepTwo), last, listOf(
-                ToolEvent("test", "Compose UI", last, ToolKind.Execute,
-                    content = listOf(ToolContent.Console("./gradlew :desktopApp:test"), ToolContent.Diff("+ Android\n+ Desktop\n+ Web"))),
-                ToolEvent("inspect", t(S.ChatDemoEvent), last,
-                    content = listOf(ToolContent.Markdown(t(S.ChatDemoDetails))),
-                    subagentId = if (includeChild) "inspector" else null),
-            )),
-            WorkStep("thinking", notes.plan.title, WorkStatus.Completed, listOf(notes.plan)),
+            WorkEntry.Item(ToolEvent("compile", "Gradle", WorkStatus.Completed, ToolKind.Execute,
+                content = listOf(ToolContent.Console("./gradlew :androidApp:assembleDebug", "BUILD SUCCESSFUL"))),
+                t(S.ChatDemoStepOne)),
+            WorkEntry.Item(ToolEvent("test", "Compose UI", last, ToolKind.Execute,
+                content = listOf(ToolContent.Console("./gradlew :desktopApp:test"), ToolContent.Diff("+ Android\n+ Desktop\n+ Web"))),
+                t(S.ChatDemoStepTwo)),
+            WorkEntry.Item(ToolEvent("inspect", t(S.ChatDemoEvent), last,
+                content = listOf(ToolContent.Markdown(t(S.ChatDemoDetails))),
+                subagentId = if (includeChild) "inspector" else null)),
+            WorkEntry.Item(notes.plan),
         )
     }
 
     fun sample(scenario: Scenario): ChatSnapshot {
         val user = UserMessage("question", ChatDraft(t(S.ChatDemoPrompt)), "10:24")
-        val answer = AgentMessage("result", t(S.ChatDemoSummary) + "\n\n" + t(S.ChatDemoNext), "10:25", steps = steps(false))
+        val answer = workMessage("result", items(false) + WorkEntry.Text("answer",
+            t(S.ChatDemoSummary) + "\n\n" + t(S.ChatDemoNext)), time = "10:25")
         val child = ChatSubagent("inspector", t(S.ChatDemoSub), WorkStatus.Completed,
             history = listOf(AgentMessage("report-child", t(S.ChatDemoDetails), "10:25", files = listOf(picture))))
         val snapshot = ChatSnapshot(
@@ -111,8 +167,9 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
             capabilities = ChatCapabilities(allowDeferredReading = true, inlineImageBytes = 1_048_576),
         )
         fun working() = snapshot.copy(
-            messages = listOf(user, answer.copy(status = ReplyStatus.Running, text = "", interim = t(S.ChatDemoWorkBody),
-                steps = steps(true))), turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, answer.id),
+            messages = listOf(user, workMessage(answer.id,
+                listOf(WorkEntry.Text("intro", t(S.ChatDemoWorkBody))) + items(true), ReplyStatus.Running, answer.time)),
+            turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, answer.id),
         )
         return when (scenario) {
             Scenario.Conversation -> snapshot
@@ -138,7 +195,7 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
                 subagents = emptyList(),
                 turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, "notes-result"),
             )
-            Scenario.Stream -> snapshot.copy(
+            Scenario.Stream, Scenario.DoubleThinking -> snapshot.copy(
                 messages = listOf(user, AgentMessage("result", status = ReplyStatus.Running, interim = "")),
                 turn = ChatTurn(ChatAttempt(snapshot.chatId, 0), user.id, answer.id),
             )
@@ -155,13 +212,10 @@ internal class Examples(val language: GalleryLanguage, val image: ImageBitmap) {
             Scenario.Offline -> working().copy(disconnected = t(S.ChatDisconnected))
             Scenario.Stopped -> snapshot.copy(messages = listOf(user, answer.copy(status = ReplyStatus.Stopped,
                 canContinue = true, text = t(S.ChatDemoSummary))))
-            Scenario.Child -> snapshot.copy(messages = listOf(user, answer.copy(
-                text = t(S.ChatDemoDetails), steps = listOf(
-                    WorkStep("agent", child.title, WorkStatus.Completed, listOf(
-                        ToolEvent("child", t(S.ChatDemoEvent), WorkStatus.Completed, subagentId = child.id),
-                    )),
-                ),
-            )))
+            Scenario.Child -> snapshot.copy(messages = listOf(user, workMessage(answer.id, listOf(
+                WorkEntry.Item(ToolEvent("child", t(S.ChatDemoEvent), WorkStatus.Completed, subagentId = child.id), child.title),
+                WorkEntry.Text("answer", t(S.ChatDemoDetails)),
+            ), time = answer.time)))
             Scenario.Settings -> snapshot.copy(settings = settings.copy(error = t(S.ChatDemoConfigError)))
             Scenario.Draft -> {
                 val draft = ChatDraft(t(S.ChatDemoInput) + "\n").quote(MessageReference("result", t(S.ChatDemoSummary), t(S.ChatAgent)))

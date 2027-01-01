@@ -54,7 +54,7 @@ fun AuroraWorkHistoryWithAnswer(
 ) {
     key(message.id) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Aurora.spacing.small)) {
-            if (message.steps.isNotEmpty()) {
+            if (message.workSteps.isNotEmpty()) {
                 HistoryPanel(message, Modifier, title, expanded, onExpandedChange, services, onAction)
             } else if (!message.interim.isNullOrBlank()) {
                 AuroraStreamingText(message.interim, message.status == ReplyStatus.Running,
@@ -73,7 +73,7 @@ private fun HistoryPanel(
     message: AgentMessage, modifier: Modifier, title: String?, expanded: Boolean?,
     onExpandedChange: ((Boolean) -> Unit)?, services: ChatServices, onAction: (ChatAction) -> Unit,
 ) {
-    val steps = message.steps
+    val steps = message.workSteps
     val running = message.status == ReplyStatus.Running
     val state = remember { AgentChatState("history") }
     val ui = rememberStandaloneChatUi(state, onAction, services)

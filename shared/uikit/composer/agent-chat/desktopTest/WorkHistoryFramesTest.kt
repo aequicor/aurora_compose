@@ -3,6 +3,7 @@
 package ru.aequicor.chat
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -16,11 +17,113 @@ import kotlin.math.roundToInt
 import kotlin.test.*
 import org.jetbrains.skia.Image
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.gallery.GalleryCatalog
 import ru.aequicor.uikit.theme.*
+import ru.aequicor.uikit.tokens.AuroraMotion
+import kotlin.time.Duration
 
 /** Test the actual composited pixels. Stationary semantics alone cannot detect a
  * blank frame, an opaque backing strip or a mask that appeared in a single frame. */
 class WorkHistoryFramesTest {
+    @Test fun clickingTheHistoryTitleKeepsTheLabelAndFillSteady() {
+        for (mode in ThemeMode.entries) runDesktopComposeUiTest(402, 406) {
+            val entry = GalleryCatalog.requireById("agent-chat")
+            val motion = mutableStateOf(AuroraMotion(normal = Duration.ZERO))
+            setContent { AuroraTheme(mode, motion = motion.value) { entry.content() } }
+            scenario(22)
+            runOnIdle { motion.value = AuroraMotion() }
+            val message = onNodeWithTag("message-result")
+            message.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(900)
+            val header = onNodeWithTag("toggle-work-result")
+            val at = header.fetchSemanticsNode().boundsInRoot
+            val root = onNode(isRoot() and hasAnyDescendant(hasTestTag("agent-chat")))
+            root.performMouseInput { moveTo(Offset(at.left + 72, at.center.y)) }
+            mainClock.advanceTimeBy(400)
+            mainClock.autoAdvance = false
+            val baseline = captureToImage().toPixelMap()
+            chatCapture("header-$mode-hover")
+            val changes = mutableListOf<String>()
+            fun frame(name: String) {
+                mainClock.advanceTimeByFrame()
+                waitForIdle()
+                assertEquals(at.topLeft, header.fetchSemanticsNode().boundsInRoot.topLeft, name)
+                val pixels = captureToImage().toPixelMap()
+                var changed = 0
+                // Only the chevron is animated. Include the label and the empty area next to it.
+                for (dy in 4..27) for (dx in 30..240) {
+                    val x = at.left.roundToInt() + dx
+                    val y = at.top.roundToInt() + dy
+                    if (pixels[x, y] != baseline[x, y]) changed++
+                }
+                if (changed != 0) changes += "$name=$changed"
+            }
+            for ((index, frames) in listOf(3, 3, 18, 18, 18, 18).withIndex()) {
+                root.performMouseInput { press() }
+                repeat(3) { frame("$index-down-$it") }
+                if (index == 1) chatCapture("header-$mode-pressed")
+                root.performMouseInput { release() }
+                repeat(frames) { frame("$index-up-$it") }
+                if (index >= 2) {
+                    if (index % 2 == 0) onNodeWithTag("work-result").assertIsDisplayed()
+                    else onNodeWithTag("work-result").assertDoesNotExist()
+                }
+            }
+            assertTrue(changes.isEmpty(), "$mode changed header pixels: $changes")
+        }
+    }
+
+    @Test fun openingLastStepKeepsPreviousMessageBehindToolbar() {
+        for (mode in ThemeMode.entries) runDesktopComposeUiTest(854, 504) {
+            val step = WorkStep("build", "Проверка сборки", WorkStatus.Completed,
+                events = List(4) { ToolEvent("call-$it", "Проверка $it", WorkStatus.Completed) })
+            val state = AgentChatState(ChatSnapshot("toolbar", listOf(
+                AgentMessage("previous", (1..22).joinToString("\n") { "Длинное сообщение над этапом проверки сборки, строка $it" }),
+                UserMessage("question", ChatDraft("f"), "10:26"),
+                AgentMessage("result", "Сообщение получено. Это локальный пример чата.\nПопробуйте процитировать ответ.",
+                    "10:26", steps = listOf(step)),
+            )))
+            setContent {
+                AuroraTheme(mode) {
+                    AuroraAgentChat(state, {}, Modifier.fillMaxSize(), header = ChatHeader("Heartbeat-v2", "План релиза", 20))
+                }
+            }
+            onNodeWithTag("message-result").performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(900)
+            onNodeWithTag("toggle-work-result").performClick()
+            mainClock.advanceTimeBy(750)
+            val button = onNodeWithTag("step-build")
+            button.performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(650)
+            val initial = button.fetchSemanticsNode().boundsInRoot
+            val previous = onNodeWithTag("message-previous").fetchSemanticsNode().boundsInRoot
+            assertTrue(previous.top <= 1f && previous.bottom > 44f, "Missing message behind toolbar: $previous")
+            val x = previous.center.x.roundToInt()
+            val baseline = captureToImage().toPixelMap()
+            chatCapture("toolbar-$mode-before")
+            mainClock.autoAdvance = false
+            var largest = 0f
+            repeat(4) { phase ->
+                button.performMouseInput { click() }
+                repeat(22) { frame ->
+                    mainClock.advanceTimeByFrame()
+                    waitForIdle()
+                    assertTrue(abs(button.fetchSemanticsNode().boundsInRoot.top - initial.top) <= 1f)
+                    val pixels = captureToImage().toPixelMap()
+                    var delta = 0f
+                    for (dy in 0 until 44) for (dx in x - 32..x + 32) {
+                        val a = baseline[dx, dy]
+                        val b = pixels[dx, dy]
+                        delta = maxOf(delta, abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+                    }
+                    if (delta > largest || phase == 0 && frame == 6) chatCapture("toolbar-$mode-transition")
+                    largest = maxOf(largest, delta)
+                }
+            }
+            assertTrue(largest * 255 < 4, "Previous message changed under toolbar by ${largest * 255}/255")
+        }
+    }
+
     private val tags = listOf("toggle-work-result", "message-result", "message-question",
         "message-text-question", "message-text-result", "agent-chat", "chat-settings", "chat-composer")
 
@@ -38,7 +141,7 @@ class WorkHistoryFramesTest {
         }
         val messages = List(19) { AgentMessage("line$it", "Проверка №$it", "10:22") } +
             UserMessage("question", ChatDraft("Проверь план релиза. Что осталось сделать?"), "10:24") +
-            AgentMessage("result", "Готовы **два из трёх** этапов. Сборка и тесты прошли.\n\n" +
+            AgentMessage("result", "Готовы **два из трёх** этапов релиза. Сборка и тесты прошли.\n\n" +
                 "Осталось проверить интерфейс и приложить снимки к отчёту.", "10:25", steps = steps) +
             List(if (kind == "middle") 7 else 0) { AgentMessage("after$it", "Дальше $it", "10:27") }
         val state = AgentChatState(ChatSnapshot("chat", messages))

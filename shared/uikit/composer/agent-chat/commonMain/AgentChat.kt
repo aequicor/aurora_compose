@@ -214,7 +214,7 @@ private fun BoxScope.Transcript(
     val away by remember(list) { derivedStateOf { list.canScrollBackward } }
     // A running reply can append rows without changing its message id. Follow new
     // actions only while already at the tail. Opening an existing log keeps its anchor.
-    val newestStep = (newest as? AgentMessage)?.steps?.lastOrNull()
+    val newestStep = (newest as? AgentMessage)?.workSteps?.lastOrNull()
     LaunchedEffect(reading, newest?.id, newestStep?.id, newestStep?.events?.lastOrNull()?.id) {
         if (newest != null && reading.following && !pin.holding && ui.navigation.pending == null) {
             pin.release()
@@ -264,7 +264,7 @@ private fun BoxScope.Transcript(
     // first prompt. A left-only picker needs no empty row above the chat.
     val liftReserve = if (!touch && child == null && ui.toolbarAtEnd && header > 0 && showTools &&
         messages.first() is UserMessage && (messages.size == 1 && (waiting || snap.turn?.userId == messages.first().id) ||
-            (messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true)
+            (messages.getOrNull(1) as? AgentMessage)?.hasWorkHistory == true)
     ) 32.dp else 0.dp
     val live = LocalLiveToolOutput.current
     val rows by remember(messages, ui, child?.id, touch, showTools, live, waiting) {
@@ -292,7 +292,7 @@ private fun BoxScope.Transcript(
     val initialStep = remember(newest?.id) { newestStep?.id }
     val initialCall = remember(newest?.id) { call?.id }
     val stageArrival = key(newest?.id, newestStep?.id) {
-        val progress = (newest as? AgentMessage)?.steps
+        val progress = (newest as? AgentMessage)?.workSteps
         val afterResult = progress != null && !progress.getOrNull(progress.lastIndex - 1)?.summary.isNullOrBlank()
         rememberWorkArrival(virtual && newestStep != null && newestStep.id != initialStep, followsResult = afterResult)
     }
@@ -305,13 +305,14 @@ private fun BoxScope.Transcript(
     CompositionLocalProvider(LocalDisclosureViewport provides pin) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("chat-feed").historyEdges(header, footer)
+                .then(ui.navigation.modifier).historyHeadroom(header)
                 .replyArrival(arriving, list, rows.newestFirstRow)
-                .then(ui.navigation.modifier).then(pin.modifier),
+                .then(pin.modifier),
             state = list,
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,
             contentPadding = PaddingValues(
-                top = top + space.medium + liftReserve,
+                top = top * 2 + space.medium + liftReserve,
                 bottom = bottom + if (touch || footer == 0) space.medium else space.large,
             ),
         ) {
@@ -333,7 +334,7 @@ private fun BoxScope.Transcript(
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         val source = item.message
                         val placeholder = source is AgentMessage && source.status == ReplyStatus.Completed &&
-                            source.text.isBlank() && source.steps.isEmpty() && source.files.isEmpty() &&
+                            source.text.isBlank() && source.workSteps.isEmpty() && source.files.isEmpty() &&
                             source.error == null && source.interim.isNullOrBlank()
                         if (!placeholder) rows.RowAt(index, ui, list, holdForActions, arrival)
                         footerSlot(source)

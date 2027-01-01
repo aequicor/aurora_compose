@@ -1,0 +1,10 @@
+// Applied by coord.py only to an interactive run. Do not hold the build
+// queue while a human reviews the window.
+allprojects {
+    if (path == ":desktopApp") {
+        def ready = providers.environmentVariable("AURORA_COORD_READY")
+        tasks.matching { it.name in ["hotRun", "run"] }.configureEach {
+            doFirst { new File(ready.get()).createNewFile() }
+        }
+    }
+}

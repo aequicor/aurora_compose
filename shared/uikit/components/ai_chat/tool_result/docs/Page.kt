@@ -57,12 +57,13 @@ internal val page = Page(
     ),
 )
 
-private const val changes = "@@ -18,2 +18,3 @@\n val timeout = 15\n- val retries = 1\n+ val retries = 3\n+ val retryDelay = 250"
+internal const val editSample = "@@ -18,2 +18,2 @@\n- val retries = 1\n+ val retries = 3\n" +
+    "- active = capture(mode, bounds)\n+ active = capture(mode, bounds, captureInjector)"
 
 @Composable
 private fun Compact() {
     val event = ToolEvent("edit", "Settings.kt", WorkStatus.Completed, ToolKind.Edit,
-        listOf(ToolContent.Diff(changes, "Settings.kt")))
+        listOf(ToolContent.Diff(editSample, "Settings.kt")))
     var expanded by remember { mutableStateOf(true) }
     LazyColumn(Modifier.widthIn(max = 310.dp).fillMaxWidth().height(154.dp)) {
         auroraToolResult(event, expanded, { expanded = it })
@@ -93,7 +94,7 @@ private fun Example() {
     val summary = S.ChatDemoSummary.text
     val content = if (!hasContent) emptyList() else when (kind) {
         ToolKind.Read -> listOf(ToolContent.Markdown("# Aurora\n\n$summary", path = target))
-        ToolKind.Edit -> listOf(ToolContent.Diff(changes, "src/config/Settings.kt"))
+        ToolKind.Edit -> listOf(ToolContent.Diff(editSample, "src/config/Settings.kt"))
         ToolKind.Delete -> listOf(ToolContent.Text(when (status) {
             WorkStatus.Completed -> S.ToolResultDeleted.text
             WorkStatus.Failed -> S.ToolResultDenied.text

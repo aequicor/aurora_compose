@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.WorkEntry
+import ru.aequicor.uikit.components.ai_chat.workMessage
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraMotion
 
@@ -24,15 +26,16 @@ fun AgentExample() {
 @Composable
 fun HistoryExample() {
     val state = remember {
-        val step = WorkStep("review", "Проверка", WorkStatus.Completed, listOf(
-            ToolEvent("read", "article.md", WorkStatus.Completed, ToolKind.Read,
-                content = listOf(ToolContent.Text("Файл открыт"))),
-            ToolEvent("thought", "Размышления", WorkStatus.Completed, ToolKind.Think,
-                content = listOf(ToolContent.Markdown("Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки."))),
-        ))
+        val reply = workMessage("reply", listOf(
+            WorkEntry.Item(ToolEvent("review", "article.md", WorkStatus.Completed, ToolKind.Read,
+                content = listOf(ToolContent.Text("Файл открыт"))), "Проверка"),
+            WorkEntry.Item(ToolEvent("thought", "Размышления", WorkStatus.Completed, ToolKind.Think,
+                content = listOf(ToolContent.Markdown("Сверяю **заголовок** и ссылки. Проверяю подписи. Уточняю формулировки.")))),
+            WorkEntry.Text("answer", "Готово."),
+        ), time = "14:06")
         AgentChatState(ChatSnapshot("review", listOf(
             UserMessage("question", ChatDraft("Всё готово?"), "14:02"),
-            AgentMessage("reply", "Готово.", "14:06", steps = listOf(step), promptId = "question"),
+            reply.copy(promptId = "question"),
         )))
     }
     AuroraAgentChat(state, {}, Modifier.fillMaxSize())
@@ -146,10 +149,10 @@ fun SubagentExample() {
     val state = remember {
         val child = ChatSubagent("sub", "Проверка ссылок", WorkStatus.Completed,
             history = listOf(AgentMessage("status", "Все адреса доступны.")))
-        val task = WorkStep("step", "Проверка", WorkStatus.Completed, listOf(
-            ToolEvent("scan", "Чтение ссылок", WorkStatus.Completed, subagentId = child.id),
+        val result = workMessage("answer", listOf(
+            WorkEntry.Item(ToolEvent("step", "Чтение ссылок", WorkStatus.Completed, subagentId = child.id), "Проверка"),
+            WorkEntry.Text("result", "Ссылки проверены."),
         ))
-        val result = AgentMessage("answer", "Ссылки проверены.", steps = listOf(task))
         AgentChatState(ChatSnapshot("main", listOf(result), subagents = listOf(child)))
     }
     AuroraAgentChat(state, {})

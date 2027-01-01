@@ -33,8 +33,8 @@ class ConversationMotionTest {
                 waitForIdle()
                 val after = header.fetchSemanticsNode().boundsInRoot
                 if (rect.top != after.top || rect.left != after.left) errors += "$width target moved $rect to $after"
-                if (n == 0) onNodeWithTag("step-tests").assertExists()
-                else onNodeWithTag("step-tests").assertDoesNotExist()
+                if (n == 0) onNodeWithTag("step-compile").assertExists()
+                else onNodeWithTag("step-compile").assertDoesNotExist()
                 chatCapture("pair-$width-$n")
             }
             onNode(isRoot() and hasAnyDescendant(hasTestTag("agent-chat"))).performMouseInput { moveTo(Offset(5f, 842f)) }

@@ -2,6 +2,7 @@ package ru.aequicor.uikit.components.ai_chat.items
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.material3.Icon
@@ -87,10 +88,12 @@ internal fun ToolLabels(
     Layout(modifier = modifier, content = {
         if (type != null) BasicText("$type ·", style = operation, maxLines = 1)
         else Spacer(Modifier.size(0.dp))
-        SelectionContainer(state = selection) {
+        val title: @Composable () -> Unit = {
             BasicText(label, Modifier.fillMaxWidth().fadeOverflow(region).onPlaced { region.textCoordinates = it },
                 onTextLayout = { region.textLayout = it }, style = style, maxLines = 1, softWrap = false)
         }
+        if (event.kind == ToolKind.Execute) DisableSelection(content = title)
+        else SelectionContainer(state = selection, content = title)
         Row(Modifier.graphicsLayer { alpha = hover.ink }
             .then(if (show) Modifier.testTag("tool-status-${event.id}") else Modifier.clearAndSetSemantics { }),
             verticalAlignment = Alignment.CenterVertically) {

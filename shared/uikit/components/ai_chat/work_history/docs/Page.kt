@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ru.aequicor.uikit.motion.ThinkingCompletionScenario
+import ru.aequicor.uikit.motion.StageHandoffScenario
+import ru.aequicor.uikit.motion.MotionFrame
 import ru.aequicor.uikit.motion.thinkingTail
 import ru.aequicor.uikit.motion.streamReduced
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
@@ -95,10 +97,26 @@ internal val page = Page(
 private fun Compact() {
     val review = ToolEvent("review", S.ChatDemoReview.text, WorkStatus.Completed,
         content = listOf(ToolContent.Text(S.ChatDemoDetails.text)))
-    val steps = listOf(WorkStep("review", S.ChatDemoStepOne.text, WorkStatus.Completed, listOf(review)))
+    val message = workMessage("history", listOf(WorkEntry.Item(review, S.ChatDemoStepOne.text)))
     Box(Modifier.widthIn(max = 310.dp).fillMaxWidth().heightIn(min = 154.dp).workPreviewSize()) {
         var open by remember { mutableStateOf(true) }
-        AuroraWorkHistory(steps, expanded = open, onExpandedChange = { open = it })
+        AuroraWorkHistory(message.steps, expanded = open, onExpandedChange = { open = it })
+    }
+}
+
+/** Scrub the same ordered events in the chat and the standalone history. */
+@Composable
+internal fun stageHandoffEntries(frame: MotionFrame): List<WorkEntry> {
+    val title = S.ChatToolReason.text
+    val first = S.StreamingTextDemoB.text
+    val second = S.StreamingTextDemoD.text
+    val summary = S.ChatThinkingSummary.text
+    fun thought(id: String, text: String) = WorkEntry.Item(ToolEvent(id, title, WorkStatus.Completed,
+        ToolKind.Think, listOf(ToolContent.Markdown(text))))
+    return buildList {
+        add(thought("layout", first))
+        if (frame.progress > 0f) add(WorkEntry.Text("summary", summary))
+        if (frame.properties.getValue("nextStage") > 0f) add(thought("themes", second))
     }
 }
 
@@ -106,6 +124,7 @@ private fun Compact() {
 private fun Example() {
     var expanded by rememberExampleValue("state", true)
     val inspected = LocalPlayback.current?.frame
+    val handoff = inspected?.takeIf { it.scenario == StageHandoffScenario }
     val completion = inspected?.takeIf { it.scenario == ThinkingCompletionScenario }
     inspected?.takeIf { it.scenario == "cascade" }?.let { frame ->
         SideEffect { expanded = frame.progress >= .5f }
@@ -113,20 +132,20 @@ private fun Example() {
     var showRun by rememberExampleValue("run", false)
     val language = LocalGalleryLanguage.current
     val run = remember(language) { NotesRun(language) }
-    val showNotes = showRun && completion == null
+    val showNotes = showRun && completion == null && handoff == null
     val player = if (showRun) rememberNotesPlayback(run) else null
     LaunchedEffect(player, showNotes) {
         if (!showNotes) player?.pause()
     }
     val playback = player?.takeIf { showNotes }
-    val open = completion != null || expanded
+    val open = completion != null || handoff != null || expanded
     var custom by rememberExampleValue<String?>("title", null)
     var running by rememberExampleValue("running", false)
     var summary by rememberExampleValue("summary", true)
     val frame = playback?.frame(run, streamReduced())
-    val working = completion != null || running
+    val working = completion != null || handoff != null || running
     val status = if (working) WorkStatus.Running else WorkStatus.Completed
-    val entries = if (completion != null) {
+    val entries = if (handoff != null) stageHandoffEntries(handoff) else if (completion != null) {
         val thought = if (completion.thinkingTail == 1f) WorkStatus.Running else WorkStatus.Completed
         listOf(
             WorkEntry.Item(ToolEvent("read", "NotesList.tsx", WorkStatus.Completed, ToolKind.Read), S.NotesFilters.text),
@@ -161,7 +180,7 @@ private fun Example() {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().workPreviewSize().heightIn(min = 236.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (playback != null) NotesControls(playback, run)
-            key(showNotes, playback?.epoch, completion != null) {
+            key(showNotes, playback?.epoch, completion != null, handoff != null) {
                 val viewport = if (showNotes) Modifier.heightIn(max = 446.dp).verticalScroll(rememberScrollState()) else Modifier
                 Box(viewport) {
                     AuroraWorkHistoryWithAnswer(message, Modifier.testTag("work-history-demo"), title, open, { expanded = it })

@@ -152,6 +152,8 @@ Only the flag is required in metadata. The reader falls back to the directory ID
 
 ### Verification
 
+For shared UI changes follow the [Desktop approval workflow](AGENTS.md#согласование-desktop-версии). First build Desktop and run only the affected tests, e.g. `./gradlew :desktopApp:classes :desktopApp:test --tests 'ru.aequicor.AdaptiveButtonTest'` for the button. Check its previews in both themes and all languages at 320 and 1280 dp. Leave the relevant example open in the Desktop gallery, attach screenshots in chat and wait for explicit approval before running the full suites below or working on other targets. Any subsequent change to shared code requires a fresh Desktop review. For a task confined to one platform, check that platform directly.
+
 For the complete external application check, start with a clean Git revision and follow the [two-mode integration suite](integration/README.md#повторяемая-проверка-на-отдельном-проекте). It checks the isolated login, graph, policy, browser input and recursive clones. The gallery suite below is independent.
 
 Use Python 3.9+ and the project Gradle wrapper. Run from the repository root.

@@ -63,11 +63,11 @@ try {
   await clickCenter(page, history);
   await page.waitForTimeout(75);
   await shot('during');
-  await id('step-tests').waitFor();
+  await id('step-compile').waitFor();
   await settle();
   await shot('expanded');
   await clickCenter(page, history);
-  await id('step-tests').waitFor({state:'detached'});
+  await id('step-compile').waitFor({state:'detached'});
   await settle();
   assert.equal(await id('chat-format').count(), 0);
   await clickCenter(page, id('chat-editor-viewport'));

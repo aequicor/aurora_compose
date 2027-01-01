@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicText
@@ -41,7 +43,7 @@ fun AuroraToolOutput(
         val ui = rememberStandaloneChatUi(state, onAction, services)
         val target = MessageTarget(MessagePart.Output, "output", event.id)
         Box(modifier.smoothContentSize().fillMaxWidth()) {
-            ToolOutputBody(event, ui, target, null, 0.dp, 0.dp, standalone = true)
+            ToolOutputBody(event, ui, target, null, 0.dp, 0.dp)
             ChatNotice(ui)
         }
         AttachmentDialogs(ui)
@@ -51,22 +53,24 @@ fun AuroraToolOutput(
 @Composable
 internal fun ToolOutputBody(
     event: ToolEvent, ui: ChatUi, resultTarget: MessageTarget, fold: ChatOption?, inset: Dp, endInset: Dp,
-    standalone: Boolean = false,
 ) {
     Column {
         event.outputBlocks.forEachIndexed { index, block ->
             ToolOutputFragment(event, block, block.body, true, true, ui,
-                resultTarget.copy(blockIndex = index), fold, inset, endInset, standalone = standalone)
+                resultTarget.copy(blockIndex = index), fold, inset, endInset)
         }
     }
 }
+
+/** A standalone snippet keeps its own height limit and clipboard callback. */
+internal class StandaloneCode(val maxHeight: Dp, val copy: @Composable () -> Unit)
 
 /** The list supplies only this slice. The copy action deliberately receives the complete block. */
 @Composable
 internal fun ToolOutputFragment(
     event: ToolEvent, block: ToolContent, fragment: String, first: Boolean, last: Boolean,
     ui: ChatUi, target: MessageTarget, fold: ChatOption?, inset: Dp, endInset: Dp,
-    standalone: Boolean = false,
+    code: StandaloneCode? = null,
 ) {
     val showHeader = event.kind != ToolKind.Think
     val colors = Aurora.colors
@@ -105,43 +109,47 @@ internal fun ToolOutputFragment(
         if (last) drawLine(colors.chatDivider, Offset(0f, size.height), Offset(size.width, size.height), stroke * 2)
     }
     CompositionLocalProvider(LocalMessageTarget provides source) {
-        val file = first && showHeader && caption == null && (block is ToolContent.Diff ||
+        val file = first && showHeader && caption == null && (code != null || block is ToolContent.Diff ||
             event.kind == ToolKind.Read || event.kind == ToolKind.Edit)
         val path = if (file) event.filePath(block, event.kind.callAppearance().second.text, target.blockIndex) else null
         val diff = if (file && event.kind != ToolKind.Read) (block as? ToolContent.Diff)?.changes else null
-        val console = block as? ToolContent.Console
-        // Only the first console can supply the title of an execute row.
-        val commandInTitle = !standalone && event.kind == ToolKind.Execute && command != null &&
-            '\n' !in command && '\r' !in command &&
-            event.content.indexOfFirst { it is ToolContent.Console && it.command.isNotBlank() } == target.blockIndex
-        val commandLabel = command.takeUnless { commandInTitle }
-        val commandHeader = showHeader && console != null && !file &&
-            (!console.workingDirectory.isNullOrBlank() || commandLabel != null)
+        val fileHeader = path != null || diff != null || code != null
+        val commandHeader = showHeader && !file && command != null
         val showCommand = first && commandHeader
         val bodyAction = showHeader && !commandHeader && caption == null
         val captionInset = if (caption == null) 0.dp else space.extraSmall
-        Column(surface.padding(start = space.small, end = space.small - captionInset)) {
+        // The path owns its leading inset so a drag can start before the first character.
+        val pathInset = if (path != null) space.small else 0.dp
+        Column(surface.padding(start = space.small - pathInset, end = space.small - captionInset)) {
             if (first && caption != null) {
                 OutputCaption(event, caption, block, ui)
-            } else if (path != null || diff != null) {
-                ToolFileHeader(event, path, diff, target, ui)
+            } else if (fileHeader) {
+                ToolFileHeader(event, path, diff, target, ui, fallbackLabel = event.title.takeIf { code != null })
             } else if (showCommand) {
                 Row(Modifier.fillMaxWidth().padding(top = space.extraSmall), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = space.small)) {
-                        console.workingDirectory?.takeIf { it.isNotBlank() }?.let { BasicText(it, style = meta) }
-                        if (commandLabel != null) {
-                            BasicText(commandLabel, style = Aurora.typography.code.copy(color = colors.chatInk))
-                        }
+                    val commandSelection = key(command) { rememberSelectionState() }
+                    val commandRegion = rememberMessageRegion(target.copy(part = MessagePart.Code))
+                    SelectionContainer(
+                        state = commandSelection,
+                        modifier = Modifier.weight(1f).padding(end = space.small)
+                            .messageRegion(commandRegion, command, commandSelection, fold, format = OutputKind.Code),
+                    ) {
+                        BasicText(command, Modifier.onPlaced { commandRegion.textCoordinates = it },
+                            style = Aurora.typography.code.copy(color = colors.chatInk),
+                            onTextLayout = { commandRegion.textLayout = it })
                     }
                     WorkCopyButton(event, ui, block, target.blockIndex)
                 }
             }
-            if (path != null || diff != null || showCommand) {
-                Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.chatDivider))
+            if (fileHeader || showCommand) {
+                Spacer(Modifier.fillMaxWidth().padding(start = pathInset).height(1.dp).background(colors.chatDivider))
             }
-            Row(Modifier.fillMaxWidth().padding(end = captionInset, top = if (first && caption == null) space.extraSmall else 0.dp,
-                bottom = if (last) space.small else 0.dp)) {
-                Column(Modifier.weight(1f)) {
+            val top = if (first && caption == null) space.extraSmall else 0.dp
+            val bottom = if (last) space.small else 0.dp
+            val row = Modifier.fillMaxWidth().padding(start = pathInset, end = captionInset, bottom = bottom)
+            @Composable
+            fun Body(modifier: Modifier) {
+                Column(modifier) {
                     when {
                         block is ToolContent.Image -> OutputImage(block.file, ui)
                         block is ToolContent.File -> FileTile(block.file, ui, draft = false, result = true)
@@ -185,9 +193,23 @@ internal fun ToolOutputFragment(
                             style = meta.copy(color = if (block.exitCode == 0) colors.chatMetadata else colors.danger))
                     }
                 }
-                if (bodyAction) {
-                    if (first) WorkCopyButton(event, ui, block, target.blockIndex)
-                    else Spacer(Modifier.width(if (ru.aequicor.getPlatform().usesTouchLayout) 48.dp else 24.dp))
+            }
+            val actionWidth = if (ru.aequicor.getPlatform().usesTouchLayout) 48.dp else 24.dp
+            if (code != null) {
+                // Copy comes first in Tab order. Keep the top inset inside the scroll clip
+                // so the first line's background can extend above its font metrics.
+                Box(row) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = top)) { code.copy() }
+                    Body(Modifier.fillMaxWidth().padding(end = actionWidth)
+                        .heightIn(max = code.maxHeight + top).verticalScroll(rememberScrollState()).padding(top = top))
+                }
+            } else {
+                Row(row.padding(top = top)) {
+                    Body(Modifier.weight(1f))
+                    if (bodyAction) {
+                        if (first) WorkCopyButton(event, ui, block, target.blockIndex)
+                        else Spacer(Modifier.width(actionWidth))
+                    }
                 }
             }
         }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
@@ -50,13 +51,18 @@ internal fun Modifier.selectableDisclosure(
                 val press = PressInteraction.Press(down.position)
                 controls.tryEmit(press)
                 var clicked = false
+                var travel = Offset.Zero
                 try {
                     while (true) {
                         val input = awaitPointerEvent(PointerEventPass.Initial)
                         val mouse = input.changes.singleOrNull { it.id == down.id } ?: break
-                        if (mouse.isConsumed || mouse.isOutOfBounds(size, extendedTouchPadding) ||
-                            (mouse.position - down.position).getDistance() > tolerance
-                        ) break
+                        // The list can be repositioned between events during disclosure.
+                        // Both positions of one change use the same local coordinate system.
+                        val delta = mouse.position - mouse.previousPosition
+                        travel += delta
+                        if (mouse.isConsumed || travel.getDistance() > tolerance) break
+                        if (mouse.pressed && delta == Offset.Zero) continue
+                        if (mouse.isOutOfBounds(size, extendedTouchPadding)) break
                         if (!mouse.pressed) {
                             mouse.consume()
                             clicked = true

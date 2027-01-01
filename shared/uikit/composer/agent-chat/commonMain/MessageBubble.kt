@@ -115,7 +115,7 @@ private fun MessageFrame(
     LaunchedEffect(menu.open, holdForActions) {
         if (menu.open && holdForActions) targets.regions.forEach { it.selection?.clear() }
     }
-    val history = agent?.takeIf { !detached && it.steps.isNotEmpty() && ui.state.snapshot.capabilities.showTools }
+    val history = agent?.takeIf { !detached && it.hasWorkHistory && ui.state.snapshot.capabilities.showTools }
     val running = agent?.status == ReplyStatus.Running
     val disclosure = remember(ui, message.id, ui.child) { ui.disclosure(message.id, running) }
     val expanded = history != null && (running || disclosure.open && !disclosure.running)
@@ -128,7 +128,8 @@ private fun MessageFrame(
     ) else MessageReveal.Hidden
     val handoff = remember(message.id) { ReplyHandoff() }
     var lastLive by remember(message.id) { mutableStateOf<AgentMessage?>(null) }
-    val finishing = !running && !expanded && lastLive != null && ui.state.snapshot.capabilities.showTools
+    val finishing = !running && !expanded && lastLive != null && ui.state.snapshot.capabilities.showTools &&
+        (history != null || agent?.interim.isNullOrBlank())
     // Keep the last visible rows during the automatic fold. Replacing them by
     // their completed versions could collapse each open step a second time.
     val timeline = if (finishing) lastLive else history
@@ -165,20 +166,20 @@ private fun MessageFrame(
             ui.disclosureChanged(message.id, disclosure.open)
         }
     }
-    val title = history?.let { workTitle(it.steps.size) }.orEmpty()
+    val title = history?.historyTitle().orEmpty()
     val requester = remember { FocusRequester() }
     val workAction = if (access) {
-        val all = disclosure.fullyExpanded(history.steps, touch) &&
+        val all = disclosure.fullyExpanded(history.workSteps, touch) &&
             (history.interim.isNullOrBlank() || disclosure.interimOpen == true)
         ChatOption(if (all) S.ChatCollapseAll.text else S.ChatExpandAll.text,
             if (all) ChatIcons.Minus else TranscriptIcons.Expand) {
             anchor.hold()
-            disclosure.setAll(history.steps, !all)
+            disclosure.setAll(history.workSteps, !all)
             val applyAll = ui.slots.onAllWorkExpanded
             if (ui.child == null && applyAll != null) applyAll(message.id, !all)
             else if (ui.slots.onWorkExpanded != null) {
                 ui.disclosureChanged(message.id, !all)
-                for (step in history.steps) {
+                for (step in history.workSteps) {
                     if (step.expandable) ui.disclosureChanged(message.id, !all, step.id)
                     for (call in step.events) {
                         if (call.disclosable) ui.disclosureChanged(message.id, !all, step.id, call.id)
@@ -311,7 +312,7 @@ private fun MessageContent(
                 AuroraMessageReply(reference, fromUser = userSource, thumbnail = image, onFollow = ui::jump)
             }
             val running = agent?.status == ReplyStatus.Running
-            val showInterim = agent != null && (agent.steps.isEmpty() || !ui.state.snapshot.capabilities.showTools)
+            val showInterim = agent != null && (!agent.hasWorkHistory || !ui.state.snapshot.capabilities.showTools)
             if (showInterim && (!agent.interim.isNullOrBlank() || running && content.text.isBlank())) {
                 ActivityStream(agent, ui)
             }

@@ -1,7 +1,7 @@
 package ru.aequicor.uikit.components.ai_chat.items
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -15,12 +15,12 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.theme.Aurora
 
-/** A path is display data. Pass it unchanged to the host only on explicit activation. */
+/** Resolve a display path without turning it into a navigation action. */
 internal fun ToolEvent.filePath(block: ToolContent, operation: String, index: Int): String? {
     val explicit = when (block) {
         is ToolContent.Diff -> block.path?.takeIf { it.isNotBlank() } ?: block.changes.file
@@ -39,6 +39,7 @@ internal fun ToolEvent.filePath(block: ToolContent, operation: String, index: In
 @Composable
 internal fun ToolFileHeader(
     event: ToolEvent, path: String?, changes: ToolDiff?, target: MessageTarget, ui: ChatUi,
+    fallbackLabel: String? = null,
 ) {
     val colors = Aurora.colors
     val type = Aurora.typography
@@ -48,13 +49,12 @@ internal fun ToolFileHeader(
         verticalAlignment = Alignment.CenterVertically) {
         if (path != null) {
             val selection = key(path) { rememberSelectionState() }
-            val interaction = remember { MutableInteractionSource() }
-            val link = rememberMessageRegion(target.copy(part = MessagePart.Attachment, fileId = path))
+            val region = rememberMessageRegion(target.copy(part = MessagePart.Attachment, fileId = path))
             val copy = rememberMessageCopy(ui)
-            Box(Modifier.weight(1f).padding(end = Aurora.spacing.small)
-                .wrapContentWidth(Alignment.Start).testTag("file-path-$suffix")
-                .messageRegion(link, path, selection, format = OutputKind.Text)
-                .pointerHoverIcon(PointerIcon.Hand)
+            Box(Modifier.weight(1f).testTag("file-path-$suffix")
+                .messageRegion(region, path, selection, format = OutputKind.Text)
+                .semantics(mergeDescendants = true) {}
+                .pointerHoverIcon(PointerIcon.Text)
                 .onPreviewKeyEvent { key ->
                     if (key.key != Key.C || !(key.isCtrlPressed || key.isMetaPressed)) false
                     else {
@@ -64,16 +64,20 @@ internal fun ToolFileHeader(
                         }
                         true
                     }
-                }
-                .selectableDisclosure(Aurora.shapes.small, interaction, selection) {
-                    ui.emit(ChatAction.OpenLink(path))
-                }) {
+                }.focusable()) {
+                // Include the whitespace in native mouse selection, but keep the counters outside.
                 SelectionContainer(state = selection) {
-                    BasicText(path, Modifier.onPlaced { link.textCoordinates = it },
-                        style = style.copy(color = colors.chatLink, textDecoration = TextDecoration.Underline),
-                        onTextLayout = { link.textLayout = it })
+                    Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = Aurora.spacing.small),
+                        contentAlignment = Alignment.CenterStart) {
+                        BasicText(path, Modifier.onPlaced { region.textCoordinates = it },
+                            style = style.copy(color = colors.chatInk),
+                            onTextLayout = { region.textLayout = it })
+                    }
                 }
             }
+        } else if (fallbackLabel != null) {
+            BasicText(fallbackLabel, Modifier.weight(1f).padding(end = Aurora.spacing.small),
+                style = style.copy(color = colors.chatInk))
         } else Spacer(Modifier.weight(1f))
         if (changes != null) {
             Row(verticalAlignment = Alignment.CenterVertically,

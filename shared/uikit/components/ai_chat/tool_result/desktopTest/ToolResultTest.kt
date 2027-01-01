@@ -4,6 +4,7 @@ package ru.aequicor.chat
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -153,11 +154,12 @@ class ToolResultTest {
     }
 
     @Test fun consoleCopiesOffscreenTextAndKeepsHeadingWhenOpened() = runDesktopComposeUiTest(320, 410) {
+        val command = "gradle check --continue --stacktrace --console=plain --warning-mode=all"
         val log = (1..2400).joinToString("\r\n") { "task-$it" }
         var expanded by mutableStateOf(false)
         var copied: String? = null
         val event = ToolEvent("run", "Build", WorkStatus.Completed, ToolKind.Execute,
-            listOf(ToolContent.Console("gradle check", log, "/project", 0)))
+            listOf(ToolContent.Console(command, log, "/project", 0)))
         setContent {
             val native = LocalClipboard.current
             val clipboard = remember(native) {
@@ -178,9 +180,34 @@ class ToolResultTest {
         }
         val heading = onNodeWithTag("tool-run")
         val top = heading.fetchSemanticsNode().boundsInRoot.top
+        val title = onNodeWithText(command, useUnmergedTree = true)
+        title.performMouseInput {
+            moveTo(Offset(1f, 7f))
+            press()
+            moveTo(Offset(70f, 7f))
+            release()
+        }
+        heading.performKeyInput { pressKey(Key.Copy) }
+        runOnIdle {
+            assertNull(copied)
+            assertFalse(expanded)
+        }
         heading.performClick()
-        onNodeWithText("/project").assertIsDisplayed()
+        onNodeWithText("/project", useUnmergedTree = true).assertDoesNotExist()
+        val details = onNode(hasText(command) and hasAnyAncestor(hasTestTag("tool-output-run")), useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        details.assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        assertTrue(layouts.single().lineCount > 1 && !layouts.single().hasVisualOverflow)
         assertEquals(top, heading.fetchSemanticsNode().boundsInRoot.top)
+        details.performMouseInput {
+            moveTo(Offset(1f, 7f))
+            press()
+            moveTo(Offset(width - 1f, height - 4f))
+            release()
+        }
+        waitForIdle()
+        details.performKeyInput { pressKey(Key.Copy) }
+        runOnIdle { assertEquals(command, copied) }
         val tail = hasText("task-2400", substring = true)
         onNode(tail).assertDoesNotExist()
         onNodeWithTag("copy-output-run").performClick()

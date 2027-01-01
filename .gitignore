@@ -5,6 +5,7 @@
 xcuserdata
 !src/**/build/
 local.properties
+/.codex/config.toml
 .idea
 .DS_Store
 captures

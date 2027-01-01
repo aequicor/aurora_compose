@@ -1,0 +1,25 @@
+// Resolve the actual project plugin's JVM and classpath once, without running a window.
+// Only applied to the explicit preparation command with --no-configuration-cache.
+allprojects { p ->
+    if (p.path == ':desktopApp') {
+        p.tasks.register('auroraHotLauncher') {
+            dependsOn 'hotMcpHeadlessArgfile'
+            doLast {
+                def hot = p.tasks.getByName('hotMcpServer')
+                def args = [
+                    java: hot.javaLauncher.get().executablePath.asFile.absolutePath,
+                    main: hot.mainClass.get(),
+                    classpath: hot.classpath.files.collect { it.absolutePath },
+                    cwd: hot.workingDir.absolutePath,
+                    pid: hot.pidFilePath.get(),
+                    jbr: hot.headlessJavaBinary.get(),
+                    argfile: hot.headlessArgFile.get(),
+                    headless: hot.headlessToolsEnabled.get()
+                ]
+                def target = new File(p.rootDir, '.gradle/aurora-coord/hot.json')
+                target.parentFile.mkdirs()
+                target.setText(groovy.json.JsonOutput.toJson(args), 'UTF-8')
+            }
+        }
+    }
+}

@@ -3,6 +3,8 @@
 package ru.aequicor.uikit.components.ai_chat
 
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.items.StandaloneCode
+import ru.aequicor.uikit.components.ai_chat.items.ToolOutputFragment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
@@ -44,6 +47,27 @@ fun AuroraChatCode(
     maxHeight: Dp = 280.dp,
     onCopy: (suspend (String) -> Unit)? = null,
 ) {
+    AuroraChatCode(source, path = "", modifier, language, maxHeight, onCopy)
+}
+
+/** A named file uses the same panel as the expanded Edit result. */
+@Composable
+fun AuroraChatCode(
+    source: String,
+    path: String,
+    modifier: Modifier = Modifier,
+    language: String = "",
+    maxHeight: Dp = 280.dp,
+    onCopy: (suspend (String) -> Unit)? = null,
+) {
+    val label = language.ifBlank { S.CodeTab.text }
+    val event = remember(source, path, language, label) {
+        val file = path.takeIf { it.isNotBlank() }
+        val block = if (language.isDiffLanguage()) ToolContent.Diff(source, file)
+            else ToolContent.Code(source, language, file)
+        ToolEvent("chat-code", label, WorkStatus.Completed, ToolKind.Other, listOf(block))
+    }
+    val ui = rememberStandaloneChatUi(remember { AgentChatState("chat-code") }, {}, ChatServices())
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copies by remember(source) { mutableIntStateOf(0) }
@@ -51,12 +75,9 @@ fun AuroraChatCode(
     var copying by remember(source) { mutableStateOf(false) }
     val currentSource by rememberUpdatedState(source)
     Column(modifier.chatDecisionPanelSize()) {
-        ChatCodeFrame(
-            label = language.ifBlank { S.CodeTab.text },
-            modifier = Modifier.testTag("chat-code"),
-            maxHeight = maxHeight,
-            actions = {
-                ChatCodeCopyButton(source, copies, enabled = !copying) {
+        Box(Modifier.testTag("chat-code")) {
+            val code = StandaloneCode(maxHeight) {
+                ChatCodeCopyButton(source, copies, enabled = !copying, size = 24.dp) {
                     copying = true
                     failed = false
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -73,9 +94,13 @@ fun AuroraChatCode(
                         }
                     }
                 }
-            },
-        ) {
-            HighlightedCode(source, language, Modifier.padding(Aurora.spacing.small))
+            }
+            ToolOutputFragment(
+                event, event.content.single(), source, first = true, last = true, ui = ui,
+                target = MessageTarget(MessagePart.Code), fold = null, inset = 0.dp, endInset = 0.dp,
+                code = code,
+            )
+            ChatNotice(ui)
         }
         if (failed) Text(
             S.ChatClipboardFailed.text, Modifier.padding(Aurora.spacing.small)
@@ -119,11 +144,12 @@ internal fun ChatCodeCopyButton(
     source: String,
     copies: Int,
     enabled: Boolean = true,
+    size: Dp = 32.dp,
     onClick: () -> Unit,
 ) {
     TranscriptAction(
         TranscriptIcons.Copy, S.Copy.text, Modifier.testTag("copy-code"),
-        enabled = enabled && source.isNotBlank(), completed = copyFeedback(copies), onClick = onClick,
+        size = size, enabled = enabled && source.isNotBlank(), completed = copyFeedback(copies), onClick = onClick,
     )
 }
 
@@ -134,9 +160,9 @@ private val diffLine = Regex("[^\r\n]+")
 private val syntax = Regex("""//[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'[^'\n]*'|\b(?:val|var|return|data|fun|class|if|else|let|const|function|import|def|private|public|suspend|true|false|null|in|for|when|while|as|is|int|string|new)\b|\b\d+(?:\.\d+)?\b""")
 
 @Composable
-internal fun codePreview(source: String, language: String): AnnotatedString {
+internal fun codePreview(source: String, language: String, rowBackground: Boolean = false): AnnotatedString {
     val colors = Aurora.colors
-    return remember(source, language, colors) {
+    return remember(source, language, colors, rowBackground) {
         buildAnnotatedString {
             append(source)
             if (language.isDiffLanguage()) {
@@ -148,7 +174,7 @@ internal fun codePreview(source: String, language: String): AnnotatedString {
                         '@' -> colors.info
                         else -> null
                     }
-                    val fill = when (marker) {
+                    val fill = if (rowBackground && marker != '@') Color.Unspecified else when (marker) {
                         '+' -> colors.diffAddedSurface
                         '-' -> colors.diffRemovedSurface
                         else -> colors.surfaceInset

@@ -27,6 +27,22 @@ class WorkEntryTest {
         assertEquals("Answer", complete.text)
     }
 
+    @Test fun batchBoundariesCannotSplitConsecutiveItems() {
+        val tail = tool.event.copy(id = "tail")
+        val batches = listOf(
+            WorkStep("one", "Thinking", WorkStatus.Completed, listOf(thought.event), "  "),
+            WorkStep("two", "Inspect", WorkStatus.Completed, listOf(tool.event), "First"),
+            WorkStep("three", tail.title, WorkStatus.Running, listOf(tail)),
+        )
+        val reply = AgentMessage("r", steps = batches, status = ReplyStatus.Running)
+        val ordered = workMessage("r", listOf(thought, tool, first, Item(tail)), ReplyStatus.Running)
+        assertEquals(ordered.steps, reply.workSteps)
+        val done = reply.copy(status = ReplyStatus.Completed, text = "Answer",
+            steps = batches.take(2) + batches.last().copy(status = WorkStatus.Completed, summary = "Last"))
+        assertEquals("Last", done.workSteps.last().summary)
+        assertEquals("Answer", done.text)
+    }
+
     @Test fun consecutiveRepliesDoNotCreateEmptyStepsOrLeakIntoTheFinalText() {
         val entries = listOf(first, tool, second, last, Text("blank", "  "))
         val reply = workMessage("r", entries)

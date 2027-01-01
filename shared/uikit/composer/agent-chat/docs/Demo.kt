@@ -13,16 +13,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import ru.aequicor.uikit.pages.ai_chat.work_history.*
 import ru.aequicor.uikit.chat.*
+import ru.aequicor.uikit.components.ai_chat.WorkEntry
+import ru.aequicor.uikit.components.ai_chat.workMessage
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.gallery.*
 import ru.aequicor.uikit.motion.replayStream
+import ru.aequicor.uikit.motion.StageHandoffScenario
+import ru.aequicor.uikit.gallery.motion.LocalPlayback
 import ru.aequicor.uikit.motion.streamReduced
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
 import ru.aequicor.uikit.tokens.AuroraStrings as S
 
-private fun AgentChatState.updateExamples(previous: ChatSnapshot, next: ChatSnapshot) {
+private fun AgentChatState.updateExamples(previous: ChatSnapshot, next: ChatSnapshot, stream: AgentMessage?) {
     val localized = snapshot.messages.map { current ->
+        if (stream != null && current is AgentMessage && current.id == stream.id && current.status == stream.status) {
+            return@map stream
+        }
         val original = previous.messages.find { it.id == current.id }
         val replacement = next.messages.find { it.id == current.id }
         if (replacement == null || current != original) current else replacement
@@ -41,10 +48,15 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
     val image = remember(colors) { reportImage(colors) }
     val data = remember(language, image) { Examples(language, image) }
     val seed = remember(data, scenario) { data.sample(scenario) }
+    val examples by rememberUpdatedState(data)
+    var thinkingFrame by remember(scenario) { mutableStateOf<ThinkingFrame?>(null) }
     var state by remember(scenario) { mutableStateOf(AgentChatState(seed)) }
     val player = if (scenario == Scenario.FullRun) rememberNotesPlayback(data.notes) else null
     var previous by remember(scenario) { mutableStateOf(seed) }
-    if (previous !== seed) SideEffect { state.updateExamples(previous, seed); previous = seed }
+    if (previous !== seed) SideEffect {
+        state.updateExamples(previous, seed, data.streamMessage(scenario, thinkingFrame))
+        previous = seed
+    }
     val scope = rememberCoroutineScope()
     val files = rememberChatFileAccess()
     var renamed by remember(scenario) { mutableStateOf<String?>(null) }
@@ -63,7 +75,6 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
     }
 
     val reduce = streamReduced()
-    val examples by rememberUpdatedState(data)
     if (player != null) {
         val turn = state.snapshot.turn?.takeIf { it.replyId == "notes-result" }
         LaunchedEffect(state, data, turn?.attempt, reduce, player) {
@@ -97,25 +108,30 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
         }
     }
     LaunchedEffect(state, scenario) {
-        if (scenario != Scenario.Stream) return@LaunchedEffect
+        if (scenario != Scenario.Stream && scenario != Scenario.DoubleThinking) return@LaunchedEffect
         val turn = state.snapshot.turn ?: return@LaunchedEffect
         var revision = 0L
-        val log = listOf(S.StreamingTextDemoA, S.StreamingTextDemoB, S.StreamingTextDemoC,
-            S.StreamingTextDemoD, S.StreamingTextDemoE, S.StreamingTextDemoF)
-        fun activity() = log.joinToString("\n", transform = examples::t)
-        fun update(interim: String, text: String = "", done: Boolean = false) {
+        fun update(message: AgentMessage) {
             val active = state.snapshot.turn
             if (active?.attempt == turn.attempt && !active.stopping) {
-                state.receive(turn.attempt, ++revision, AgentMessage(turn.replyId, text, "10:26",
-                    status = if (done) ReplyStatus.Completed else ReplyStatus.Running,
-                    interim = interim))
+                state.receive(turn.attempt, ++revision, message)
             }
         }
-        if (!reduce) {
-            replayStream(activity()) { update(it) }
-            replayStream(examples.t(S.StreamingTextDemoG)) { update(activity(), it) }
+        if (!reduce && scenario == Scenario.DoubleThinking) {
+            for (part in ThinkingPart.entries) {
+                val text = examples.thinkingText(part)
+                replayStream(text) { prefix ->
+                    thinkingFrame = ThinkingFrame(part, prefix.length, text.length)
+                    update(examples.doubleThinking(thinkingFrame))
+                }
+            }
+        } else if (!reduce) {
+            val live = examples.streamReply.copy(text = "", status = ReplyStatus.Running)
+            replayStream(live.interim.orEmpty()) { update(live.copy(interim = it)) }
+            replayStream(examples.streamReply.text) { update(examples.streamReply.copy(text = it, status = ReplyStatus.Running)) }
         }
-        update(activity(), examples.t(S.StreamingTextDemoG), done = true)
+        thinkingFrame = null
+        update(checkNotNull(examples.streamMessage(scenario, null)))
     }
 
     fun play(turn: ChatTurn, result: String, planning: Boolean = false) {
@@ -123,31 +139,28 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
         scope.launch {
             delay(220)
             owner.delivery(turn.attempt)
-            fun publish(steps: List<WorkStep>, text: String = "", done: Boolean = false): Boolean {
+            fun publish(entries: List<WorkEntry>, done: Boolean = false): Boolean {
                 val active = owner.snapshot.turn ?: return false
                 if (active.attempt != turn.attempt || active.stopping || state !== owner) return false
-                owner.receive(turn.attempt, active.lastRevision + 1, AgentMessage(
-                    turn.replyId, text, if (done) "10:26" else "", steps = steps,
-                    status = if (done) ReplyStatus.Completed else ReplyStatus.Running,
+                owner.receive(turn.attempt, active.lastRevision + 1, workMessage(
+                    turn.replyId, entries, if (done) ReplyStatus.Completed else ReplyStatus.Running,
+                    time = if (done) "10:26" else "",
                 ))
                 return true
             }
-            val complete = if (planning) emptyList() else data.steps(false, includeChild = false)
-            for ((index, step) in complete.withIndex()) {
-                for ((eventIndex, event) in step.events.withIndex()) {
-                    val ticks = if (reduce) 1 else 10
-                    for (tick in 0..ticks) {
-                        val partial = event.streaming(tick.toFloat() / ticks)
-                        val current = step.copy(status = WorkStatus.Running, events = step.events.take(eventIndex) + partial)
-                        if (!publish(complete.take(index) + current)) return@launch
-                        delay(if (reduce) 600 else 125)
-                    }
+            val complete = if (planning) emptyList() else data.items(false, includeChild = false)
+            for ((index, item) in complete.withIndex()) {
+                val ticks = if (reduce) 1 else 10
+                for (tick in 0..ticks) {
+                    val partial = item.copy(event = item.event.streaming(tick.toFloat() / ticks))
+                    if (!publish(complete.take(index) + partial)) return@launch
+                    delay(if (reduce) 600 else 125)
                 }
             }
             val parts = result.chunked(5)
             parts.forEachIndexed { index, _ ->
                 delay(105)
-                if (!publish(complete, result.take((index + 1) * 5), index == parts.lastIndex)) return@launch
+                if (!publish(complete + WorkEntry.Text("answer", result.take((index + 1) * 5)), index == parts.lastIndex)) return@launch
             }
         }
     }
@@ -258,11 +271,19 @@ private fun LocalChat(scenario: Scenario, modifier: Modifier) {
 @Composable
 internal fun AgentChatDemo() {
     var scenario by remember { mutableStateOf(Scenario.Conversation) }
+    val handoff = LocalPlayback.current?.frame?.takeIf { it.scenario == StageHandoffScenario }
     StatePreview(
-        scenario, Scenario.entries.map { it to it.label }, { scenario = it },
+        if (handoff == null) scenario else Scenario.DoubleThinking, Scenario.entries.map { it to it.label }, { scenario = it },
         properties = {}, code = { exampleCode }, screen = true,
     ) {
-        key(scenario) { LocalChat(scenario, Modifier.fillMaxSize()) }
+        if (handoff == null) key(scenario) { LocalChat(scenario, Modifier.fillMaxSize()) }
+        else {
+            val message = workMessage("story", stageHandoffEntries(handoff), ReplyStatus.Running)
+            val state = remember { AgentChatState(ChatSnapshot("story", listOf(message))) }
+            SideEffect { state.updatePresentation(messages = listOf(message)) }
+            AuroraAgentChat(state, {}, Modifier.fillMaxSize(), backdropColor = Aurora.colors.chatBackdrop,
+                slots = ChatSlots(readOnly = true, top = {}))
+        }
     }
 }
 

@@ -101,7 +101,7 @@ internal fun ToolCallItem(
     event: ToolEvent, open: Boolean, enabled: Boolean, interaction: MutableInteractionSource,
     callTarget: MessageTarget, fold: ChatOption?, before: Boolean, after: Boolean, inset: Dp,
     entrance: WorkArrival?, next: WorkArrival?, thought: State<Float>?, modifier: Modifier,
-    toggle: () -> Unit,
+    standalone: Boolean = false, toggle: () -> Unit,
 ) {
     val colors = Aurora.colors
     val space = Aurora.spacing
@@ -135,8 +135,8 @@ internal fun ToolCallItem(
             .messageRegion(callRegion, command ?: event.title.ifBlank { title }, titleSelection, fold,
                 format = if (command == null) OutputKind.Text else OutputKind.Code)
             .semantics { stateDescription = if (enabled) "$status · $disclosure" else status }
-            .workMarker(event.status, true, before, after, titleCenter = { it / 2f },
-                entrance = entrance, next = next)
+            .workMarker(event.status, if (standalone) WorkMarker.Standalone else WorkMarker.Call,
+                before, after, entrance, next, titleCenter = { it / 2f })
             .eventInk(entrance)
             .then(hit).padding(start = inset, end = space.small)
             .heightIn(min = when {

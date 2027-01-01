@@ -8,20 +8,23 @@ import ru.aequicor.uikit.components.ai_chat.*
 
 @Composable
 fun CompletedHistoryExample() {
-    AuroraWorkHistory(listOf(
-        WorkStep("lint", "Проверка стиля", WorkStatus.Completed, summary = "Ошибок нет"),
+    val message = workMessage("history", listOf(
+        WorkEntry.Item(ToolEvent("lint", "Проверка стиля", WorkStatus.Completed,
+            content = listOf(ToolContent.Text("Ошибок нет")))),
     ))
+    AuroraWorkHistory(message.steps)
 }
 
 @Composable
 fun ControlledHistoryExample() {
     var open by remember { mutableStateOf(false) }
-    val steps = listOf(
-        WorkStep("read", "Чтение проекта", WorkStatus.Completed),
-        WorkStep("check", "Проверка сборки", WorkStatus.Running),
-    )
+    val message = workMessage("history", listOf(
+        WorkEntry.Item(ToolEvent("read", "Чтение проекта", WorkStatus.Completed)),
+        WorkEntry.Text("summary", "Проект прочитан."),
+        WorkEntry.Item(ToolEvent("check", "Проверка сборки", WorkStatus.Running)),
+    ), ReplyStatus.Running)
     Column {
-        AuroraWorkHistory(steps, title = "План", expanded = open, onExpandedChange = { open = it })
+        AuroraWorkHistory(message.steps, title = "План", expanded = open, onExpandedChange = { open = it })
         AuroraButton(if (open) "Скрыть" else "Показать", { open = !open })
     }
 }
@@ -30,11 +33,11 @@ fun ControlledHistoryExample() {
 fun LiveHistoryExample() {
     var running by remember { mutableStateOf(true) }
     val status = if (running) WorkStatus.Running else WorkStatus.Completed
-    val calls = listOf(ToolEvent("build", "Сборка", status, content = listOf(ToolContent.Text("Модули проверены"))))
+    val call = ToolEvent("build", "Сборка", status, content = listOf(ToolContent.Text("Модули проверены")))
+    val message = workMessage("history", listOf(WorkEntry.Item(call, "Проверки")),
+        if (running) ReplyStatus.Running else ReplyStatus.Completed)
     Column {
-        AuroraWorkHistory(listOf(
-            WorkStep("verify", "Проверки", status, calls, if (running) "Идёт сборка" else "Готово"),
-        ))
+        AuroraWorkHistory(message.steps)
         AuroraButton(if (running) "Завершить" else "Повторить", { running = !running })
     }
 }
@@ -43,11 +46,13 @@ fun LiveHistoryExample() {
 fun NestedHistoryExample() {
     val check = ToolEvent("verify", "Запуск тестов", WorkStatus.Completed, ToolKind.Execute,
         content = listOf(ToolContent.Console("gradle check", "12 тестов пройдено")))
-    AuroraWorkHistory(
-        listOf(WorkStep("tests", "Тесты", WorkStatus.Completed,
-            listOf(check, ToolEvent("lint", "Проверка стиля", WorkStatus.Completed)), "Успешно")),
-        expanded = true,
-    )
+    val message = workMessage("history", listOf(
+        WorkEntry.Item(check, "Тесты"),
+        WorkEntry.Item(ToolEvent("lint", "Проверка стиля", WorkStatus.Completed)),
+        WorkEntry.Text("summary", "Успешно"),
+        WorkEntry.Text("answer", "Отчёт готов."),
+    ))
+    AuroraWorkHistoryWithAnswer(message, expanded = true)
 }
 
 @Composable

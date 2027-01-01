@@ -277,7 +277,7 @@ internal fun Modifier.replyGrowth(active: Boolean): Modifier {
 @Composable
 internal fun Modifier.replyArrival(id: String?, list: LazyListState, firstRow: Int): Modifier {
     val duration = Aurora.motion.normal.toMillisInt() * 4
-    if (id == null || duration == 0) return this
+    if (id == null || duration == 0 || LocalMotionFrame.current?.scenario == StageHandoffScenario) return this
     val fraction = remember(id) { Animatable(0f) }
     LaunchedEffect(fraction, duration) {
         fraction.animateTo(1f, tween(duration, easing = LinearEasing))

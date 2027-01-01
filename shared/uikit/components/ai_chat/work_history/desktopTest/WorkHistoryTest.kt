@@ -6,12 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.*
 import kotlin.time.Duration
 import ru.aequicor.uikit.chat.*
@@ -76,6 +80,76 @@ class WorkHistoryTest {
             onNodeWithTag("work-history-view").assertDoesNotExist()
             answer.assertIsDisplayed()
         }
+    }
+
+    @Test fun firstRequestHandsOffToTheOnlyCallAndKeepsItsOutput() {
+        for (mode in ThemeMode.entries) for (reduced in listOf(false, true)) runDesktopComposeUiTest(320, 520) {
+            val first = WorkEntry.Item(call)
+            var entries by mutableStateOf<List<WorkEntry>>(listOf(first))
+            var marker = Color.Unspecified
+            mainClock.autoAdvance = false
+            setContent {
+                val motion = if (reduced) AuroraMotion(normal = Duration.ZERO) else AuroraMotion()
+                AuroraTheme(mode, motion = motion) {
+                    marker = Aurora.colors.chatStep
+                    AuroraWorkHistoryWithAnswer(workMessage("reply", entries, ReplyStatus.Running))
+                }
+            }
+            fun tick(ms: Long) { mainClock.advanceTimeBy(ms); waitForIdle() }
+            tick(500)
+            val dots = onNodeWithTag("request-dots", useUnmergedTree = true)
+            val bounds = dots.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            fun pixels(): List<Int> {
+                val image = captureToImage().toPixelMap()
+                return (0..2).map { i -> image[bounds.left.roundToInt() + 2 + i * 6, bounds.top.roundToInt() + 12].toArgb() }
+            }
+            val frames = List(6) { tick(120); pixels() }
+            assertEquals(reduced, frames.distinct().size == 1)
+            assertEquals(bounds, dots.fetchSemanticsNode().boundsInRoot)
+            val tool = onNodeWithTag("tool-check")
+            tool.performClick()
+            tick(500)
+            onNodeWithText("Passed").assertIsDisplayed()
+            val next = WorkEntry.Item(call.copy(id = "next", title = "Next", content = emptyList()))
+            runOnIdle { entries = listOf(first, WorkEntry.Text("result", "Summary"), next) }
+            val tops = List(27) { tick(16); tool.fetchSemanticsNode().boundsInRoot.top }
+            if (!reduced) assertTrue(tops.distinct().size > 3, tops.toString())
+            dots.assertDoesNotExist()
+            onNodeWithText("Passed").assertIsDisplayed()
+            val summary = onNodeWithText("Summary").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val following = onNodeWithTag("tool-next").fetchSemanticsNode().boundsInRoot
+            assertEquals(12f, following.top - summary.bottom, "The stage entrance must retain its leading gap")
+            val image = captureToImage().toPixelMap()
+            for (id in listOf("check", "next")) {
+                onNodeWithTag("step-$id").assertDoesNotExist()
+                val row = onNodeWithTag("tool-$id").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertEquals(marker.toArgb(), image[row.left.roundToInt() + 5, row.center.y.roundToInt()].toArgb())
+            }
+        }
+    }
+
+    @Test fun onlyAnIntermediateTextSplitsTheSameCallsInHistory() = runDesktopComposeUiTest(320, 540) {
+        val second = stage.events.last()
+        var summary by mutableStateOf<String?>(null)
+        setContent {
+            AuroraTheme(ThemeMode.AuroraLight) {
+                AuroraWorkHistory(listOf(
+                    stage.copy(id = call.id, events = listOf(call), summary = summary),
+                    stage.copy(id = second.id, events = listOf(second)),
+                ), expanded = true)
+            }
+        }
+        onNodeWithTag("step-check").performClick()
+        onNodeWithTag("tool-check").assertIsDisplayed()
+        onNodeWithTag("tool-other").assertIsDisplayed()
+        onNodeWithTag("step-other").assertDoesNotExist()
+        runOnIdle { summary = "First result" }
+        onNodeWithTag("step-check").assertDoesNotExist()
+        onNodeWithText("First result").assertIsDisplayed()
+        onNodeWithTag("tool-other").assertIsDisplayed()
+        runOnIdle { summary = " " }
+        onNodeWithTag("step-check").assertIsDisplayed()
+        onNodeWithTag("tool-other").assertIsDisplayed()
     }
 
     @Test fun parentOwnsDisclosureAndReversalKeepsTheHeaderStill() {

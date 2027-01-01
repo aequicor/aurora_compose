@@ -74,7 +74,7 @@ class AgentChatInteractionTest {
         toggle.performClick()
         waitForIdle()
         assertTrue(bubble.fetchSemanticsNode().size.height > midway)
-        onNodeWithTag("step-tests").assertExists()
+        onNodeWithTag("step-compile").assertExists()
     }
 
     @Test fun runningStepKeepsItsExplicitDisclosureThroughCompletion() = runDesktopComposeUiTest(820, 720) {

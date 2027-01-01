@@ -95,19 +95,29 @@ class DraftShortcutTest {
     @Test fun modifiedDeleteNeverSwallowsAdjacentWordsAndIsOneUndoableEdit() =
         runDesktopComposeUiTest(640, 310) {
             val state = open()
+            val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
             for (modifier in listOf(Key.AltLeft, Key.CtrlLeft, Key.MetaLeft)) {
                 for ((offset, key) in listOf(25 to Key.Delete, 26 to Key.Backspace)) {
                     runOnIdle { state.at(offset) }
                     val original = state.draft
-                    press(key, modifier)
+                    // C16 reserves Alt+Backspace for Undo on Windows.
+                    val windowsUndo = windows && key == Key.Backspace && modifier == Key.AltLeft
+                    press(key, if (windowsUndo) Key.CtrlLeft else modifier)
                     assertEquals("alpha beta, gamma.delta!\nomega zed", state.draft.text)
                     assertTrue(state.draft.quotes.isEmpty())
+                    if (windowsUndo) {
+                        val deleted = state.draft
+                        press(Key.Backspace, Key.AltLeft)
+                        assertEquals(original, state.draft)
+                        press(Key.Backspace, Key.AltLeft, true)
+                        assertEquals(deleted, state.draft)
+                    }
                     press(Key.Z, Key.MetaLeft)
                     assertEquals(original, state.draft)
                 }
             }
             runOnIdle { state.at(value.length) }
-            press(Key.Backspace, Key.AltLeft)
+            press(Key.Backspace, if (windows) Key.CtrlLeft else Key.AltLeft)
             assertEquals(value.removeSuffix("zed"), state.draft.text)
             assertEquals(1, state.draft.quotes.size)
             press(Key.Z, Key.CtrlLeft)

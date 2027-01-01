@@ -51,10 +51,11 @@ internal fun StreamingHistoryExample() {
             content = listOf(ToolContent.Markdown(AuroraStrings.ThinkingDemoReview.text))),
         ToolEvent("command", "pwsh", done, ToolKind.Execute),
     )
-    val step = WorkStep("request", AuroraStrings.StreamingRequestTitle.text, done, events)
+    val title = AuroraStrings.StreamingRequestTitle.text
+    val message = workMessage("request", events.map { WorkEntry.Item(it, title) })
     var open by remember { mutableStateOf(true) }.forCode("open")
     Column {
-        AuroraWorkHistory(listOf(step), expanded = open, onExpandedChange = { open = it })
+        AuroraWorkHistory(message.steps, expanded = open, onExpandedChange = { open = it })
         AuroraStreamingText(
             text = AuroraStrings.ChatDemoReady.text,
             streaming = false,

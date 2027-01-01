@@ -16,8 +16,9 @@ internal fun KotlinChatCodeExample() {
 @Composable
 internal fun DiffChatCodeExample() {
     AuroraChatCode(
-        source = "@@ -1,2 +1,2 @@\n-val retries = 2\n+val retries = 3\n fun ready(value: Int) = value <= retries",
+        source = "@@ -18,2 +18,3 @@\n val timeout = 15\n- val retries = 1\n+ val retries = 3\n+ val retryDelay = 250",
+        path = "src/config/Settings.kt",
         language = "diff",
-        maxHeight = 100.dp,
+        maxHeight = 120.dp,
     )
 }

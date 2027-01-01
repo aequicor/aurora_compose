@@ -5,12 +5,15 @@ import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.components.ai_chat.items.WorkStepContent
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -30,6 +35,8 @@ import ru.aequicor.getPlatform
 import ru.aequicor.uikit.motion.ChatDisclosureMotion
 import ru.aequicor.uikit.motion.MessageReveal
 import ru.aequicor.uikit.motion.WorkArrival
+import ru.aequicor.uikit.motion.LocalStageHeader
+import ru.aequicor.uikit.motion.StageEntrance
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.GalleryLanguage
 import ru.aequicor.uikit.tokens.LocalGalleryLanguage
@@ -61,6 +68,9 @@ internal fun countLabel(count: Int, one: S, few: S, many: S): String {
 @AuroraInternalApi
 fun workTitle(count: Int) = S.ChatHistory.text + " · " +
     countLabel(count, S.ChatStepOne, S.ChatStepFew, S.ChatStepMany)
+
+@Composable
+internal fun AgentMessage.historyTitle() = if (workSteps.isEmpty()) S.ChatHistory.text else workTitle(workSteps.size)
 
 @Composable
 internal fun WorkHeader(
@@ -96,9 +106,16 @@ internal fun WorkHeader(
             }, tint = colors.chatTool)
         val style = titleStyle.copy(color = colors.chatTool)
         if (reveal.interactive && !getPlatform().usesTouchLayout) {
-            SelectionContainer(state = selection) {
-                BasicText(title, Modifier.onGloballyPositioned { region.textCoordinates = it },
-                    onTextLayout = { region.textLayout = it }, style = style)
+            // A second mouse down selects a word before the gesture becomes a click or drag.
+            // selectableDisclosure cancels the press on drag, restoring the normal highlight.
+            val pressed by controls.collectIsPressedAsState()
+            val normal = LocalTextSelectionColors.current
+            val highlight = if (pressed) TextSelectionColors(normal.handleColor, Color.Transparent) else normal
+            CompositionLocalProvider(LocalTextSelectionColors provides highlight) {
+                SelectionContainer(state = selection) {
+                    BasicText(title, Modifier.onGloballyPositioned { region.textCoordinates = it },
+                        onTextLayout = { region.textLayout = it }, style = style)
+                }
             }
         } else BasicText(title, style = style)
     }
@@ -115,7 +132,7 @@ internal fun preferredWorkWidth(message: AgentMessage, title: String, expanded: 
     return with(density) {
         var preferred = min.toDp() + 40.dp
         if (expanded) {
-            for (step in message.steps) {
+            for (step in message.workSteps) {
                 preferred = maxOf(preferred, measurer.measure(step.title, type).size.width.toDp() + 132.dp)
                 step.summary?.let {
                     preferred = maxOf(preferred, measurer.measure(it, type).size.width.toDp() + 42.dp)
@@ -124,7 +141,9 @@ internal fun preferredWorkWidth(message: AgentMessage, title: String, expanded: 
                     preferred = maxOf(preferred, measurer.measure(event.title, typography.label).size.width.toDp() + 128.dp)
                 }
             }
-            if (message.steps.any { it.events.isNotEmpty() }) preferred = maxOf(preferred, 440.dp)
+            if (!message.interim.isNullOrBlank() || message.workSteps.any { it.events.isNotEmpty() }) {
+                preferred = maxOf(preferred, 440.dp)
+            }
         }
         preferred
     }
@@ -139,28 +158,34 @@ internal fun WorkHistory(
     val space = Aurora.spacing
     val area = rememberMessageRegion(MessageTarget(MessagePart.History))
     Column(Modifier.fillMaxWidth().testTag("work-${message.id}")
-        .messageRegion(area, workTitle(message.steps.size), fold = collapse)
+        .messageRegion(area, message.historyTitle(), fold = collapse)
         .padding(vertical = space.small, horizontal = space.medium)) {
         if (!message.interim.isNullOrBlank()) {
-            ActivityStream(message, ui, Modifier.padding(bottom = space.small))
+            ActivityStream(message, ui, if (message.workSteps.isEmpty()) Modifier else Modifier.padding(bottom = space.small))
         }
-        message.steps.forEachIndexed { index, step ->
+        val initialCount = remember(message.id) { message.workSteps.size }
+        message.workSteps.forEachIndexed { index, step ->
             key(step.id) {
                 val choice = disclosure.steps[step.id]
-                WorkStepContent(
-                    step = step, expanded = choice ?: (step.status == WorkStatus.Running),
-                    onExpandedChange = { expanded ->
-                        disclosure.steps[step.id] = expanded
-                        ui.disclosureChanged(message.id, expanded, step.id)
-                    }, manual = choice != null,
-                    eventExpanded = { disclosure.expanded(step.id, it, live) },
-                    onEventChange = { id, open ->
-                        disclosure.events[step.id to id] = open
-                        ui.disclosureChanged(message.id, open, step.id, id)
-                    },
-                    ui = ui, before = index > 0, after = index < message.steps.lastIndex,
-                    standalone = step.standalone(touch), running = message.status == ReplyStatus.Running,
-                )
+                val body = @Composable {
+                    WorkStepContent(
+                        step = step, expanded = choice ?: (step.status == WorkStatus.Running),
+                        onExpandedChange = { expanded ->
+                            disclosure.steps[step.id] = expanded
+                            ui.disclosureChanged(message.id, expanded, step.id)
+                        }, manual = choice != null,
+                        eventExpanded = { disclosure.expanded(step.id, it, live) },
+                        onEventChange = { id, open ->
+                            disclosure.events[step.id to id] = open
+                            ui.disclosureChanged(message.id, open, step.id, id)
+                        },
+                        ui = ui, before = index > 0, after = index < message.workSteps.lastIndex,
+                        standalone = step.standalone(touch, first = index == 0), running = message.status == ReplyStatus.Running,
+                        firstInHistory = index == 0,
+                    )
+                }
+                if (index == 0) body()
+                else StageEntrance(!touch && index >= initialCount && message.status == ReplyStatus.Running, body)
             }
         }
     }
@@ -176,33 +201,39 @@ internal fun Modifier.workLine(entrance: WorkArrival? = null): Modifier {
     }
 }
 
+internal enum class WorkMarker { Request, Stage, Standalone, Call }
+
 @Composable
 internal fun Modifier.workMarker(
-    status: WorkStatus, event: Boolean, before: Boolean, after: Boolean, firstLine: TextUnit? = null,
+    status: WorkStatus, marker: WorkMarker, before: Boolean, after: Boolean,
     entrance: WorkArrival? = null, next: WorkArrival? = null,
-    titleCenter: ((Int) -> Float)? = null,
+    titleCenter: (Int) -> Float,
 ): Modifier {
     val colors = Aurora.colors
     val touch = getPlatform().usesTouchLayout
-    val ink = when (status) {
-        WorkStatus.Completed -> if (event) colors.chatToolMarker else colors.chatStep
-        WorkStatus.Running -> colors.primary
-        WorkStatus.Failed -> colors.danger
-        else -> colors.chatMetadata
+    val standalone = marker == WorkMarker.Standalone
+    val call = marker == WorkMarker.Call
+    val ink = when {
+        marker == WorkMarker.Request -> colors.chatQuoteReplyAccent
+        status == WorkStatus.Failed -> colors.danger
+        status == WorkStatus.Running -> if (standalone) colors.chatStep else colors.primary
+        status != WorkStatus.Completed -> colors.chatMetadata
+        !call -> colors.chatStep
+        before -> lerp(colors.chatToolMarker, colors.chatStep, .1f)
+        else -> colors.chatToolMarker
     }
+    val header = LocalStageHeader.current
+    val nestedInk = lerp(colors.chatToolMarker, colors.chatStep, .1f)
+    val filled = standalone || marker == WorkMarker.Stage && status == WorkStatus.Completed
+    val active = marker == WorkMarker.Request || marker == WorkMarker.Stage && status == WorkStatus.Running
     return drawBehind {
         // The reasoning preview sits below the title. Its extra line must not
         // move the marker off the title baseline when the details open.
-        val centerY = when {
-            titleCenter != null -> titleCenter(size.height.toInt())
-            !event || touch -> size.height / 2f
-            firstLine != null -> firstLine.toPx() / 2f
-            else -> minOf(size.height / 2f, 12.dp.toPx())
-        }
-        val center = Offset((if (touch) 20.dp else 5.dp).toPx(), centerY)
-        val radius = if (!event && status == WorkStatus.Running) 5.dp.toPx() else 4.dp.toPx()
+        val center = Offset((if (touch) 20.dp else 5.dp).toPx(), titleCenter(size.height.toInt()))
+        val radius = (if (active) 5.dp else 4.dp).toPx()
         val lead = entrance?.marker ?: 1f
-        if (before) drawLine(colors.chatTimeline, Offset(center.x, 0f),
+        val fill = header?.markerFill ?: if (standalone) 1f else 0f
+        if (before || standalone && fill < 1f) drawLine(colors.chatTimeline, Offset(center.x, 0f),
             Offset(center.x, (center.y - radius) * lead), 1.dp.toPx())
         if (lead < 1f) return@drawBehind
         if (after) {
@@ -210,9 +241,14 @@ internal fun Modifier.workMarker(
             val end = start + (size.height - start) * (next?.tail ?: 1f)
             drawLine(colors.chatTimeline, Offset(center.x, start), Offset(center.x, end), 1.dp.toPx())
         }
-        if (!event && status == WorkStatus.Completed) drawCircle(ink, radius, center)
+        if (standalone && fill < 1f) {
+            val stroke = 1.5.dp.toPx() + (radius - 1.5.dp.toPx()) * fill
+            drawCircle(colors.surface, radius, center)
+            drawCircle(lerp(nestedInk, ink, fill), radius - stroke / 2, center, style = Stroke(stroke))
+        } else if (filled) drawCircle(ink, radius, center)
         else {
-            val stroke = (if (event) 1.5.dp else 2.dp).toPx()
+            drawCircle(colors.surface, radius, center)
+            val stroke = (if (call) 1.5.dp else 2.dp).toPx()
             drawCircle(ink, radius - stroke / 2, center, style = Stroke(stroke))
         }
     }

@@ -196,6 +196,15 @@ class StreamingTextTest {
         mainClock.advanceTimeBy(750)
         waitForIdle()
         onNodeWithText("Готово",useUnmergedTree=true).assertIsDisplayed()
+        onNodeWithTag("tool-preview-thinking").assertDoesNotExist()
+        onNodeWithTag("stream-toggle").assertDoesNotExist()
+        capture("chat-completed")
+        onNodeWithTag("message-reply").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(900)
+        val history = onNodeWithTag("toggle-work-reply")
+        history.assertIsDisplayed().performClick()
+        mainClock.advanceTimeBy(600)
+        onNodeWithText("Ход работы", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag("tool-preview-thinking").assertIsDisplayed()
         val toggle = onNodeWithTag("stream-toggle")
         val initial = toggle.fetchSemanticsNode().boundsInRoot
@@ -207,6 +216,10 @@ class StreamingTextTest {
         assertEquals("**Готово**",state.snapshot.messages.last().text)
         onNodeWithText("Строка 1 с кодом.", substring = true, useUnmergedTree=true).assertIsDisplayed()
         capture("chat-review")
+        history.performClick()
+        mainClock.advanceTimeBy(600)
+        onNodeWithTag("stream-toggle").assertDoesNotExist()
+        onNodeWithText("Готово", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun catalogStoryAndReplay() {

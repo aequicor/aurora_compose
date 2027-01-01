@@ -211,7 +211,7 @@ class DisclosureAnchorTest {
             onNodeWithTag("message-result").performMouseInput { moveTo(center) }
             mainClock.advanceTimeBy(960)
             waitForIdle()
-            for (name in listOf("toggle-work-result", "step-tests", "tool-test", "tool-test", "step-tests", "toggle-work-result")) {
+            for (name in listOf("toggle-work-result", "step-compile", "tool-test", "tool-test", "step-compile", "toggle-work-result")) {
                 val node = onNodeWithTag(name)
                 node.performMouseInput { moveTo(Offset(22f, center.y)) }
                 mainClock.advanceTimeBy(330)
@@ -228,7 +228,7 @@ class DisclosureAnchorTest {
                 mainClock.autoAdvance = true
                 waitForIdle()
             }
-            onNodeWithTag("step-tests").assertDoesNotExist()
+            onNodeWithTag("step-compile").assertDoesNotExist()
         }
     }
 }

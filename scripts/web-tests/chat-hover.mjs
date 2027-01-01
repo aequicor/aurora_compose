@@ -116,6 +116,10 @@ async function check(target) {
     const top = (await bounds(header)).y;
     await clickCenter(page, header);
     await settle();
+    assert.match(await header.textContent(), /1 этап/);
+    assert.match(await id('step-compile').textContent(), /4 вызова/);
+    await clickCenter(page, id('step-compile'));
+    await settle();
     const tool = id('tool-compile');
     const initial = await bounds(tool);
     const rest = await page.screenshot({clip: initial});
@@ -126,11 +130,9 @@ async function check(target) {
     assert.ok(!rest.equals(await page.screenshot({clip: initial})), 'The status must become visible');
     assert.deepEqual(await bounds(tool), initial);
     await shot('status');
-    await move(id('step-tests'));
+    await move(id('step-compile'));
     await settle();
     assert.ok(rest.equals(await page.screenshot({clip: initial})), 'The status must disappear');
-    await clickCenter(page, id('step-tests'));
-    await settle();
     await move(id('tool-test'));
     await page.getByRole('button', {name: /gradlew :desktopApp:test.*Готово/}).waitFor();
     await clickCenter(page, id('tool-test'));
@@ -162,10 +164,10 @@ async function check(target) {
       await header.waitFor();
       await settle();
       await clickCenter(page, header);
-      await id('step-tests').waitFor();
+      await id('step-compile').waitFor();
       await settle();
       await clickCenter(page, header);
-      await id('step-tests').waitFor({state: 'detached'});
+      await id('step-compile').waitFor({state: 'detached'});
       await away();
       await header.waitFor({state: 'detached'});
       await settle();

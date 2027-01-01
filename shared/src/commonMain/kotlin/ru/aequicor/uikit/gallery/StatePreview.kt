@@ -57,36 +57,51 @@ internal fun <T> StatePreview(
     val logicalSize = with(density) { bounds.toSize().toDpSize() }
     var zoomed by remember { mutableStateOf(false) }
     val zoomButton = remember { FocusRequester() }
-    val selector: @Composable () -> Unit = {
-        PropertyRow(heading, stateLabel = true) {
-            Box(Modifier.fillMaxWidth().background(colors.background)) {
-                AuroraDropdownMenu {
-                    AuroraDropdownMenuTrigger(
-                        text = current,
-                        style = AuroraDropdownMenuTriggerStyle.Underlined,
-                        modifier = Modifier.width(StateSelectorWidth).testTag("preview-state")
-                            .semantics { contentDescription = "$heading, $current" },
-                    )
-                    AuroraDropdownMenuContent(Modifier.width(212.dp), align = AuroraDropdownMenuAlign.End) {
-                        AuroraDropdownMenuRadioGroup(selected.toString(), { key ->
-                            playback?.release()
-                            onChange(options[key.toInt()].first)
-                        }) {
-                            options.forEachIndexed { index, (_, label) ->
-                                AuroraDropdownMenuRadioItem(label.text, index.toString(),
-                                    Modifier.testTag("preview-state-option-$index"), closeOnSelect = true)
-                            }
+    val picker: @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().background(colors.background)) {
+            AuroraDropdownMenu {
+                AuroraDropdownMenuTrigger(
+                    text = current,
+                    style = AuroraDropdownMenuTriggerStyle.Underlined,
+                    modifier = Modifier.width(StateSelectorWidth).testTag("preview-state")
+                        .semantics { contentDescription = "$heading, $current" },
+                )
+                AuroraDropdownMenuContent(Modifier.width(212.dp), align = AuroraDropdownMenuAlign.End) {
+                    AuroraDropdownMenuRadioGroup(selected.toString(), { key ->
+                        playback?.release()
+                        onChange(options[key.toInt()].first)
+                    }) {
+                        options.forEachIndexed { index, (_, label) ->
+                            AuroraDropdownMenuRadioItem(label.text, index.toString(),
+                                Modifier.testTag("preview-state-option-$index"), closeOnSelect = true)
                         }
                     }
                 }
             }
         }
     }
+    val selector: @Composable () -> Unit = {
+        PropertyRow(heading, stateLabel = true, content = picker)
+    }
     // Stage.Screen already provides the outer frame, expand action and code tab.
     if (screen) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().background(colors.background).padding(horizontal = Aurora.spacing.medium)) {
-                selector()
+            val spacing = Aurora.spacing
+            // Both insets and the gap are snapped to physical pixels. Leave
+            // room for their independent rounding at fractional display scales.
+            val required = title.widestLabel() + StateSelectorWidth + spacing.extraSmall + spacing.tiny
+            BoxWithConstraints(Modifier.fillMaxWidth().background(colors.background)) {
+                // Reduce the inset before wrapping. Keep the picker width and
+                // the layout decision stable through every language change.
+                if (maxWidth < required) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = spacing.small)) {
+                        Text(heading, style = Aurora.typography.label, color = colors.textSecondary)
+                        Box(Modifier.width(StateSelectorWidth).align(Alignment.End)) { picker() }
+                    }
+                } else {
+                    val inset = minOf(spacing.medium, (maxWidth - required) / 2)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = inset)) { selector() }
+                }
             }
             Box(Modifier.fillMaxWidth().weight(1f).testTag("live-preview"), propagateMinConstraints = true) {
                 LiveMotion(content)

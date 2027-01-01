@@ -37,6 +37,24 @@ async function verify(target) {
     await option.waitFor({state:'detached'});
     await wait(310);
   }
+  async function completedHistory(name) {
+    await id('chat-send').waitFor({timeout:30000});
+    await id('work-result').waitFor({state:'detached'});
+    await page.getByText('Заголовок остаётся на месте',{exact:false}).first().waitFor();
+    const box = await id('message-result').boundingBox();
+    await page.mouse.move(box.x+70,box.y+box.height/2);
+    const header = id('toggle-work-result');
+    await header.waitFor();
+    await wait();
+    const title = await header.boundingBox();
+    await page.mouse.move(title.x+72,title.y+title.height/2);
+    await wait();
+    await page.mouse.click(title.x+72,title.y+title.height/2,{clickCount:3,delay:55});
+    await wait(700);
+    await id('work-result').waitFor();
+    assert.ok(Math.abs((await header.boundingBox()).y-title.y)<=1, name+' header moved');
+    await capture(name);
+  }
   async function track(tag, name, required) {
     const control=id(tag);
     const area = await control.boundingBox();
@@ -137,16 +155,16 @@ async function verify(target) {
     await page.mouse.move(rect.x+70,rect.y+32);
     await id('toggle-work-result').waitFor();
     await wait();
-    await track('toggle-work-result','history-open','step-tests');
-    await track('step-tests','step-open','tool-test');
+    await track('toggle-work-result','history-open','step-compile');
+    await track('step-compile','step-open','tool-test');
     await track('tool-test','tool-open','tool-output-test');
     await page.getByText('+ Android',{exact:false}).first().waitFor();
     await track('tool-test','tool-close');
     await id('tool-output-test').waitFor({state:'detached'});
-    await track('step-tests','step-close');
+    await track('step-compile','step-close');
     await id('tool-test').waitFor({state:'detached'});
     await track('toggle-work-result','history-close');
-    await id('step-tests').waitFor({state:'detached'});
+    await id('step-compile').waitFor({state:'detached'});
     await choose(19);
     await id('tool-preview-thinking').waitFor();
     await wait(1150);
@@ -154,14 +172,30 @@ async function verify(target) {
     await click(id('chat-input'));
     await page.keyboard.insertText('Keep this draft');
     await page.getByText('Заголовок остаётся на месте', {exact:false}).first().waitFor({timeout:15000});
-    await id('stream-toggle').waitFor();
-    await wait();
+    await id('chat-send').waitFor();
+    await id('stream-toggle').waitFor({state:'detached'});
     await capture('chat-completed');
+    await completedHistory('chat-history');
     await track('stream-toggle','chat-review','tool-output-thinking');
     await id('chat-input').filter({hasText:'Keep this draft'}).waitFor();
     await page.setViewportSize({width:320,height:970});await wait(650);
     await capture('chat-narrow');
     await id('chat-input').filter({hasText:'Keep this draft'}).waitFor();
+    await page.setViewportSize({width:1366,height:960});await wait(650);
+    await choose(22);
+    await id('tool-preview-layout').waitFor();
+    await id('tool-preview-themes').waitFor();
+    await completedHistory('double-history');
+    const summary = page.getByText('На ширине 320 dp заголовок помещается', {exact:false});
+    const order = await Promise.all([id('tool-layout'),summary,id('tool-themes'),id('message-text-result')]
+      .map(node => node.boundingBox()));
+    assert.ok(order.every((box,i)=>box && (!i || order[i-1].y<box.y)), 'Unexpected reasoning order');
+    await track('tool-layout','double-first','tool-output-layout');
+    await id('tool-preview-themes').waitFor();
+    await track('tool-themes','double-second','tool-output-themes');
+    await id('tool-output-layout').waitFor();
+    await track('toggle-work-result','double-closed');
+    await id('work-result').waitFor({state:'detached'});
     assert.deepEqual(errors,[]);
     for (const f of ['failure.png','failure.txt']) await fs.rm(path.join(out,f),{force:true});
     console.log('PASS',target,metrics.length,'toggles',metrics.reduce((n,x)=>n+x.samples.length,0),'measured frames');
