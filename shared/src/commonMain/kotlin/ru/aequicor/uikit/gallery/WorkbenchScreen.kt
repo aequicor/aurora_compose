@@ -121,10 +121,18 @@ fun WorkbenchScreen(
         }
     }
     if (expanded) {
-        Column(modifier.fillMaxSize().padding(Aurora.spacing.large)) {
-            AuroraButton(AuroraStrings.BackToDocs.text, { expanded = false })
-            Spacer(Modifier.height(Aurora.spacing.medium))
-            Box(Modifier.weight(1f).fillMaxWidth()) { preview() }
+        val spacing = Aurora.spacing
+        val minimum = StateSelectorWidth + AuroraStrings.State.widestLabel() + spacing.extraSmall + spacing.medium * 2
+        Column(modifier.fillMaxSize().padding(vertical = spacing.large)) {
+            Box(Modifier.padding(horizontal = spacing.large)) {
+                AuroraButton(AuroraStrings.BackToDocs.text, { expanded = false })
+            }
+            Spacer(Modifier.height(spacing.medium))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // The shell already accounts for system gesture insets.
+                val inset = ((maxWidth - minimum) / 2).coerceIn(0.dp, spacing.large)
+                Box(Modifier.fillMaxSize().padding(horizontal = inset)) { preview() }
+            }
         }
         return
     }
