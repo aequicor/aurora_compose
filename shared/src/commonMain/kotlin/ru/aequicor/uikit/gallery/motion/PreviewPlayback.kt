@@ -17,6 +17,7 @@ import kotlin.math.abs
 import ru.aequicor.uikit.motion.LocalMotionFrame
 import ru.aequicor.uikit.motion.MotionFrame
 import ru.aequicor.uikit.motion.ThinkingCompletionScenario
+import ru.aequicor.uikit.motion.StageHandoffScenario
 
 /** The player owns time. Direct interaction hands control back to the demo. */
 @Stable
@@ -73,6 +74,7 @@ internal fun <T> rememberExampleValue(key: String, initial: T): MutableState<T> 
 internal fun Recording.previewFrames(scenario: String): List<MotionFrame> {
     val channel = when (scenario) {
         ThinkingCompletionScenario -> "headReveal"
+        StageHandoffScenario -> "handoff"
         "press-expand" -> "height"
         "hover" -> "luminance"
         "focus", "glide" -> "y"

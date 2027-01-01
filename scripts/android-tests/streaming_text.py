@@ -37,6 +37,7 @@ def run():
     shell("am","start","-W","-S","-n", PACKAGE + "/.MainActivity")
     # The landing page is the newest component. Open the target through
     # the same catalog search used by a person after any catalog update.
+    find("Открыть меню", timeout=90)
     tap("Открыть меню")
     tap("Поиск по каталогу")
     shell("input", "text", "StreamingText")
@@ -63,6 +64,7 @@ def run():
     find("Сравниваю", contains=True)
     snapshot("stream-review")
     shell("am","start","-W","-S","-n", PACKAGE + "/.MainActivity")
+    find("Открыть меню", timeout=90)
     tap("Открыть меню")
     tap("Поиск по каталогу")
     shell("input","text","AgentChat")
@@ -70,10 +72,11 @@ def run():
     find("Ход работы", contains=True)
     tap("Развернуть экран")
     find("Проверь план релиза",contains=True)
-    for label in ["Ход работы", "Запуск тестов", "./gradlew :desktopApp:test"]:
+    controls = ["Ход работы", "Проверка сборки", "./gradlew :desktopApp:test"]
+    for index, label in enumerate(controls):
         fixed_click(label,True)
-        snapshot("anchor-"+str(["Ход работы", "Запуск тестов", "./gradlew :desktopApp:test"].index(label)))
-    for label in ["./gradlew :desktopApp:test", "Запуск тестов", "Ход работы"]:
+        snapshot("anchor-"+str(index))
+    for label in reversed(controls):
         fixed_click(label,True)
     snapshot("anchor-rest")
     tap("Состояние, Диалог")
@@ -84,9 +87,33 @@ def run():
     time.sleep(1.5)
     snapshot("stream-chat-live")
     find("Готово.", contains=True, timeout=20)
+    find("Ход работы", contains=True)
+    assert not any(item["text"] == "Размышления" for item in read())
     snapshot("stream-chat-done")
+    fixed_click("Ход работы", True)
     fixed_click("Размышления")
     snapshot("stream-chat-review")
+    tap("Состояние, Потоковый текст")
+    for _ in range(5):
+        if any(item["text"] == "Два размышления" for item in read()): break
+        shell("input", "swipe", 645, 1580, 645, 685, 525)
+    tap("Два размышления")
+    find("Готово.", contains=True, timeout=30)
+    find("Ход работы", contains=True)
+    fixed_click("Ход работы", True)
+    labels = ["Проверка заголовка", "На ширине 320 dp", "Темы и язык", "Готово."]
+    positions = [bounds(find(label, contains=True))[1] for label in labels]
+    assert positions == sorted(set(positions)), positions
+    snapshot("double-history")
+    fixed_click("Проверка заголовка", True)
+    find("Размышления", contains=True)
+    fixed_click("Проверка заголовка", True)
+    fixed_click("Темы и язык", True)
+    find("Размышления", contains=True)
+    snapshot("double-second")
+    fixed_click("Ход работы", True)
+    find("Готово.", contains=True)
+    assert not any("На ширине 320 dp" in item["text"] for item in read())
     (OUT / "stream-failure.png").unlink(missing_ok=True)
     print("PASS standalone, activity, formatted reply and fixed touch disclosure targets")
 

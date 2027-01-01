@@ -14,7 +14,7 @@ fun RetrySample() {
 
 @Composable
 fun RetryDiff(patch: String) {
-    AuroraChatCode(source = patch, language = "diff", maxHeight = 120.dp)
+    AuroraChatCode(source = patch, path = "src/config/Settings.kt", language = "diff", maxHeight = 120.dp)
 }
 
 @Composable

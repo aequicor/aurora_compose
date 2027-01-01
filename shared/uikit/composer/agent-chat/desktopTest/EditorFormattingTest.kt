@@ -205,6 +205,7 @@ class EditorFormattingTest {
     @Test fun deleteWithinAFormattedWordKeepsTheOtherMarkersAndUrl() = runDesktopComposeUiTest(640, 306) {
         val state = AgentChatState("delete")
         show(state)
+        val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
         for ((draft, key, result) in listOf(
             Triple(ChatDraft("**план**", selection = TextRange(6)), Key.Backspace, "****"),
             Triple(ChatDraft("**план**", selection = TextRange(2)), Key.Delete, "****"),
@@ -214,7 +215,7 @@ class EditorFormattingTest {
                 Key.Delete, "до\n$QuoteMarker\nпосле"),
         )) {
             runOnIdle { state.editDraft(draft) }
-            shortcut(key, Key.AltLeft)
+            shortcut(key, if (windows && key == Key.Backspace) Key.CtrlLeft else Key.AltLeft)
             assertEquals(result, state.draft.text)
             if (draft.text != result) {
                 shortcut(Key.Z)

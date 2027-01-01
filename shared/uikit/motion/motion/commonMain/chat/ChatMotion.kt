@@ -233,6 +233,35 @@ internal fun workAccess(
     return revealMessageControl(admitted || pinned, pinned, "work header")
 }
 
+/** Capture the measured sending footer, including its localized caption. The
+ * time stays anchored to the moving surface rather than sliding with the text. */
+internal class DeliveryMotion(private val progress: State<Float>) {
+    private val fraction get() = if (height == 0) 1f else progress.value
+    private var width = 0
+    private var height = 0
+    private var stampTop = 0
+
+    fun sentFrom(width: Int, height: Int, stampTop: Int) {
+        this.width = width
+        this.height = height
+        this.stampTop = stampTop
+    }
+
+    fun width(target: Int) = lerp(width, target, fraction)
+    fun height(target: Int) = lerp(height, target, fraction)
+    fun stampTop(target: Int) = lerp(stampTop, target, fraction)
+}
+
+@Composable
+internal fun rememberDeliveryMotion(sending: Boolean): DeliveryMotion? {
+    val duration = Aurora.motion.normal.toMillisInt()
+    if (duration == 0 || LocalMotionFrame.current != null) return null
+    val progress = animateFloatAsState(
+        if (sending) 0f else 1f, tween(if (sending) 0 else duration), label = "ChatDelivery",
+    )
+    return remember { DeliveryMotion(progress) }
+}
+
 /** Resize inside the painted surface. A critically damped spring can follow new
  * measurements mid-flight without restarting a fixed-duration entrance. */
 @Composable
@@ -248,7 +277,7 @@ internal fun Modifier.replyGrowth(active: Boolean): Modifier {
 @Composable
 internal fun Modifier.replyArrival(id: String?, list: LazyListState, firstRow: Int): Modifier {
     val duration = Aurora.motion.normal.toMillisInt() * 4
-    if (id == null || duration == 0) return this
+    if (id == null || duration == 0 || LocalMotionFrame.current?.scenario == StageHandoffScenario) return this
     val fraction = remember(id) { Animatable(0f) }
     LaunchedEffect(fraction, duration) {
         fraction.animateTo(1f, tween(duration, easing = LinearEasing))

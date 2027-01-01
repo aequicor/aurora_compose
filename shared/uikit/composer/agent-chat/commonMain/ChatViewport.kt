@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.IntSize
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraPalette
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 
 /** Local to a particular presentation. A child conversation cannot replace the parent's anchor. */
@@ -65,6 +66,18 @@ internal fun ChatViewport(
             bottom.place((history.width - bottom.width) / 2, history.height - bottom.height, zIndex = 1f)
         }
     }
+}
+
+// DisclosureViewport translates the list for one frame before the scroll offset catches up.
+// Keep a header's worth of rows above the visible clip so this translation cannot expose
+// the list's hard edge through the translucent toolbar. Transcript compensates for it
+// with matching top content padding, preserving the scroll range and resting positions.
+internal fun Modifier.historyHeadroom(header: Int): Modifier = if (header == 0) this else layout { measurable, constraints ->
+    val feed = measurable.measure(constraints.copy(
+        minHeight = constraints.minHeight + header,
+        maxHeight = constraints.maxHeight + header,
+    ))
+    layout(feed.width, feed.height - header) { feed.placeRelative(0, -header) }
 }
 
 /** Both effects belong to the feed, below all floating controls, including the jump button. */

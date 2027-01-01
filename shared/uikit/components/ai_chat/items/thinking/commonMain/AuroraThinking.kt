@@ -70,7 +70,7 @@ internal fun StandaloneThinking(
 internal fun ThinkingItem(
     event: ToolEvent, ui: ChatUi, open: Boolean, target: MessageTarget, region: MessageRegion,
     fold: ChatOption?, before: Boolean, inset: Dp, entrance: WorkArrival?, modifier: Modifier,
-    activity: Boolean = false, content: (@Composable (String) -> Unit)? = null,
+    activity: Boolean = false, content: (@Composable (String) -> Unit)? = null, standalone: Boolean = false,
     toggle: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -102,7 +102,7 @@ internal fun ThinkingItem(
     val hasBody = source.isNotBlank()
     ToolCallItem(
         event, open, hasBody, interaction, target, fold, before,
-        after = hasBody, inset, entrance, next = null, motion, modifier.focusRequester(focus), activate,
+        after = hasBody, inset, entrance, next = null, motion, modifier.focusRequester(focus), standalone, activate,
     )
     if (hasBody) {
         ReasoningBody(

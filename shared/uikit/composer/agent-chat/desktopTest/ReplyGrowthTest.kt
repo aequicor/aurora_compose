@@ -3,16 +3,65 @@
 package ru.aequicor.chat
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlin.test.*
+import kotlin.time.Duration
 import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.theme.*
+import ru.aequicor.uikit.tokens.AuroraMotion
 
 class ReplyGrowthTest {
+    @Test fun hostedReplyRevealsOnceEvenWhenStepsArriveLater() {
+        for (dark in listOf(false, true)) for (reduced in listOf(false, true)) {
+            runDesktopComposeUiTest(680, 520) {
+                val question = UserMessage("question", ChatDraft("Check"))
+                val turn = ChatTurn(ChatAttempt("test", 1), question.id, "answer")
+                val snapshot = mutableStateOf(ChatSnapshot("test", listOf(question), turn = turn))
+                val backdrop = if (dark) Color.White else Color.Black
+                val mode = if (dark) ThemeMode.AuroraDark else ThemeMode.AuroraLight
+                val motion = if (reduced) AuroraMotion(normal = Duration.ZERO) else AuroraMotion()
+                setContent {
+                    AuroraTheme(mode, motion = motion) {
+                        val state = rememberHostedAgentChatState(snapshot.value) {}
+                        AuroraAgentChat(state, {}, Modifier.fillMaxSize(), backdropColor = backdrop, slots = ChatSlots())
+                    }
+                }
+                mainClock.autoAdvance = false
+                fun publish(reply: AgentMessage) = runOnIdle {
+                    snapshot.value = snapshot.value.copy(messages = listOf(question, reply),
+                        turn = turn.takeIf { reply.status == ReplyStatus.Running })
+                }
+                fun checkFrame(name: String, complete: Boolean) {
+                    val rect = onNodeWithTag("message-answer").fetchSemanticsNode().boundsInRoot
+                    val pixels = captureToImage().toPixelMap()
+                    val x = rect.left.toInt() + 24
+                    fun painted(y: Int) = kotlin.math.abs(pixels[x, y].red - backdrop.red) > .65f
+                    chatCapture("arrival-$mode-$reduced-$name")
+                    assertTrue(painted(rect.top.toInt() + 2), "$name top, $mode")
+                    assertEquals(complete, painted(rect.bottom.toInt() - 5), "$name bottom, $mode")
+                }
+                val running = AgentMessage("answer", status = ReplyStatus.Running)
+                publish(running)
+                mainClock.advanceTimeBy(420)
+                checkFrame("waiting", reduced)
+                val step = WorkStep("stage", "Check", WorkStatus.Running)
+                publish(running.copy(steps = listOf(step)))
+                mainClock.advanceTimeBy(160)
+                checkFrame("working", reduced)
+                mainClock.advanceTimeBy(500)
+                checkFrame("revealed", true)
+                publish(running.copy(status = ReplyStatus.Completed, text = "Done"))
+                mainClock.advanceTimeBy(96)
+                checkFrame("completed", true)
+            }
+        }
+    }
+
     @Test fun aLargeSecondRevisionKeepsTheFirstRevealClock() = runDesktopComposeUiTest(860, 720) {
         val turn = ChatTurn(ChatAttempt("test", 1), "question", "answer")
         val state = AgentChatState(ChatSnapshot("test",

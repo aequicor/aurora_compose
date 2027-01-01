@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 import ru.aequicor.uikit.motion.ChatDisclosureMotion
 import ru.aequicor.uikit.motion.MessageReveal
 import ru.aequicor.uikit.motion.timestampMotion
+import ru.aequicor.uikit.motion.rememberDeliveryMotion
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.tokens.AuroraDepth
 
@@ -92,6 +93,10 @@ internal fun TimestampLayout(
         else -> space.medium
     }
     val row = LocalMessageInteraction.current
+    val sending = user?.delivery == Delivery.Sending
+    val delivery = if (user != null && user.delivery != Delivery.Failed) key(user.id, user.text) {
+        rememberDeliveryMotion(sending)
+    } else null
     val text = remember(message.id, message.text) { TextTail() }
     val timeStyle = Aurora.typography.caption.copy(color = Aurora.colors.chatMetadata, platformStyle = null)
     Layout(
@@ -145,10 +150,15 @@ internal fun TimestampLayout(
             val timeAlone = time != null && action == null && placement.lift == 0f && !hasFiles && user.error == null
             row?.trailingInk = if (timeAlone) padding + stampWidth else closed + 2 * padding
         }
-        layout(placement.width, body.height + footer + inset) {
+        val height = body.height + footer + inset
+        if (sending) delivery?.sentFrom(placement.width, height, timeTop)
+        val transition = delivery.takeUnless { sending }
+        val width = transition?.width(placement.width)?.let { constraints.constrainWidth(it) } ?: placement.width
+        val measuredHeight = transition?.height(height)?.let { constraints.constrainHeight(it) } ?: height
+        layout(width, measuredHeight) {
             body.placeRelative(0, 0)
             action?.placeRelative(0, actionTop)
-            time?.placeRelative(stampX, timeTop)
+            time?.placeRelative(width - stampWidth, transition?.stampTop(timeTop) ?: timeTop)
         }
     }
 }

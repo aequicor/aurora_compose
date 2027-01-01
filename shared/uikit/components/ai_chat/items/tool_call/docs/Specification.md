@@ -59,7 +59,7 @@ fun CallWithCustomResult() {
 
 Если название уже содержит операцию, строка показывает её один раз. Например, «Удаление · cache.tmp» остаётся без дополнительной подписи слева. При смене языка [правила разбора заголовка](../commonMain/ToolHeading.kt) распознают и прежнюю локализованную подпись, и тип ACP. Название файла `delete-cache.kt` остаётся целым. [ToolHeadingTest](../commonTest/ToolHeadingTest.kt) проверяет разделители и пути, а [titlesAlreadyNamingAnOperationNeverGainASecondLabel](../desktopTest/ToolCallTest.kt) проверяет результат на всех языках.
 
-У `Execute` в заголовок попадает первая непустая строка команды из `Console`. Если команды нет, виден переданный заголовок. [titlesUseExplicitFileNamesAndTheFirstNonblankCommandLine](../desktopTest/ToolCallTest.kt) проверяет на Desktop оба варианта, имена файлов и отсутствие повторного префикса.
+У `Execute` в заголовок попадает первая непустая строка команды из `Console`. Если команды нет, виден переданный заголовок. У `Execute` текст строки вызова не выделяется. Чтобы выделить команду, раскройте результат. [titlesUseExplicitFileNamesAndTheFirstNonblankCommandLine](../desktopTest/ToolCallTest.kt) проверяет на Desktop оба варианта, имена файлов и отсутствие повторного префикса.
 
 У `Think` один локализованный заголовок «Размышления». При наведении появляется только стрелка. Передайте полный текст в [AuroraThinking](../../thinking/docs/Specification.md) или используйте [результат инструмента](../../../tool_result/docs/Specification.md), чтобы под заголовком появилось двухстрочное превью.
 

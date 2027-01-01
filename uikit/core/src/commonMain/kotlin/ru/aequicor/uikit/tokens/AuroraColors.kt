@@ -82,6 +82,10 @@ data class AuroraColors(
     val chatSourceHighlight: Color = chatQuoteReplyFocus,
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
+
+    /** Stronger than the row tint, including in the monochrome palette. */
+    val diffAddedHighlight: Color get() = if (isDark) Color(0xFF215334) else Color(0xFFACEEBB)
+    val diffRemovedHighlight: Color get() = if (isDark) Color(0xFF722D2C) else Color(0xFFFFCECB)
 }
 
 /** Keep the palette's error ink wherever it is readable. Tinted menu surfaces

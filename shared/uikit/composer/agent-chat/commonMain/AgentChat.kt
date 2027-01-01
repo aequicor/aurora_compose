@@ -214,7 +214,7 @@ private fun BoxScope.Transcript(
     val away by remember(list) { derivedStateOf { list.canScrollBackward } }
     // A running reply can append rows without changing its message id. Follow new
     // actions only while already at the tail. Opening an existing log keeps its anchor.
-    val newestStep = (newest as? AgentMessage)?.steps?.lastOrNull()
+    val newestStep = (newest as? AgentMessage)?.workSteps?.lastOrNull()
     LaunchedEffect(reading, newest?.id, newestStep?.id, newestStep?.events?.lastOrNull()?.id) {
         if (newest != null && reading.following && !pin.holding && ui.navigation.pending == null) {
             pin.release()
@@ -252,20 +252,38 @@ private fun BoxScope.Transcript(
         }
         return
     }
+    // A hosted prompt can appear before the turn exists. Its reply ID is not
+    // authoritative until the first reply arrives, and may still name an older answer.
+    var waitingFor by remember(ui) { mutableStateOf<String?>(null) }
+    val waiting = child == null && newest is UserMessage && snap.disconnected == null &&
+        snap.turn?.stopping != true && snap.requests.pending.isEmpty() &&
+        (newest.delivery == Delivery.Sending || newest.delivery == Delivery.Delivered &&
+            snap.turn?.userId == newest.id && waitingFor == newest.id)
     val showTools = snap.capabilities.showTools
     // A trailing meter or agents menu can occupy the same corner as the
     // first prompt. A left-only picker needs no empty row above the chat.
     val liftReserve = if (!touch && child == null && ui.toolbarAtEnd && header > 0 && showTools &&
-        messages.first() is UserMessage && (messages.size == 1 && snap.turn?.userId == messages.first().id ||
-            (messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true)
+        messages.first() is UserMessage && (messages.size == 1 && (waiting || snap.turn?.userId == messages.first().id) ||
+            (messages.getOrNull(1) as? AgentMessage)?.hasWorkHistory == true)
     ) 32.dp else 0.dp
     val live = LocalLiveToolOutput.current
-    val rows by remember(messages, ui, child?.id, touch, showTools, live) {
-        derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live) }
+    val rows by remember(messages, ui, child?.id, touch, showTools, live, waiting) {
+        derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live, waiting) }
     }
-    val arriving = remember(ui, child?.id, newest?.id) {
-        if (child == null && newest is AgentMessage && newest.status == ReplyStatus.Running &&
-            ui.shown.add(newest.id) && showTools && newest.steps.isNotEmpty()) newest.id else null
+    // Continue the prompt's sweep across acknowledgement and the first real
+    // reply, including a reply delivered in one packet. Never replay history.
+    val arriving = remember(ui, child?.id, newest?.id, waiting) {
+        when {
+            waiting -> newest.id
+            child != null || newest !is AgentMessage || newest.id in ui.shown -> null
+            waitingFor != null && messages.getOrNull(messages.lastIndex - 1)?.id == waitingFor -> waitingFor
+            newest.status == ReplyStatus.Running -> newest.id
+            else -> null
+        }
+    }
+    if (child == null) SideEffect {
+        waitingFor = newest?.id.takeIf { waiting }
+        if (newest is AgentMessage) ui.shown.add(newest.id)
     }
     // Clocks belong to the running reply. Recomposition or scrolling a lazy
     // item back into view must not count as the arrival of another call.
@@ -274,7 +292,7 @@ private fun BoxScope.Transcript(
     val initialStep = remember(newest?.id) { newestStep?.id }
     val initialCall = remember(newest?.id) { call?.id }
     val stageArrival = key(newest?.id, newestStep?.id) {
-        val progress = (newest as? AgentMessage)?.steps
+        val progress = (newest as? AgentMessage)?.workSteps
         val afterResult = progress != null && !progress.getOrNull(progress.lastIndex - 1)?.summary.isNullOrBlank()
         rememberWorkArrival(virtual && newestStep != null && newestStep.id != initialStep, followsResult = afterResult)
     }
@@ -287,18 +305,23 @@ private fun BoxScope.Transcript(
     CompositionLocalProvider(LocalDisclosureViewport provides pin) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("chat-feed").historyEdges(header, footer)
+                .then(ui.navigation.modifier).historyHeadroom(header)
                 .replyArrival(arriving, list, rows.newestFirstRow)
-                .then(ui.navigation.modifier).then(pin.modifier),
+                .then(pin.modifier),
             state = list,
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,
             contentPadding = PaddingValues(
-                top = top + space.medium + liftReserve,
+                top = top * 2 + space.medium + liftReserve,
                 bottom = bottom + if (touch || footer == 0) space.medium else space.large,
             ),
         ) {
             items(rows.size, key = rows::key, contentType = { rows.interval(it).type }) { index ->
                 val item = rows.interval(index)
+                if (item.type == "pending") {
+                    PendingReply(item.message.id, touch)
+                    return@items
+                }
                 val arrival = when {
                     !virtual || index > rows.newestFirstRow || item.step !== newestStep -> null
                     item.type == "stage" || item.type == "step" -> stageArrival
@@ -306,12 +329,12 @@ private fun BoxScope.Transcript(
                     else -> null
                 }
                 val footerSlot = ui.slots.messageFooter
-                val last = index == 0 || rows.interval(index - 1).message.id != item.message.id
+                val last = index == 0 || (waiting && index == 1) || rows.interval(index - 1).message.id != item.message.id
                 if (child == null && footerSlot != null && last) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         val source = item.message
                         val placeholder = source is AgentMessage && source.status == ReplyStatus.Completed &&
-                            source.text.isBlank() && source.steps.isEmpty() && source.files.isEmpty() &&
+                            source.text.isBlank() && source.workSteps.isEmpty() && source.files.isEmpty() &&
                             source.error == null && source.interim.isNullOrBlank()
                         if (!placeholder) rows.RowAt(index, ui, list, holdForActions, arrival)
                         footerSlot(source)

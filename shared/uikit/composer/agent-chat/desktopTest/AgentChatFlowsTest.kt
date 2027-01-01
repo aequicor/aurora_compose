@@ -14,6 +14,7 @@ import ru.aequicor.uikit.chat.*
 import ru.aequicor.uikit.gallery.GalleryCatalog
 import ru.aequicor.uikit.theme.*
 import ru.aequicor.uikit.tokens.AuroraStrings as S
+import ru.aequicor.uikit.tokens.GalleryLanguage
 
 internal fun DesktopComposeUiTest.scenario(index: Int) {
     onNodeWithTag("preview-state").performClick()
@@ -30,6 +31,113 @@ internal fun DesktopComposeUiTest.showChat(mode: ThemeMode = ThemeMode.AuroraLig
 }
 
 class AgentChatFlowsTest {
+    @Test fun twoThoughtsKeepTheirSummaryAndFoldTogether() = runDesktopComposeUiTest(920, 840) {
+        showChat()
+        onNodeWithTag("preview-state").performClick()
+        val option = onNodeWithTag("preview-state-option-22").performScrollTo()
+        mainClock.autoAdvance = false
+        option.performClick()
+        val layout = onNodeWithTag("tool-preview-layout")
+        val themes = onNodeWithTag("tool-preview-themes")
+        val result = S.ChatThinkingSummary.resolve(GalleryLanguage.Russian)
+        val summary = onNodeWithText(result, useUnmergedTree = true)
+        val answer = onNodeWithTag("message-text-result", useUnmergedTree = true)
+        fun settle(ms: Long) { mainClock.advanceTimeBy(ms); waitForIdle() }
+        settle(1200)
+        onNodeWithText(S.StreamingRequestTitle.ru, useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("request-dots", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText(S.ChatThinkingLayout.ru, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("1 " + S.ChatCallOne.ru, useUnmergedTree = true).assertDoesNotExist()
+        chatCapture("double-first")
+        layout.assertIsDisplayed()
+        summary.assertDoesNotExist()
+        themes.assertDoesNotExist()
+        answer.assertDoesNotExist()
+        fun awaitNode(matcher: SemanticsMatcher) = mainClock.advanceTimeUntil(10_000) {
+            onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        awaitNode(hasText(result))
+        themes.assertDoesNotExist()
+        awaitNode(hasTestTag("tool-preview-themes"))
+        settle(900)
+        answer.assertDoesNotExist()
+        chatCapture("double-live")
+        fun checkOrder() {
+            onNodeWithTag("step-layout").assertDoesNotExist()
+            onNodeWithTag("step-themes").assertDoesNotExist()
+            onNodeWithTag("request-dots", useUnmergedTree = true).assertDoesNotExist()
+            assertTrue(layout.fetchSemanticsNode().boundsInRoot.bottom <= summary.fetchSemanticsNode().boundsInRoot.top)
+            assertTrue(summary.fetchSemanticsNode().boundsInRoot.bottom <= themes.fetchSemanticsNode().boundsInRoot.top)
+        }
+        checkOrder()
+        awaitNode(hasTestTag("message-text-result"))
+        checkOrder()
+        onNodeWithTag("toggle-work-result").assertDoesNotExist()
+        awaitNode(hasTestTag("chat-send"))
+        settle(700)
+        mainClock.autoAdvance = true
+        answer.assertIsDisplayed()
+        layout.assertDoesNotExist()
+        summary.assertDoesNotExist()
+        themes.assertDoesNotExist()
+        chatCapture("double-final")
+        onNodeWithTag("message-result").performMouseInput { moveTo(center) }
+        settle(900)
+        val history = onNodeWithTag("toggle-work-result")
+        history.performClick()
+        settle(500)
+        checkOrder()
+        chatCapture("double-history")
+        onNodeWithTag("tool-layout").performClick()
+        onNodeWithTag("tool-output-layout").assertIsDisplayed()
+        themes.assertIsDisplayed()
+        onNodeWithTag("tool-themes").performClick()
+        onNodeWithTag("tool-output-themes").assertIsDisplayed()
+        onNodeWithTag("tool-output-layout").assertIsDisplayed()
+        summary.assertIsDisplayed()
+        answer.assertIsDisplayed()
+        chatCapture("double-expanded")
+        history.performClick()
+        settle(600)
+        summary.assertDoesNotExist()
+        answer.assertIsDisplayed()
+    }
+
+    @Test fun streamFoldsReasoningWithoutSteps() = runDesktopComposeUiTest(920, 740) {
+        showChat()
+        scenario(19)
+        mainClock.advanceTimeBy(1200)
+        onNodeWithTag("tool-preview-thinking").assertIsDisplayed()
+        onNodeWithTag("toggle-work-result").assertDoesNotExist()
+        chatCapture("stream-live")
+        mainClock.advanceTimeUntil(timeoutMillis = 20_000) {
+            onAllNodesWithTag("chat-send").fetchSemanticsNodes().isNotEmpty()
+        }
+        mainClock.advanceTimeBy(700)
+        val answer = onNodeWithTag("message-text-result", useUnmergedTree = true)
+        answer.assertIsDisplayed()
+        onNodeWithTag("stream-toggle").assertDoesNotExist()
+        chatCapture("stream-final")
+        val bubble = onNodeWithTag("message-result")
+        bubble.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(900)
+        val header = onNodeWithTag("toggle-work-result")
+        header.assertIsDisplayed()
+        onNodeWithText("Ход работы", useUnmergedTree = true).assertIsDisplayed()
+        chatCapture("stream-hover")
+        header.performMouseInput { moveTo(center); click() }
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("stream-toggle").performClick()
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("tool-output-thinking").assertIsDisplayed()
+        answer.assertIsDisplayed()
+        chatCapture("stream-open")
+        header.performClick()
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("tool-output-thinking").assertDoesNotExist()
+        answer.assertIsDisplayed()
+    }
+
     @Test fun everyDemoScenarioOpensInPlace() {
         for (width in listOf(320, 780)) {
             runDesktopComposeUiTest(width = width, height = 640) {
@@ -123,7 +231,12 @@ class AgentChatFlowsTest {
         onNodeWithTag("message-result").performMouseInput { moveTo(center) }
         mainClock.advanceTimeBy(850)
         onNodeWithTag("toggle-work-result").performClick()
-        onNodeWithTag("step-tests").performClick()
+        onNodeWithText("Ход работы · 1 этап").assertIsDisplayed()
+        onNodeWithTag("step-compile").performClick()
+        val rows = listOf("compile", "test", "inspect", "plan-thought").map {
+            onNodeWithTag("tool-$it").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue(rows.zipWithNext().all { (before, after) -> before.bottom <= after.top })
         onNodeWithTag("tool-inspect").performClick()
         onNodeWithText(S.ChatDemoDetails.ru).assertIsDisplayed()
         chatCapture("expanded-work")

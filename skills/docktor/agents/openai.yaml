@@ -1,0 +1,4 @@
+interface:
+  display_name: "Docktor"
+  short_description: "Настройка и диагностика окружения Aurora и MCP"
+  default_prompt: "Используй $docktor для проверки окружения Aurora на этом компьютере."

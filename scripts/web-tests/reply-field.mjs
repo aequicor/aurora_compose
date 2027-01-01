@@ -255,7 +255,7 @@ async function testCombined() {
   // into a draft with a pinned source. Verify the exact text on copy.
   await page.mouse.move(textBounds.x + 2, textBounds.y + 12);
   await page.mouse.down();
-  await page.mouse.move(textBounds.x + 221, textBounds.y + 12, {steps: 12});
+  await page.mouse.move(textBounds.x + 284, textBounds.y + 12, {steps: 12});
   await page.mouse.up();
   await pause();
   await page.mouse.click(textBounds.x + 37, textBounds.y + 12, {button: 'right'});
@@ -326,7 +326,7 @@ async function testCombined() {
   const copied = await page.evaluate(() => window.copies.at(-1)['text/plain']);
   assert.ok(!copied.includes('\uFFFC') && !copied.includes('В ответ'));
   assert.equal(copied.split('> ').length, 2);
-  assert.equal(copied, 'елиза\n> Готовы **два из трёх** этапов.\nОста');
+  assert.equal(copied, 'елиза\n> Готовы **два из трёх** этапов релиза.\nОста');
   assert.equal(await now(), validSelection);
   await page.keyboard.insertText('X');
   await pause(500);

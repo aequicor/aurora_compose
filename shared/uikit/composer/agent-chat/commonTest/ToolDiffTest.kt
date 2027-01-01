@@ -3,6 +3,32 @@ package ru.aequicor.uikit.chat
 import kotlin.test.*
 
 class ToolDiffTest {
+    @Test fun replacementSpansStayPairedAcrossLazySlices() {
+        val source = " same\r\n".repeat(23) + "-run(before)\r\n+run(after)\r\n+extra()"
+        val patch = ToolContent.Diff(source)
+        val pieces = (0 until patch.slices.size).map { i ->
+            val fragment = patch.slices.text(i)
+            patch.changes.lines(fragment, patch.slices.offset(i)).flatMap { line ->
+                line.emphasis.map { fragment.substring(it) }
+            }
+        }
+        assertEquals(2, pieces.size)
+        assertEquals(listOf("before"), pieces[0])
+        assertEquals(listOf("after"), pieces[1])
+    }
+
+    @Test fun insertionHighlightsOnlyTheNewArgumentAndDeletionOnlyTheOldOne() {
+        val short = "ActiveCapture(session, mode, bounds)"
+        val long = "ActiveCapture(session, mode, bounds, captureInjector)"
+        for ((old, new) in listOf(short to long, long to short)) {
+            val source = "--- a/a.kt\n+++ b/a.kt\n@@ -1 +1 @@\n-$old\n+$new"
+            val lines = ToolContent.Diff(source).changes.lines(source, 0)
+            val changed = lines.flatMap { it.emphasis }.single()
+            assertEquals(", captureInjector", source.substring(changed))
+            assertEquals(if (new == long) '+' else '-', lines.single { it.emphasis.isNotEmpty() }.sign)
+        }
+    }
+
     @Test fun countsIgnoreHeadersAndTrackBothLineNumbersAcrossHunks() {
         val raw = "--- a/a.kt\r\n+++ b/a.kt\r\n@@ -18,2 +18,3 @@\n same\n-foo\n+bar\n+baz\n@@ -34 +35 @@\n--- old\n+++ new\n"
         val diff = ToolContent.Diff(raw).changes

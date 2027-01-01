@@ -44,3 +44,19 @@ tasks.withType<Test>().configureEach {
     outputs.upToDateWhen { !record }
     outputs.doNotCacheIf("motion recordings write development assets") { record }
 }
+
+// Hot Reload 1.3 snapshots only projects in the current build. Track the
+// included UI kit's JVM jars too, without changing the packaged classpath.
+@OptIn(org.jetbrains.compose.reload.InternalHotReloadApi::class)
+fun Project.trackAuroraHotReload() {
+    val kitJars = configurations.runtimeClasspath.get().incoming.artifactView {
+        componentFilter { id ->
+            id is org.gradle.api.artifacts.component.ProjectComponentIdentifier &&
+                id.build.buildPath == ":aurora-uikit"
+        }
+    }.files
+    tasks.withType<org.jetbrains.compose.reload.gradle.ComposeHotSnapshotTask>().configureEach {
+        if (name == "hotSnapshotMain") classpath.from(kitJars)
+    }
+}
+trackAuroraHotReload()

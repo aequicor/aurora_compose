@@ -3,6 +3,9 @@ package ru.aequicor.uikit.chat
 /** The same parser drives the counts and both line-number columns. Keep one
  * checkpoint per lazy slice, including the current hunk's remaining lines. */
 internal class ToolDiff(private val patch: ToolContent.Diff) {
+    // Pair source offsets before slicing. A removed line and its replacement may be
+    // displayed by different lazy items. Only visible lines need character comparison.
+    private val counterparts = mutableMapOf<Int, IntRange>()
     private val checkpoints = mutableMapOf<Int, Cursor>()
     var added = 0
         private set
@@ -50,6 +53,8 @@ internal class ToolDiff(private val patch: ToolContent.Diff) {
         val state = Cursor()
         val text = patch.text
         val slices = patch.slices
+        var deletion = -1
+        var previousSign = ' '
         var slice = 0
         var offset = 0
         while (offset < text.length) {
@@ -60,7 +65,17 @@ internal class ToolDiff(private val patch: ToolContent.Diff) {
             }
             // Metadata only uses the start of the line. Do not materialize a very long code line.
             val line = text.substring(offset, minOf(end, offset + 4096)).trimEnd('\r')
-            when (state.advance(line)) {
+            val sign = state.advance(line)
+            if (sign == '-' && previousSign != '-') deletion = offset
+            previousSign = sign
+            if (sign == '+' && deletion >= 0) {
+                val oldEnd = text.indexOf('\n', deletion)
+                counterparts[deletion] = (offset + 1) until end
+                counterparts[offset] = (deletion + 1) until oldEnd
+                deletion = (oldEnd + 1).takeIf { it < offset && text[it] == '-' } ?: -1
+            }
+            if (sign != '-' && sign != '+') deletion = -1
+            when (sign) {
                 '+' -> added++
                 '-' -> removed++
                 '#' -> if (line.fileMarker("+++") || (line.fileMarker("---") && file == null)) {
@@ -77,12 +92,32 @@ internal class ToolDiff(private val patch: ToolContent.Diff) {
         }
     }
 
-    data class Line(val old: Int?, val new: Int?, val sign: Char)
+    data class Line(
+        val old: Int?, val new: Int?, val sign: Char,
+        val emphasis: List<IntRange> = emptyList(),
+    )
+
+    private fun emphasis(start: Int, line: String, local: Int): List<IntRange> {
+        val other = counterparts[start] ?: return emptyList()
+        if (line.length > 4096 || other.last - other.first >= 4096 ||
+            patch.text.getOrNull(start + line.length)?.let { it != '\r' && it != '\n' } == true
+        ) return emptyList()
+        val peer = patch.text.substring(other).trimEnd('\r')
+        val own = line.drop(1)
+        val removed = line.startsWith('-')
+        val ranges = if (removed) changedCharacters(own, peer, true) else changedCharacters(peer, own, false)
+        return ranges.map { (local + 1 + it.first)..(local + 1 + it.last) }
+    }
 
     fun lines(fragment: String, offset: Int): List<Line> {
         val state = checkpoints[offset]?.copy() ?: Cursor()
         var continuation = offset > 0 && patch.text.getOrNull(offset - 1) != '\n'
+        var position = 0
         return fragment.lineSequence().map { line ->
+            val start = position
+            position += line.length
+            if (fragment.getOrNull(position) == '\r') position++
+            if (fragment.getOrNull(position) == '\n') position++
             val old = state.old
             val new = state.new
             if (continuation) {
@@ -91,7 +126,7 @@ internal class ToolDiff(private val patch: ToolContent.Diff) {
             } else {
                 val sign = state.advance(line)
                 Line(old?.takeIf { sign == '-' || sign == ' ' },
-                    new?.takeIf { sign == '+' || sign == ' ' }, sign)
+                    new?.takeIf { sign == '+' || sign == ' ' }, sign, emphasis(offset + start, line, start))
             }
         }.toList()
     }

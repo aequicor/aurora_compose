@@ -31,7 +31,7 @@ internal fun messageOptions(
     val reply = if (canReply && (primary.text.isNotBlank() || message.files.isNotEmpty())) {
         ChatOption(S.ChatReply.text, ChatIcons.Reply) {
             val hit = primary.target
-            val event = (message as? AgentMessage)?.steps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
+            val event = (message as? AgentMessage)?.workSteps?.find { it.id == hit.stepId }?.events?.find { it.id == hit.eventId }
             val command = (event?.content?.firstOrNull() as? ToolContent.Console)?.command
             val reference = when {
                 event != null -> primary.copy(text = command ?: event.title,

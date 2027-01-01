@@ -92,12 +92,12 @@ async function check(target) {
     await click(option('Свернуть инструмент'));
     await id('tool-output-test').waitFor({state:'detached'});
     await id('tool-output-inspect').waitFor();
-    await context(id('step-tests'));
+    await context(id('step-compile'));
     await click(option('Свернуть этап'));
     await id('tool-inspect').waitFor({state:'detached'});
     await context(id('toggle-work-result'));
     await click(option('Свернуть ход работы'));
-    await id('step-tests').waitFor({state:'detached'});
+    await id('step-compile').waitFor({state:'detached'});
     const text = id('message-text-result');
     await context(text);
     await option('Копировать текст').waitFor();

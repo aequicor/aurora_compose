@@ -76,6 +76,7 @@ internal val aiChatToolMotion = MotionProfile(
 internal val aiChatHistoryMotion = MotionProfile(
     title = AuroraStrings.ChatHistory,
     description = AuroraStrings.WorkHistoryBehavior,
-    scenarios = listOf("cascade", ru.aequicor.uikit.motion.ThinkingCompletionScenario),
+    scenarios = listOf("cascade", ru.aequicor.uikit.motion.ThinkingCompletionScenario,
+        ru.aequicor.uikit.motion.StageHandoffScenario),
     usage = "AuroraWorkHistory(steps, expanded = expanded, onExpandedChange = onExpand)",
 )

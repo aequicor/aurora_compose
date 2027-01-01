@@ -27,7 +27,7 @@ internal fun ToolEvent.withThinkingLabel(): ToolEvent {
 @Composable
 internal fun ToolEventRow(
     event: ToolEvent, stepId: String, open: Boolean, onOpenChange: (Boolean) -> Unit, ui: ChatUi,
-    before: Boolean, after: Boolean, inset: Dp, entrance: WorkArrival?, next: WorkArrival?,
+    before: Boolean, after: Boolean, inset: Dp, entrance: WorkArrival?, next: WorkArrival?, standalone: Boolean,
 ) {
     val space = Aurora.spacing
     val hasOutput = event.disclosable
@@ -49,7 +49,7 @@ internal fun ToolEventRow(
     if (reasoning && event.subagentId == null && event.content.size <= 1 &&
         (event.content.isEmpty() || event.content.first() is ToolContent.Text || event.content.first() is ToolContent.Markdown)) {
         ThinkingItem(event.withThinkingLabel(), ui, open, callTarget, resultRegion, fold, before, inset, entrance,
-            anchor.modifier, toggle = change)
+            anchor.modifier, standalone = standalone, toggle = change)
         return
     }
     val child = event.subagentId?.takeIf { ui.state.snapshot.capabilities.showSubagents }
@@ -58,7 +58,7 @@ internal fun ToolEventRow(
     val hasDetails = panel?.present == true || child != null
     ToolCallItem(event.withThinkingLabel(), open, hasOutput, remember { MutableInteractionSource() }, callTarget, fold,
         before, after || hasDetails || reasoning && hasOutput, inset, entrance, next.takeUnless { hasDetails },
-        if (reasoning) rememberUpdatedState(if (open) 1f else 0f) else null, anchor.modifier, change)
+        if (reasoning) rememberUpdatedState(if (open) 1f else 0f) else null, anchor.modifier, standalone, change)
     if (reasoning && hasOutput) {
         WorkDetails(workSection(!open)) {
             LazyThinkingPreview(event, change, inset, stepId)

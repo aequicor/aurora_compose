@@ -9,10 +9,12 @@ import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.aequicor.uikit.chat.*
@@ -29,7 +31,8 @@ internal fun ToolPatch(
     val type = Aurora.typography
     val lines = remember(block.changes, target.offset, fragment) { block.changes.lines(fragment, target.offset) }
     val style = type.caption.copy(fontFamily = type.code.fontFamily, lineHeight = type.label.lineHeight)
-    val display = codePreview(fragment, "diff")
+    val display = codePreview(fragment, "diff", rowBackground = true)
+    var layout by remember(display) { mutableStateOf<TextLayoutResult?>(null) }
     Row(Modifier.fillMaxWidth().drawBehind {
         val height = size.height / lines.size.coerceAtLeast(1)
         val stripe = 2.dp.toPx()
@@ -57,8 +60,24 @@ internal fun ToolPatch(
         SelectionContainer(modifier = Modifier.weight(1f), state = selection) {
             BasicText(display, Modifier.padding(start = Aurora.spacing.small)
                 .testTag("chat-code-body").horizontalScroll(rememberScrollState())
-                .onPlaced { region.textCoordinates = it }, softWrap = false,
-                style = style.copy(color = colors.textPrimary), onTextLayout = { region.textLayout = it })
+                .onPlaced { region.textCoordinates = it }
+                .drawBehind {
+                    val text = layout ?: return@drawBehind
+                    val height = style.fontSize.toPx() * (14f / 12f)
+                    val radius = CornerRadius(style.fontSize.toPx() * .2f)
+                    for (line in lines) {
+                        val tint = if (line.sign == '+') colors.diffAddedHighlight else colors.diffRemovedHighlight
+                        for (span in line.emphasis) {
+                            val bounds = text.getPathForRange(span.first, span.last + 1).getBounds()
+                            drawRoundRect(tint, Offset(bounds.left, bounds.center.y - height / 2),
+                                Size(bounds.width, height), radius)
+                        }
+                    }
+                }, softWrap = false,
+                style = style.copy(color = colors.textPrimary), onTextLayout = {
+                    layout = it
+                    region.textLayout = it
+                })
         }
     }
 }

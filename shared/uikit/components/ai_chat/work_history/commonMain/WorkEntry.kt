@@ -29,6 +29,28 @@ fun workMessage(
     val ordered = entries.associateBy { it.id }.values.filterNot { it is WorkEntry.Text && it.text.isBlank() }
     val answer = (ordered.lastOrNull() as? WorkEntry.Text)?.takeIf { status == ReplyStatus.Completed }
     val intro = mutableListOf<String>()
+    val history = if (answer == null) ordered else ordered.subList(0, ordered.lastIndex)
+    val steps = groupWork(history, status, intro)
+    return AgentMessage(id, answer?.text.orEmpty(), time, steps = steps, status = status, interim = intro.paragraphs())
+}
+
+// Older callers send batches of events. Only a nonblank summary separates batches.
+// Keep their final summary inside the history: AgentMessage.text already owns the answer.
+internal fun List<WorkStep>.groupedWork(status: ReplyStatus): List<WorkStep> {
+    if (size < 2 || (0 until lastIndex).all { !this[it].summary.isNullOrBlank() }) return this
+    val entries = buildList {
+        for (step in this@groupedWork) {
+            for (event in step.events) add(WorkEntry.Item(event, step.title))
+            step.summary?.takeIf { it.isNotBlank() }?.let { add(WorkEntry.Text(step.id, it)) }
+        }
+    }
+    // Label-only plans contain no calls to group.
+    return if (none { it.events.isNotEmpty() }) this else groupWork(entries, status)
+}
+
+private fun groupWork(
+    entries: List<WorkEntry>, status: ReplyStatus, intro: MutableList<String> = mutableListOf(),
+): List<WorkStep> {
     val steps = mutableListOf<WorkStep>()
     val items = mutableListOf<WorkEntry.Item>()
     val summaries = mutableListOf<String>()
@@ -50,8 +72,7 @@ fun workMessage(
         summaries.clear()
     }
 
-    for (entry in ordered) {
-        if (entry === answer) break
+    for (entry in entries) {
         when (entry) {
             is WorkEntry.Item -> {
                 if (summaries.isNotEmpty()) finish()
@@ -61,7 +82,7 @@ fun workMessage(
         }
     }
     finish()
-    return AgentMessage(id, answer?.text.orEmpty(), time, steps = steps, status = status, interim = intro.paragraphs())
+    return steps
 }
 
 private fun List<String>.paragraphs() = takeIf { it.isNotEmpty() }?.joinToString("\n\n")

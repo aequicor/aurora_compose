@@ -75,6 +75,19 @@ class IntegrationTest(unittest.TestCase):
             target = text.split("Открой `", 1)[1].split("`", 1)[0]
             self.assertTrue((aurora.ROOT / Path(target).relative_to(aurora.VENDOR)).is_file())
 
+    def test_reconnect_preserves_host_rules_and_desktop_approval_before_full_checks(self):
+        guide = self.app / "AGENTS.md"
+        aurora.write(guide, "# Host rules\n")
+        self.connect("full")
+        first = guide.read_text(encoding="utf-8")
+        self.assertTrue(first.startswith("# Host rules"))
+        self.assertIn("Согласование Desktop-версии", first)
+        self.assertLess(first.index("дождись явного одобрения"), first.index("./gradlew check"))
+        self.assertIn("После любой правки общего кода", first)
+        self.assertIn("без согласования Desktop", first)
+        self.connect("full")
+        self.assertEqual(first, guide.read_text(encoding="utf-8"))
+
     def test_conflicting_skill_and_its_fallback_leave_original_files_intact(self):
         for key in ("aurora-integration", "vendor-aurora-integration"):
             aurora.write(self.app / ".agents/skills" / key / "SKILL.md", "owned by host")

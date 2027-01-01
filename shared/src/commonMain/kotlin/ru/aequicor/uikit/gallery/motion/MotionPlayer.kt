@@ -37,6 +37,7 @@ import ru.aequicor.uikit.gallery.galleryArtworkFilter
 import ru.aequicor.uikit.gallery.widestLabel
 import ru.aequicor.uikit.icons.AuroraIcons
 import ru.aequicor.uikit.motion.ThinkingCompletionScenario
+import ru.aequicor.uikit.motion.StageHandoffScenario
 import ru.aequicor.uikit.motion.smoothContentSize
 import ru.aequicor.uikit.theme.Aurora
 import ru.aequicor.uikit.theme.AuroraPalette
@@ -90,6 +91,7 @@ private fun scenarioTitle(name: String) = when (name) {
     ru.aequicor.uikit.motion.ReplyJumpScenario -> AuroraStrings.ChatReplyJumpTitle
     "cascade" -> AuroraStrings.ExpandCollapse
     ThinkingCompletionScenario -> AuroraStrings.ThinkingDetailTitle
+    StageHandoffScenario -> AuroraStrings.ChatDoubleThinking
     "press-expand" -> AuroraStrings.PressExpandCollapse
     "press" -> AuroraStrings.PressRelease
     "open" -> AuroraStrings.Open
@@ -136,7 +138,7 @@ internal fun MotionPlayer(
             val image = Res.readBytes("$path.png").decodeToImageBitmap()
             require(IntSize(image.width, image.height) == info.sheetSize)
             transport.index = transport.index.coerceIn(info.frames.indices)
-            if (transport.frame != null || (playback != null && selected == ThinkingCompletionScenario)) {
+            if (transport.frame != null || (playback != null && (selected == ThinkingCompletionScenario || selected == StageHandoffScenario))) {
                 transport.frame = info.previewFrames(selected)[transport.index]
             }
             transport.path = path

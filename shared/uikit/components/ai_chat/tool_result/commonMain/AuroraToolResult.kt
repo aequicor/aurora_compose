@@ -81,7 +81,7 @@ internal val ToolContent.typeKey get() = when (this) {
 @Composable
 internal fun ToolHeader(
     event: ToolEvent, stepId: String, open: Boolean, onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier, ui: ChatUi? = null, before: Boolean = false, after: Boolean = false,
+    modifier: Modifier = Modifier, ui: ChatUi? = null, before: Boolean = false, after: Boolean = false, standalone: Boolean = false,
 ) {
     val anchor = rememberDisclosureTarget()
     val target = MessageTarget(MessagePart.Tool, stepId, event.id)
@@ -96,7 +96,7 @@ internal fun ToolHeader(
         ToolCallItem(event.withThinkingLabel(), expanded, event.disclosable, remember { MutableInteractionSource() },
             target, fold, before, after || expanded || child != null || thinking && event.hasOutput, inset, null, null,
             if (thinking) rememberUpdatedState(if (expanded) 1f else 0f) else null,
-            modifier.then(anchor.modifier), toggle)
+            modifier.then(anchor.modifier), standalone, toggle)
         if (child != null && ui != null) {
             Box(Modifier.workLine().padding(start = inset, end = Aurora.spacing.small)) {
                 ChatButton("${child.title} · ${child.status.label.text}", Modifier.testTag("subagent-${child.id}"),

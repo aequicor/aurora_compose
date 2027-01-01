@@ -15,7 +15,8 @@ internal val streamingTextMotion = MotionProfile(
 internal val chatHistory = MotionProfile(
     title = AuroraStrings.ChatMotion,
     description = AuroraStrings.ChatMotionDetails,
-    scenarios = listOf("chat-history", "chat-badge", "chat-menu", "chat-tool"),
+    scenarios = listOf("chat-history", "chat-badge", "chat-menu", "chat-tool",
+        ru.aequicor.uikit.motion.StageHandoffScenario),
     usage = "val motion = chatDisclosure(expanded, interactions)\nChatHistoryReveal(motion) { history() }",
 )
 

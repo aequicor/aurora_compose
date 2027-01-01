@@ -21,7 +21,8 @@ class AiChatCodeRecordingTest {
             content = {
                 AuroraChatCode(
                     "@@ -1 +1 @@\n-val retries = 2\n+val retries = 3",
-                    Modifier.width(344.dp).testTag("code-sample"),
+                    modifier = Modifier.width(344.dp).testTag("code-sample"),
+                    path = "src/config/Settings.kt",
                     language = "diff",
                     onCopy = { if (rejected) error("Clipboard unavailable") },
                 )

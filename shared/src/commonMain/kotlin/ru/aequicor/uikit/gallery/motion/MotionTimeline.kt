@@ -35,6 +35,11 @@ private fun propertyTitle(name: String) = when (name) {
     "reveal" -> AuroraStrings.Reveal
     "tailAlpha" -> AuroraStrings.ThinkingLastLines
     "headReveal" -> AuroraStrings.ThinkingFirstLines
+    "handoff" -> AuroraStrings.StageMove
+    "titleAlpha" -> AuroraStrings.StageTitleOpacity
+    "markerFill" -> AuroraStrings.StageFill
+    "nextStage" -> AuroraStrings.StageNext
+    "pulse" -> AuroraStrings.StagePulse
     "scale" -> AuroraStrings.Scale
     "arrow" -> AuroraStrings.ChatArrow
     "alpha" -> AuroraStrings.Opacity

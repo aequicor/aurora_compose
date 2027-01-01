@@ -3,6 +3,7 @@ package ru.aequicor.uikit.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import ru.aequicor.uikit.components.ai_chat.groupedWork
 
 /** Capabilities already intersect the engine's permissions with those of the embedding screen. */
 data class ChatCapabilities(
@@ -91,7 +92,14 @@ data class AgentMessage(
     val canContinue: Boolean = false,
     val retryAllowed: Boolean = false,
     val promptId: String? = null,
-) : ChatMessage
+) : ChatMessage {
+    internal val workSteps = steps.groupedWork(status)
+
+    // Keep reasoning in the live timeline so the same surface can fold into the answer.
+    // Without an answer, interrupted or empty replies still need their inline text.
+    internal val hasWorkHistory = workSteps.isNotEmpty() || !interim.isNullOrBlank() &&
+        (status == ReplyStatus.Running || status == ReplyStatus.Completed && (text.isNotBlank() || files.isNotEmpty()))
+}
 
 data class RequestRecord(
     override val id: String,

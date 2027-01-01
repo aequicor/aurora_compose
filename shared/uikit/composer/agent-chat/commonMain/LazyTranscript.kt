@@ -45,6 +45,7 @@ private fun List<WorkStep>.isCompactSummary(linesPerBlock: Int = 24): Boolean {
  * are built when a user expands a long result. Positions are stored in reading order. */
 internal class TranscriptRows(
     messages: List<ChatMessage>, ui: ChatUi, touch: Boolean, showTools: Boolean, val live: Boolean,
+    waiting: Boolean = false,
 ) {
     internal class Interval(
         val start: Int, val message: ChatMessage, val older: ChatMessage?, val type: String,
@@ -80,18 +81,18 @@ internal class TranscriptRows(
             }
             val agent = message as? AgentMessage
             val running = agent?.status == ReplyStatus.Running
-            val work = if (showTools && agent != null && agent.steps.isNotEmpty())
+            val work = if (showTools && agent != null && agent.hasWorkHistory)
                 ui.disclosure(agent.id, running) else null
-            fun visible(step: WorkStep) = step.standalone(touch) ||
+            fun visible(step: WorkStep) = step.standalone(touch, first = step === agent?.workSteps?.firstOrNull()) ||
                 (work?.steps?.get(step.id) ?: (step.status == WorkStatus.Running))
             // Keep a single animated surface for a bounded summary. The choice is
             // independent of disclosure, so opening a step never replaces its anchor.
             if (work == null || agent == null || !(running || work.open && !work.running) ||
-                (agent.steps.size <= 8 && agent.steps.none { it.expandable && visible(it) }) ||
+                (agent.workSteps.size <= 8 && agent.workSteps.none { it.expandable && visible(it) }) ||
                 // A controlled, growing transcript can cross the summary budget while the
                 // pointer is pressing an older call. Give those steps stable lazy keys from
                 // the first live frame instead of replacing the entire bubble mid-gesture.
-                (agent.steps.isCompactSummary() && !(running && work.controlled))) {
+                (agent.workSteps.isCompactSummary() && !(running && work.controlled))) {
                 add("bubble")
                 return@forEachIndexed
             }
@@ -99,9 +100,9 @@ internal class TranscriptRows(
             // real row so the rounded corner can be taller than the padding.
             if (!running) add("history")
             if (!agent.interim.isNullOrBlank()) add("interim")
-            agent.steps.forEachIndexed stage@{ i, step ->
-                val standalone = step.standalone(touch)
-                val following = i < agent.steps.lastIndex
+            agent.workSteps.forEachIndexed stage@{ i, step ->
+                val standalone = step.standalone(touch, first = i == 0)
+                val following = i < agent.workSteps.lastIndex
                 // An isolated stage can keep two short slices together under
                 // the same 2 KiB budget. Its calls then fold as the summary grows.
                 if (listOf(step).isCompactSummary(linesPerBlock = 48)) {
@@ -127,6 +128,9 @@ internal class TranscriptRows(
             }
         }
         newestFirstRow = messages.lastOrNull()?.let { size - 1 - spans[first.getValue(it.id)].start } ?: 0
+        // The transient row anchors to the real prompt for scroll persistence.
+        // Keep it outside the message index and reveal only this row.
+        if (waiting) spans.add(Interval(size++, messages.last(), null, "pending"))
     }
 
     fun interval(index: Int): Interval {
@@ -173,6 +177,16 @@ internal class TranscriptRows(
 }
 
 @Composable
+internal fun PendingReply(promptId: String, touch: Boolean) {
+    val pending = remember(promptId) { AgentMessage("pending:$promptId", status = ReplyStatus.Running) }
+    AuroraChatMessage(
+        message = pending,
+        modifier = Modifier.padding(top = if (touch) 14.dp else Aurora.spacing.medium).testTag("chat-pending-reply"),
+        content = { AuroraStreamingText(text = "", streaming = true) },
+    )
+}
+
+@Composable
 internal fun TranscriptRows.RowAt(
     index: Int, ui: ChatUi, list: LazyListState, holdForActions: Boolean,
     arrival: WorkArrival?,
@@ -214,7 +228,7 @@ internal fun TranscriptRows.RowAt(
         when (span.type) {
             "history" -> {
                 val region = rememberMessageRegion(MessageTarget(MessagePart.History))
-                val title = workTitle(agent.steps.size)
+                val title = workTitle(agent.workSteps.size)
                 val selection = rememberSelectionState()
                 val anchor = rememberDisclosureTarget()
                 val toggle = {
@@ -248,7 +262,8 @@ internal fun TranscriptRows.RowAt(
                         work.events[step.id to id] = open
                         ui.disclosureChanged(agent.id, open, step.id, id)
                     },
-                    ui, span.before, span.after, step.standalone(touch), running, headingOnly = span.type == "step")
+                    ui, span.before, span.after, step.standalone(touch, first = !span.before), running,
+                    headingOnly = span.type == "step", firstInHistory = !span.before)
             }
             "summary" -> BasicText(requireNotNull(step?.summary),
                 Modifier.fillMaxWidth().workLine().padding(start = if (touch) 40.dp else 18.dp, top = space.small),
@@ -271,7 +286,8 @@ internal fun TranscriptRows.RowAt(
                         // The first slice is bounded. Keeping it with the tool
                         // prevents a zero-height panel from owning the last corner.
                         val open = work.expanded(step.id, event, live)
-                        ToolHeader(event, step.id, open, change, ui = ui, before = span.before, after = span.after)
+                        ToolHeader(event, step.id, open, change, ui = ui, before = span.before, after = span.after,
+                            standalone = step.standalone(touch, first = step === agent.workSteps.first()))
                         if (event.disclosable) ToolPanel(event, step.id, open, change, ui)
                     }
                     else -> OutputSlice(event, step.id, requireNotNull(span.block), span.blockIndex,
