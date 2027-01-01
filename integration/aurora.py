@@ -213,22 +213,10 @@ def connect(args, graph, ids):
     links, pointers = skill_links(app)
     updates.update(pointers)
     guide = app / "AGENTS.md"
-    rules = f"""## Aurora UI Kit
+    rules = """## UI/UX — сначала Aurora
 
-Режим приложения — `{args.mode}`. Для любой задачи об интерфейсе сначала прочитай
-`vendor/aurora_compose/AGENTS.md` и `vendor/aurora_compose/skills/aurora-integration/SKILL.md`.
-Применяй профильные скиллы этой версии. Перед выбором запусти в подмодуле `python3 scripts/catalog.py list`.
-Все новые элементы, их оформление, взаимодействия, анимации и документацию реализуй в Aurora.
-В приложении собирай экраны, передавай данные и обрабатывай действия.
-Для общего UI следуй разделу «Согласование Desktop-версии» в AGENTS.md Aurora.
-Сначала проверь только изменённый UI на Desktop, оставь пример открытым, приложи скриншоты и дождись явного одобрения.
-Только затем запускай `./gradlew checkAuroraUi` и `./gradlew check`, адаптируй и проверяй остальные платформы.
-После любой правки общего кода повтори показ и согласование. Для задачи одной платформы проверяй только её без согласования Desktop.
-Сохраняй совместимость. Для несовместимых правок сначала объясни последствия и получи согласие.
-После проверок зафиксируй свои изменения Aurora локальным коммитом в именованной ветке.
-Не публикуй их без отдельного поручения.
-
-Скиллы закреплённой копии доступны в `.agents/skills`. {", ".join(links)}."""
+Если запрос хотя бы частично касается UI/UX, начни с [харнесса Aurora](vendor/aurora_compose/AGENTS.md)
+и [правил интеграции](vendor/aurora_compose/skills/aurora-integration/SKILL.md)."""
     updates[guide] = with_block(guide.read_text(encoding="utf-8") if guide.exists() else "",
                                 "instructions", rules, "<!--")
     updates[mode_path] = args.mode + "\n"
