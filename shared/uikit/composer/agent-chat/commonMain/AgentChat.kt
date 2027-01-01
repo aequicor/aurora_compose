@@ -263,9 +263,11 @@ private fun BoxScope.Transcript(
     val rows by remember(messages, ui, child?.id, touch, showTools, live) {
         derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live) }
     }
+    // A host can deliver the running bubble before its first step. All revisions
+    // of the same reply share one reveal, regardless of tool visibility.
     val arriving = remember(ui, child?.id, newest?.id) {
         if (child == null && newest is AgentMessage && newest.status == ReplyStatus.Running &&
-            ui.shown.add(newest.id) && showTools && newest.steps.isNotEmpty()) newest.id else null
+            ui.shown.add(newest.id)) newest.id else null
     }
     // Clocks belong to the running reply. Recomposition or scrolling a lazy
     // item back into view must not count as the arrival of another call.
