@@ -5,11 +5,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Per preview, not per page. The source reads the original state, including edits made while hidden. */
 internal class UsageValues {
     private val bindings = mutableStateMapOf<String, State<*>>()
+
+    fun binding(name: String): State<*>? = bindings[name]
 
     fun bind(name: String, state: State<*>) {
         bindings[name] = state
@@ -45,9 +48,20 @@ internal val LocalUsageValues = staticCompositionLocalOf<UsageValues?> { null }
 
 /** Gradle removes this marker from the published snippet and binds its initializer by name. */
 @Composable
-internal fun <T> MutableState<T>.forCode(name: String): MutableState<T> {
+internal inline fun <reified T> MutableState<T>.forCode(name: String): MutableState<T> {
     val values = LocalUsageValues.current
-    val state = this
+    // Hot Reload composes the replacement before disposing the previous binding.
+    // Only restore on entry. A later change to remember's keys must use the new state.
+    val first = remember(values, name) { this }
+    val state = remember(values, name, this) {
+        if (this === first) {
+            values?.binding(name)?.let { binding ->
+                val previous = binding.value
+                if (previous is T) value = previous
+            }
+        }
+        this
+    }
     DisposableEffect(values, name, state) {
         values?.bind(name, state)
         onDispose { values?.unbind(name, state) }

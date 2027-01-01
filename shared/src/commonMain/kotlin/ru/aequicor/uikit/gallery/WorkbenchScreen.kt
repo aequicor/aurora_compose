@@ -62,12 +62,14 @@ fun WorkbenchScreen(
     val isComponent = component.section == GallerySection.Components
     val isWidget = component.section == GallerySection.Composer
     var demoVersion by remember(component.id) { mutableIntStateOf(0) }
+    val values = remember(component.id, demoVersion) { ExampleValues() }
     val playback = remember(component.id) { if (page.spec?.motion != null) PreviewPlayback() else null }
     val screen = remember(component.id) { androidx.compose.runtime.movableContentOf { component.content() } }
     val preview: @Composable () -> Unit = {
         CompositionLocalProvider(
             LocalPlayback provides playback,
             LocalExampleRevision provides demoVersion,
+            LocalExampleValues provides values,
             LocalTargetToken provides targetToken,
             LocalOpenToken provides onOpenToken,
         ) {
@@ -173,7 +175,7 @@ fun WorkbenchScreen(
                 isComponent -> {
                     val spec = requireNotNull(page.spec)
                     val panel = PreviewPanelContent(selectedTab, selectTab) {
-                        playback?.reset()
+                        playback?.release()
                         demoVersion++
                     }
                     CompositionLocalProvider(LocalPreviewPanel provides panel) { preview() }

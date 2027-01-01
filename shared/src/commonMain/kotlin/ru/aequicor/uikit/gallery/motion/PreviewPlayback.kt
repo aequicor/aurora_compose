@@ -32,17 +32,6 @@ internal class PreviewPlayback {
     var property by mutableStateOf<String?>(null)
     var clip by mutableStateOf<Pair<Recording, ImageBitmap>?>(null)
     var path: String? = null
-    private val values = mutableMapOf<String, MutableState<*>>()
-
-    // Each page owns its keys. Keep demo input in memory across the overlay boundary.
-    @Suppress("UNCHECKED_CAST")
-    fun <T> value(key: String, initial: T): MutableState<T> =
-        values.getOrPut(key) { mutableStateOf(initial) } as MutableState<T>
-
-    fun reset() {
-        release()
-        values.clear()
-    }
 
     fun select(name: String) {
         if (scenario != name) {
@@ -63,12 +52,6 @@ internal val LocalPlayback = staticCompositionLocalOf<PreviewPlayback?> { null }
 
 // Reset demo data without disposing the controls and losing their in-flight layout transitions.
 internal val LocalExampleRevision = compositionLocalOf { 0 }
-
-@Composable
-internal fun <T> rememberExampleValue(key: String, initial: T): MutableState<T> {
-    val playback = LocalPlayback.current
-    return remember(playback, key, LocalExampleRevision.current) { playback?.value(key, initial) ?: mutableStateOf(initial) }
-}
 
 /** Map recorded distances to the current example's layout, including translated content. */
 internal fun Recording.previewFrames(scenario: String): List<MotionFrame> {
