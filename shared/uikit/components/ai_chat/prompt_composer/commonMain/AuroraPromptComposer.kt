@@ -76,6 +76,7 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
         }
     }
     val pinned = draft.replyTo ?: editSource
+    val revision = editSource?.takeIf { draft.replyTo != null }
     val size = if (touch) 48.dp else 32.dp
     val gap = if (compact) space.extraSmall else space.small
     val inset = if (touch) space.extraSmall else space.small + 1.dp
@@ -128,6 +129,9 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
                 onRemove = ui::dismissDraftContext,
             )
         }
+        // On a phone the IME leaves room for one action line. Give it both
+        // button columns and keep it above the scrolling draft.
+        if (touch && revision != null) EditSourceActions(ui, revision)
         Row(Modifier.fillMaxWidth().verticalScroll(bodyScroll),
             verticalAlignment = Alignment.Bottom) {
             if (canAttach) {
@@ -138,19 +142,7 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
             // add/remove it as the document crosses the overflow threshold.
             Column(Modifier.weight(1f).testTag("prompt-field").heightIn(min = size),
                 verticalArrangement = Arrangement.spacedBy(space.extraSmall)) {
-                if (editSource != null && draft.replyTo != null) {
-                    // A reply being edited has two independent destinations.
-                    val cancel = S.ChatReplyCancelEdit.text
-                    Row(Modifier.fillMaxWidth().padding(end = gap).preserveDraftSelection(ui).testTag("chat-edit-source"),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        InlineAction(S.ChatBasedOn.text, Modifier.weight(1f)) { ui.jump(editSource) }
-                        InlineAction(S.ChatCancel.text,
-                            Modifier.testTag("chat-cancel-edit").semantics { contentDescription = cancel }) {
-                            state.editDraft(state.draft.copy(editingId = null))
-                            ui.focusInput()
-                        }
-                    }
-                }
+                if (!touch && revision != null) EditSourceActions(ui, revision, Modifier.padding(end = gap))
                 // Keep the file targets and the editor anchored to the lower edge during import.
                 if (caption != null) {
                     Text(caption, Modifier.padding(horizontal = space.small).semantics { liveRegion = LiveRegionMode.Polite },
@@ -175,6 +167,21 @@ internal fun Composer(ui: ChatUi, width: Dp, height: Dp, modifier: Modifier, ove
                     }, enabled = enabled, primary = true, iconSize = 16.dp, size = size, sendFace = true) {
                 if (busy) ui.emit(state.stop()) else ui.send()
             }
+        }
+    }
+}
+
+/** The sent version and the message it answered have independent destinations. */
+@Composable
+private fun EditSourceActions(ui: ChatUi, source: MessageReference, modifier: Modifier = Modifier) {
+    val cancel = S.ChatReplyCancelEdit.text
+    Row(modifier.fillMaxWidth().preserveDraftSelection(ui).testTag("chat-edit-source"),
+        verticalAlignment = Alignment.CenterVertically) {
+        InlineAction(S.ChatBasedOn.text, Modifier.weight(1f)) { ui.jump(source) }
+        InlineAction(S.ChatCancel.text,
+            Modifier.testTag("chat-cancel-edit").semantics { contentDescription = cancel }) {
+            ui.state.editDraft(ui.state.draft.copy(editingId = null))
+            ui.focusInput()
         }
     }
 }
