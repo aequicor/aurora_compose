@@ -45,6 +45,7 @@ private fun List<WorkStep>.isCompactSummary(linesPerBlock: Int = 24): Boolean {
  * are built when a user expands a long result. Positions are stored in reading order. */
 internal class TranscriptRows(
     messages: List<ChatMessage>, ui: ChatUi, touch: Boolean, showTools: Boolean, val live: Boolean,
+    waiting: Boolean = false,
 ) {
     internal class Interval(
         val start: Int, val message: ChatMessage, val older: ChatMessage?, val type: String,
@@ -127,6 +128,9 @@ internal class TranscriptRows(
             }
         }
         newestFirstRow = messages.lastOrNull()?.let { size - 1 - spans[first.getValue(it.id)].start } ?: 0
+        // The transient row anchors to the real prompt for scroll persistence.
+        // Keep it outside the message index and reveal only this row.
+        if (waiting) spans.add(Interval(size++, messages.last(), null, "pending"))
     }
 
     fun interval(index: Int): Interval {
@@ -170,6 +174,16 @@ internal class TranscriptRows(
         }
         return fallback
     }
+}
+
+@Composable
+internal fun PendingReply(promptId: String, touch: Boolean) {
+    val pending = remember(promptId) { AgentMessage("pending:$promptId", status = ReplyStatus.Running) }
+    AuroraChatMessage(
+        message = pending,
+        modifier = Modifier.padding(top = if (touch) 14.dp else Aurora.spacing.medium).testTag("chat-pending-reply"),
+        content = { AuroraStreamingText(text = "", streaming = true) },
+    )
 }
 
 @Composable

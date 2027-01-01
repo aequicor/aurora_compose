@@ -252,22 +252,38 @@ private fun BoxScope.Transcript(
         }
         return
     }
+    // A hosted prompt can appear before the turn exists. Its reply ID is not
+    // authoritative until the first reply arrives, and may still name an older answer.
+    var waitingFor by remember(ui) { mutableStateOf<String?>(null) }
+    val waiting = child == null && newest is UserMessage && snap.disconnected == null &&
+        snap.turn?.stopping != true && snap.requests.pending.isEmpty() &&
+        (newest.delivery == Delivery.Sending || newest.delivery == Delivery.Delivered &&
+            snap.turn?.userId == newest.id && waitingFor == newest.id)
     val showTools = snap.capabilities.showTools
     // A trailing meter or agents menu can occupy the same corner as the
     // first prompt. A left-only picker needs no empty row above the chat.
     val liftReserve = if (!touch && child == null && ui.toolbarAtEnd && header > 0 && showTools &&
-        messages.first() is UserMessage && (messages.size == 1 && snap.turn?.userId == messages.first().id ||
+        messages.first() is UserMessage && (messages.size == 1 && (waiting || snap.turn?.userId == messages.first().id) ||
             (messages.getOrNull(1) as? AgentMessage)?.steps?.isNotEmpty() == true)
     ) 32.dp else 0.dp
     val live = LocalLiveToolOutput.current
-    val rows by remember(messages, ui, child?.id, touch, showTools, live) {
-        derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live) }
+    val rows by remember(messages, ui, child?.id, touch, showTools, live, waiting) {
+        derivedStateOf { TranscriptRows(messages, ui, touch, showTools, live, waiting) }
     }
-    // A host can deliver the running bubble before its first step. All revisions
-    // of the same reply share one reveal, regardless of tool visibility.
-    val arriving = remember(ui, child?.id, newest?.id) {
-        if (child == null && newest is AgentMessage && newest.status == ReplyStatus.Running &&
-            ui.shown.add(newest.id)) newest.id else null
+    // Continue the prompt's sweep across acknowledgement and the first real
+    // reply, including a reply delivered in one packet. Never replay history.
+    val arriving = remember(ui, child?.id, newest?.id, waiting) {
+        when {
+            waiting -> newest.id
+            child != null || newest !is AgentMessage || newest.id in ui.shown -> null
+            waitingFor != null && messages.getOrNull(messages.lastIndex - 1)?.id == waitingFor -> waitingFor
+            newest.status == ReplyStatus.Running -> newest.id
+            else -> null
+        }
+    }
+    if (child == null) SideEffect {
+        waitingFor = newest?.id.takeIf { waiting }
+        if (newest is AgentMessage) ui.shown.add(newest.id)
     }
     // Clocks belong to the running reply. Recomposition or scrolling a lazy
     // item back into view must not count as the arrival of another call.
@@ -301,6 +317,10 @@ private fun BoxScope.Transcript(
         ) {
             items(rows.size, key = rows::key, contentType = { rows.interval(it).type }) { index ->
                 val item = rows.interval(index)
+                if (item.type == "pending") {
+                    PendingReply(item.message.id, touch)
+                    return@items
+                }
                 val arrival = when {
                     !virtual || index > rows.newestFirstRow || item.step !== newestStep -> null
                     item.type == "stage" || item.type == "step" -> stageArrival
@@ -308,7 +328,7 @@ private fun BoxScope.Transcript(
                     else -> null
                 }
                 val footerSlot = ui.slots.messageFooter
-                val last = index == 0 || rows.interval(index - 1).message.id != item.message.id
+                val last = index == 0 || (waiting && index == 1) || rows.interval(index - 1).message.id != item.message.id
                 if (child == null && footerSlot != null && last) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         val source = item.message
