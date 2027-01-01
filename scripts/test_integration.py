@@ -75,16 +75,19 @@ class IntegrationTest(unittest.TestCase):
             target = text.split("Открой `", 1)[1].split("`", 1)[0]
             self.assertTrue((aurora.ROOT / Path(target).relative_to(aurora.VENDOR)).is_file())
 
-    def test_reconnect_preserves_host_rules_and_desktop_approval_before_full_checks(self):
+    def test_reconnect_replaces_copied_rules_with_harness_links(self):
         guide = self.app / "AGENTS.md"
-        aurora.write(guide, "# Host rules\n")
+        aurora.write(guide, "# Host rules\n<!-- <aurora:instructions> -->\nOld rules\n"
+                            "<!-- </aurora:instructions> -->\nHost footer\n")
         self.connect("full")
         first = guide.read_text(encoding="utf-8")
-        self.assertTrue(first.startswith("# Host rules"))
-        self.assertIn("Согласование Desktop-версии", first)
-        self.assertLess(first.index("дождись явного одобрения"), first.index("./gradlew check"))
-        self.assertIn("После любой правки общего кода", first)
-        self.assertIn("без согласования Desktop", first)
+        self.assertEqual(
+            "# Host rules\n<!-- <aurora:instructions> -->\n## UI/UX — сначала Aurora\n\n"
+            "Если запрос хотя бы частично касается UI/UX, начни с [харнесса Aurora](vendor/aurora_compose/AGENTS.md)\n"
+            "и [правил интеграции](vendor/aurora_compose/skills/aurora-integration/SKILL.md).\n"
+            "<!-- </aurora:instructions> -->\nHost footer\n",
+            first,
+        )
         self.connect("full")
         self.assertEqual(first, guide.read_text(encoding="utf-8"))
 
