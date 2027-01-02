@@ -2,7 +2,10 @@ catalog-id	module	path	direct dependencies
 address-field	address	shared/uikit/composer/address-field	controls,fields-outlined
 agent-chat	ai-chat	shared/uikit/composer/agent-chat	controls,fields-base
 agent-request	ai-chat	shared/uikit/components/ai_chat/agent_request	controls,fields-base
+alert	controls	shared/uikit/components/alert	effects
 animated-collapsing-items	controls	shared/uikit/components/animated-collapsing-items	effects
+avatar	controls	shared/uikit/components/avatar	effects
+avatar-group	controls	shared/uikit/composer/avatar-group	effects
 badge	controls	shared/uikit/components/badge	effects
 banner	illustration	shared/uikit/illustration/banner	motion
 button	controls	shared/uikit/components/button	effects
@@ -14,6 +17,7 @@ chat-reference	ai-chat	shared/uikit/components/ai_chat/chat_reference	controls,f
 chat-reply	ai-chat	shared/uikit/components/ai_chat/chat_reply	controls,fields-base
 chat-suggestions	ai-chat	shared/uikit/components/ai_chat/chat_suggestions	controls,fields-base
 checkbox	controls	shared/uikit/components/selection/checkbox	effects
+divider	controls	shared/uikit/components/divider	effects
 dropdown-menu	menu	shared/uikit/components/dropdown-menu	motion
 filled-text-field	fields-filled	shared/uikit/components/text_fields/filled/filled_text_field	fields-base,menu
 floating-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/floating_text_field	fields-base
@@ -29,14 +33,20 @@ model-picker	ai-chat	shared/uikit/components/ai_chat/model_picker	controls,field
 motion	motion	shared/uikit/motion/motion	core
 outlined-text-area	fields-outlined	shared/uikit/components/text_fields/outlined/outlined_text_area	fields-base
 outlined-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/outlined_text_field	fields-base
+paged-choice	controls	shared/uikit/composer/paged-choice	effects
+pagination	controls	shared/uikit/components/pagination	effects
 password-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/password_text_field	fields-base
 plain-text-area	fields-plain	shared/uikit/components/text_fields/plain/plain_text_area	fields-base
 plain-text-field	fields-plain	shared/uikit/components/text_fields/plain/plain_text_field	fields-base
 prefix-text-field	fields-outlined	shared/uikit/components/text_fields/outlined/prefix_text_field	fields-base
+progress	controls	shared/uikit/components/progress	effects
 prompt-composer	ai-chat	shared/uikit/components/ai_chat/prompt_composer	controls,fields-base
+radio-group	controls	shared/uikit/components/selection/radio_group	effects
 reader-screen	reader	shared/uikit/composer/reader-screen	controls
 request-option	ai-chat	shared/uikit/components/ai_chat/items/request_option	controls,fields-base
 search-text-field	fields-filled	shared/uikit/components/text_fields/filled/search_text_field	fields-base,menu
+select	menu	shared/uikit/components/select	motion
+status-dot	controls	shared/uikit/components/status-dot	effects
 streaming-text	ai-chat	shared/uikit/components/ai_chat/streaming_text	controls,fields-base
 suggestion-item	ai-chat	shared/uikit/components/ai_chat/items/suggestion_item	controls,fields-base
 switch	controls	shared/uikit/components/selection/switch	effects
@@ -50,6 +60,7 @@ tool-call	ai-chat	shared/uikit/components/ai_chat/items/tool_call	controls,field
 tool-output	ai-chat	shared/uikit/components/ai_chat/items/tool_output	controls,fields-base
 tool-result	ai-chat	shared/uikit/components/ai_chat/tool_result	controls,fields-base
 tooltip	controls	shared/uikit/components/tooltip	effects
+transfer-row	controls	shared/uikit/composer/transfer-row	effects
 underlined-text-area	fields-underlined	shared/uikit/components/text_fields/underlined/underlined_text_area	fields-base
 underlined-text-field	fields-underlined	shared/uikit/components/text_fields/underlined/underlined_text_field	fields-base
 work-history	ai-chat	shared/uikit/components/ai_chat/work_history	controls,fields-base

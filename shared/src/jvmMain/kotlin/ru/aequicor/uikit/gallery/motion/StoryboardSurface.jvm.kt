@@ -29,8 +29,9 @@ internal actual fun StoryboardSurface(
     content: @Composable () -> Unit,
 ) {
     val owner = LocalAwtWindow.current
-    if (owner == null) {
-        // Offscreen Compose scenes do not own a monitor.
+    // Hot Reload skips the nested development entry point of a ComposeDialog.
+    // Keep the player in the existing StoryboardHost, as in offscreen scenes.
+    if (owner == null || java.lang.Boolean.getBoolean("compose.reload.isActive")) {
         content()
         return
     }

@@ -1,0 +1,23 @@
+320	124	2	5	0	1	4	8	10	12	14	16	18	21
+0	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+32	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+48	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+64	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+80	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+96	alpha=1.0	reveal=1.0	scale=1.0	titleAlpha=1.0	height=66.0
+112	alpha=1.0	reveal=0.93333334	scale=0.9996178	titleAlpha=0.9758675	height=66.0
+128	alpha=1.0	reveal=0.8666667	scale=0.99854225	titleAlpha=0.9098206	height=66.0
+144	alpha=1.0	reveal=0.8	scale=0.99688005	titleAlpha=0.8113854	height=66.0
+160	alpha=0.98968977	reveal=0.73333335	scale=0.9947378	titleAlpha=0.69008785	height=66.0
+176	alpha=0.94279957	reveal=0.6666666	scale=0.99222225	titleAlpha=0.55545384	height=66.0
+192	alpha=0.8648158	reveal=0.6	scale=0.98944	titleAlpha=0.41700962	height=65.5
+208	alpha=0.7632305	reveal=0.5333333	scale=0.9864978	titleAlpha=0.28428075	height=61.0
+224	alpha=0.6455367	reveal=0.46666664	scale=0.98350227	titleAlpha=0.1667936	height=54.0
+240	alpha=0.5192265	reveal=0.39999998	scale=0.98056	titleAlpha=0.074074045	height=45.0
+256	alpha=0.39179254	reveal=0.3333333	scale=0.9777778	titleAlpha=0.01564801	height=35.0
+272	alpha=0.27072704	reveal=0.26666665	scale=0.9752622	titleAlpha=0.0	height=25.0
+288	alpha=0.16352263	reveal=0.19999999	scale=0.97312003	titleAlpha=0.0	height=15.5
+304	alpha=0.077671684	reveal=0.13333333	scale=0.9714578	titleAlpha=0.0	height=7.5
+320	alpha=0.020666663	reveal=0.06666666	scale=0.9703823	titleAlpha=0.0	height=2.0
+336	alpha=0.0	reveal=0.0	scale=0.97	titleAlpha=0.0	height=0.0
+352	alpha=0.0	reveal=0.0	scale=0.97	titleAlpha=0.0	height=0.0

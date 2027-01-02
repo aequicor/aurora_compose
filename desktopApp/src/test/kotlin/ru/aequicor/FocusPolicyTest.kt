@@ -142,7 +142,8 @@ class FocusPolicyTest {
         setContent { TestGallery() }
         onNodeWithText("Design System").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithTag("catalog-card-focus").performScrollTo().performClick()
-        onNodeWithText("Select").performMouseInput { click() }
+        val sidebar = hasAnyAncestor(hasTestTag("section-Components"))
+        onNode(hasText("Select") and hasClickAction() and !sidebar).performMouseInput { click() }
         onNodeWithText("Selected").assertIsDisplayed()
         onNodeWithText("Name").assertExists()
         snapshot("design-rule")

@@ -144,7 +144,7 @@ internal fun MotionPlayer(
             transport.index = transport.index.coerceIn(info.frames.indices)
             val recordedPreview = when (selected) {
                 ThinkingCompletionScenario, StageHandoffScenario, AnswerHandoffScenario, LongAnswerHandoffScenario -> true
-                else -> false
+                else -> id == "alert"
             }
             if (transport.frame != null || (playback != null && recordedPreview)) {
                 transport.frame = info.previewFrames(selected)[transport.index]

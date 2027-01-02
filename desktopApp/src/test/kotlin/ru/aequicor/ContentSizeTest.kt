@@ -213,6 +213,10 @@ class ContentSizeTest {
                 val initial = selector.fetchSemanticsNode().boundsInRoot
                 val states = when (id) {
                     "animated-collapsing-items" -> listOf("Свёрнуто", "Открыты задачи", "Открыты контакты")
+                    "alert", "status-dot" -> listOf("Сведения", "Внимание", "Ошибка", "Успех")
+                    "avatar" -> listOf("Компактный", "Крупный", "По умолчанию")
+                    "divider" -> listOf("Пунктир", "Сплошная линия")
+                    "progress" -> listOf("Ожидание", "Без оценки объёма", "Готово", "Загрузка")
                     "badge" -> listOf("Готово", "Все")
                     "button" -> listOf("Наведение", "Нажатие", "Обычное")
                     "icon-button" -> listOf("Выбрана", "Обычная")
@@ -220,6 +224,8 @@ class ContentSizeTest {
                     "text" -> listOf("Заголовок", "Подпись", "Основной текст")
                     "streaming-text" -> listOf("Развёрнуто", "Свёрнуто", "Идёт передача", "Развёрнуто")
                     "dropdown-menu" -> listOf("С линией", "Закрыто")
+                    "pagination" -> listOf("Страница 1", "Страница 5", "Страница 3")
+                    "select" -> listOf("Нет выбора", "SVG", "PNG", "PDF")
                     "tooltip" -> listOf("Видна", "Скрыта", "Автоматически")
                     "filled-text-field", "floating-text-field", "password-text-field",
                     "prefix-text-field", "tags-text-field", "search-text-field",

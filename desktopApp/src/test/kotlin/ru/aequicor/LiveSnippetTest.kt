@@ -239,6 +239,11 @@ class LiveSnippetTest {
                 "todo-item", "suggestion-item", "tool-call", "tool-output", "work-step",
                 "message-actions", "work-history", "chat-suggestions", "tool-result", "todo-list",
                 "animated-collapsing-items" -> onNodeWithTag("edit-title").performTextReplacement("Пример № 2")
+                "pagination" -> {
+                    onNodeWithTag("edit-pageCount").performClick()
+                    onNodeWithTag("edit-pageCount-1").performClick()
+                }
+                "select" -> onNodeWithTag("edit-placeholder").performTextReplacement("Пример № 2")
                 "streaming-text" -> onNodeWithTag("edit-activeLabel").performTextReplacement("Пример № 2")
                 else -> onNodeWithTag("edit-label").performTextReplacement("Пример № 2")
             }
@@ -246,7 +251,8 @@ class LiveSnippetTest {
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
             val edited = copy("$id-edited")
             assertNotEquals(original, edited)
-            assertContains(edited, "\"Пример № 2\"")
+            if (id == "pagination") assertContains(edited, "AuroraPagination(page, 8,")
+            else assertContains(edited, "\"Пример № 2\"")
             onNodeWithTag("preview-reset").performClick()
             assertEquals(original, copy("$id-reset"))
         }
